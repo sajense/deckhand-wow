@@ -95,6 +95,10 @@ def parse_ui(ui_dir):
                 ui["methods"].update(re.findall(r"function\s+[\w.]+:(\w+)\s*\(", text))
                 # methods added as fields: Foo.Bar = function(self
                 ui["methods"].update(re.findall(r"\.(\w+)\s*=\s*function\s*\(\s*self\b", text))
+                # tooltip setters generated from an accessor table
+                # (TooltipDataHandler: SetSpellByID = "GetSpellByID", ...)
+                if "TooltipDataHandler" in fname:
+                    ui["methods"].update(re.findall(r"^\s*(Set\w+)\s*=\s*\"Get\w+\"", text, re.M))
             elif fname.endswith(".xml"):
                 with open(path, encoding="utf-8", errors="replace") as f:
                     ui["globals"].update(re.findall(r'\bname="([A-Za-z_]\w*)"', f.read()))

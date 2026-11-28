@@ -271,10 +271,7 @@ tests["tap a slot, then tap a spell"] = function()
     assert(DeckHandCharDB.slots[2][3].id == 3)
     assert(grip(2):GetAttribute("dh-type3") == "spell" and grip(2):GetAttribute("dh-value3") == 3)
     local sel = DeckHand.GripSetup.selected
-    assert(sel[1] == 2 and sel[2] == 4, "moves on to the next slot")
-    tap(spellButton(1))
-    assert(DeckHandCharDB.slots[2][4].id == 1)
-    assert(DeckHand.GripSetup.selected[1] == 3 and DeckHand.GripSetup.selected[2] == 1, "wraps to the next grip")
+    assert(sel[1] == 2 and sel[2] == 3, "stays on the slot just set")
 end
 
 tests["clear the selected slot"] = function()
@@ -492,25 +489,29 @@ local function findSpell(name)
         if b and b.spell and b.spell.name == name then return b end
     end
 end
-local function pickerButton(label)
-    for i = 1, 18 do
+local function rankButton(rank)
+    for i = 1, 16 do
         local b = _G["DeckHandGripRankPickerButton" .. i]
-        if b and b:IsShown() and b.text == label then return b end
+        if b and b:IsShown() and b.rankText.text == rank then return b end
     end
 end
 
-tests["spells with several ranks open a rank picker"] = function()
+tests["spells with several ranks pop out their ranks, highest first"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     tap(setupSlot(1, 1))
     tap(findSpell("Frostbolt"))
-    assert(DeckHandGripRankPicker:IsShown(), "picker open")
-    assert(pickerButton("Highest - follows new ranks") and pickerButton("Rank 2") and pickerButton("Rank 1 (pinned)"))
+    assert(DeckHandGripRankPicker:IsShown(), "flyout open")
+    assert(DeckHandGripRankPickerButton1.rankText.text == 2 and DeckHandGripRankPickerButton2.rankText.text == 1)
     assert(DeckHandCharDB.slots[1][1] == nil, "nothing assigned yet")
-    tap(pickerButton("Rank 1 (pinned)"))
+    -- each rank has a tooltip saying which rank it is
+    DeckHandGripRankPickerButton2.scripts.OnEnter(DeckHandGripRankPickerButton2)
+    assert(wow.tooltip.spell == 50 and wow.tooltip.lines[1]:find("Rank 1 - pinned", 1, true))
+    tap(rankButton(1))
     local a = DeckHandCharDB.slots[1][1]
-    assert(a.id == 50 and a.pinned, "rank 1, pinned")
-    assert(not DeckHandGripRankPicker:IsShown(), "picker closes")
+    assert(a.id == 50 and a.pinned and a.rank == 1, "rank 1, pinned")
+    assert(not DeckHandGripRankPicker:IsShown(), "flyout closes")
+    assert(DeckHandGripSetup.selectedText.text:find("Rank 1) - pinned", 1, true), DeckHandGripSetup.selectedText.text)
     -- a pinned lower rank survives learning a new rank
     local items = wow.spellbook[1].items
     items[#items + 1] = { 52, "Frostbolt", rank = 3 }
@@ -518,23 +519,51 @@ tests["spells with several ranks open a rank picker"] = function()
     assert(DeckHandCharDB.slots[1][1].id == 50)
 end
 
-tests["picking Highest follows new ranks"] = function()
+tests["tapping the spell again closes its ranks"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(findSpell("Frostbolt"))
+    tap(findSpell("Frostbolt"))
+    assert(not DeckHandGripRankPicker:IsShown())
+end
+
+tests["picking the highest rank follows new ranks"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     tap(setupSlot(2, 1))
     tap(findSpell("Frostbolt"))
-    tap(pickerButton("Highest - follows new ranks"))
+    DeckHandGripRankPickerButton1.scripts.OnEnter(DeckHandGripRankPickerButton1)
+    assert(wow.tooltip.lines[1]:find("follows new ranks", 1, true))
+    tap(rankButton(2))
     local a = DeckHandCharDB.slots[2][1]
     assert(a.id == 51 and not a.pinned)
 end
 
-tests["the highest rank picked explicitly isn't pinned"] = function()
+tests["ranks use each spellbook slot's own spell, even when overridden"] = function()
+    -- A lower rank's spellID can point at another rank; actionID is its own.
+    wow.reset()
     boot(DEFAULT_CVARS)
+    wow.spellbook[1].items[1].override = 51  -- Frostbolt rank 1 reports rank 2
     DeckHand.GripSetup:SetShown(true)
-    tap(setupSlot(2, 2))
+    tap(setupSlot(1, 2))
+    DeckHand.GripSetup.spells = DeckHand.GripSetup:CollectSpells()
+    DeckHand.GripSetup:Refresh()
     tap(findSpell("Frostbolt"))
-    tap(pickerButton("Rank 2"))
-    assert(DeckHandCharDB.slots[2][2].id == 51 and not DeckHandCharDB.slots[2][2].pinned)
+    tap(rankButton(1))
+    assert(DeckHandCharDB.slots[1][2].id == 50, tostring(DeckHandCharDB.slots[1][2].id))
+end
+
+tests["ranks are numbered in spellbook order when their text isn't loaded"] = function()
+    boot(DEFAULT_CVARS)
+    wow.ranksUnloaded = true
+    wow.spellText = false
+    local spells = DeckHand.GripSetup:CollectSpells()
+    for _, sp in ipairs(spells) do
+        if sp.name == "Frostbolt" then
+            assert(#sp.ranks == 2 and sp.ranks[1].id == 50 and sp.ranks[2].rank == 2 and sp.id == 51)
+        end
+    end
+    wow.ranksUnloaded = nil
 end
 
 tests["single-rank spells assign straight away"] = function()
@@ -603,6 +632,50 @@ tests["the cast animation finishes with DeckHand's own handlers"] = function()
     assert(anim.EndBurst:IsShown() and anim.EndBurst.FinishCastAnim:IsPlaying())
     anim.EndBurst.FinishCastAnim:Finish()   -- Blizzard's would call grip:StopSpellCastAnim()
     assert(not anim:IsShown(), "hidden after the burst")
+end
+
+tests["grips show a tooltip for the layer you hold"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    DeckHand.Grips:SetAction(1, 3, { kind = "spell", id = 51, name = "Frostbolt" })
+    grip(1).hooks.OnEnter(grip(1))
+    assert(wow.tooltip.shown and wow.tooltip.spell == 3)
+    wow.pad.rt = true
+    wow.tick(0.1)
+    assert(wow.tooltip.spell == 51, "follows RT while hovered")
+    grip(1).hooks.OnLeave(grip(1))
+    assert(not wow.tooltip.shown)
+end
+
+tests["the cast animation stays with the layer it was cast from"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    DeckHand.Grips:SetAction(1, 2, { kind = "spell", id = 3, name = "Hearth" })
+    wow.cast = { 0, 1000 }
+    local f = DeckHand.CastAnim.eventFrame
+    f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
+    local anim = grip(1).castAnim
+    assert(anim:IsShown() and anim.alpha == 1)
+    wow.pad.lt = true; wow.tick(0.1)
+    assert(anim.alpha == 0, "hidden while L4 shows the LT spell")
+    wow.pad.lt = false; wow.tick(0.1)
+    assert(anim.alpha == 1, "back when you let go")
+end
+
+tests["grips show the cooldown of the layer you hold"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    DeckHand.Grips:SetAction(1, 3, { kind = "spell", id = 51, name = "Frostbolt" })
+    local hearthCD = { "duration-object" }
+    wow.cooldowns[3] = hearthCD
+    wow.fire("SPELL_UPDATE_COOLDOWN")
+    assert(grip(1).cooldown.cd == hearthCD, "swipe from the duration object")
+    wow.pad.rt = true
+    wow.tick(0.1)
+    assert(grip(1).cooldown.cd == nil, "Frostbolt on RT isn't cooling down")
+    wow.pad.rt = false
+    wow.tick(0.1)
+    assert(grip(1).cooldown.cd == hearthCD, "back to Hearth")
 end
 
 tests["/dh setup toggles the grid"] = function()

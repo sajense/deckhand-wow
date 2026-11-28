@@ -14,6 +14,9 @@ files["addon/DeckHand"] = {
     read_globals = {
         "C_AddOns",
         "C_Flyout",
+        "GameTooltip",
+        "GetMacroSpell",
+        "issecretvalue",
         "C_GamePad",
         "C_Item",
         "C_Spell",
