@@ -44,8 +44,8 @@ function O:Build()
     checkbox(category, "GRIPS_SETUP", "Show grip setup", false,
         function() return DH.GripSetup:IsShown() end,
         function(value) DH.GripSetup:SetShown(value) end,
-        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT). "
-        .. "Drag spells, items or macros onto it with the touchscreen or trackpad.")
+        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT) next "
+        .. "to a list of your spells. Tap a slot, then tap a spell.")
 
     local function slider(key, label, default, min, max, step, field, fmt, tooltip)
         local setting = Settings.RegisterProxySetting(category, var(key),

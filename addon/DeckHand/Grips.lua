@@ -180,6 +180,15 @@ local function createButton(g)
     button.label:SetText(grip.label)
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
+
+    -- Report each press to the grip tester (display only, not secure).
+    button:HookScript("PostClick", function(self, _, down)
+        if down == false then return end
+        local layer = G:CurrentLayer()
+        if DH.GripTester then
+            DH.GripTester:ShowPress(G.GRIPS[self.grip].label, G.LAYERS[layer], G:GetAction(self.grip, layer))
+        end
+    end)
     return button
 end
 

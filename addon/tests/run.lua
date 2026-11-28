@@ -244,6 +244,75 @@ tests["grips use the crossbar's round art"] = function()
     assert(grip(1).empty:IsShown(), "empty slot art when nothing is set")
 end
 
+local function tap(frame) frame.scripts.OnClick(frame, "LeftButton") end
+local function spellButton(i) return _G["DeckHandGripSetupSpell" .. i] end
+
+tests["setup lists castable spells only"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    local spells = DeckHand.GripSetup.spells
+    assert(#spells == 42, "2 general + 40 class, got " .. #spells)
+    for _, sp in ipairs(spells) do
+        assert(sp.id ~= 2 and sp.id ~= 900 and sp.id ~= 901, "skipped passive/hidden/off-spec")
+    end
+    assert(spellButton(1).icon.texture == "icon-1")
+end
+
+tests["tap a slot, then tap a spell"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(2, 3))                         -- R4 with RT
+    tap(spellButton(2))                          -- Hearth (id 3)
+    assert(DeckHandDB.grips.slots[2][3].id == 3)
+    assert(grip(2):GetAttribute("dh-type3") == "spell" and grip(2):GetAttribute("dh-value3") == 3)
+    local sel = DeckHand.GripSetup.selected
+    assert(sel[1] == 2 and sel[2] == 4, "moves on to the next slot")
+    tap(spellButton(1))
+    assert(DeckHandDB.grips.slots[2][4].id == 1)
+    assert(DeckHand.GripSetup.selected[1] == 3 and DeckHand.GripSetup.selected[2] == 1, "wraps to the next grip")
+end
+
+tests["clear the selected slot"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(1, 1))
+    tap(spellButton(1))
+    tap(setupSlot(1, 1))
+    DeckHand.GripSetup:ClearSelected()
+    assert(DeckHandDB.grips.slots[1][1] == nil)
+end
+
+tests["spell list pages"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    DeckHand.GripSetup:SetPage(2)
+    assert(spellButton(1).spell.id == 129, "page 2 starts at the 31st spell")
+    DeckHand.GripSetup:SetPage(9)
+    assert(DeckHand.GripSetup.page == 2, "clamped to the last page")
+    assert(not spellButton(13):IsShown(), "only 12 spells on page 2")
+end
+
+tests["tapping a spell in combat changes nothing"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    wow.combat = true
+    tap(spellButton(1))
+    assert(DeckHandDB.grips.slots[1][1] == nil)
+end
+
+tests["the tester shows what a grip press did"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(1, 2))
+    tap(spellButton(3))                          -- Class Spell 1 (id 101)
+    wow.pad.lt = true
+    grip(1).hooks.PostClick(grip(1), "LeftButton", true)
+    assert(tester().press.text == "L4 (LT): Spell 101", tester().press.text)
+    wow.pad.lt = false
+    grip(1).hooks.PostClick(grip(1), "LeftButton", true)
+    assert(tester().press.text == "L4: empty", tester().press.text)
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

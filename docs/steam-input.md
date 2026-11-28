@@ -37,10 +37,18 @@ isn't active or the grips aren't sending F6-F9.
 ## 3. Put spells on the grips
 
 1. Options → AddOns → DeckHand → tick **Show grip setup** (or `/dh setup`).
-2. Open your spellbook and drag spells, items or macros onto the grid with
-   the touchscreen or trackpad. Columns are the layers: alone, LT, RT, LT+RT.
-3. Drag a spell off a slot to clear it.
-4. Untick **Show grip setup**.
+2. Tap a slot in the grid. Rows are the grips, columns the layers: alone,
+   LT, RT, LT+RT. The selected slot has a blue border.
+3. Tap a spell in **Your spells** on the right (use `<` `>` for more pages).
+   The selection moves to the next slot, so you can fill a row quickly.
+4. **Clear slot** empties the selected slot. **Done** closes the panel.
+
+Forever's gamepad spellbook can't drag spells onto other add-ons, which is
+why setup works by tapping. Dragging still works for anything that is on
+the cursor.
+
+The grip tester shows what each press did, e.g. `L4 (LT): Fireball` or
+`R5: empty`.
 
 ## Playing
 
