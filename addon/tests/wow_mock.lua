@@ -193,7 +193,8 @@ function M.install(env)
     -- A spellbook: line 1 = General (3 spells, one passive), line 2 = class
     -- (40 spells, for paging), line 3 hidden, line 4 off-spec.
     M.spellbook = {
-        { name = "General", items = { { 1, "Auto Attack" }, { 2, "Passive Thing", passive = true }, { 3, "Hearth" } } },
+        { name = "General", items = { { 1, "Auto Attack" }, { 2, "Passive Thing", passive = true }, { 3, "Hearth" },
+            { 50, "Frostbolt", rank = 1 }, { 51, "Frostbolt", rank = 2 } } },
         { name = "Class", items = {} },
         { name = "Hidden", shouldHide = true, items = { { 900, "Hidden Spell" } } },
         { name = "OffSpec", offSpecID = 5, items = { { 901, "Off Spell" } } },
@@ -215,6 +216,7 @@ function M.install(env)
                 if index <= #L.items then
                     local it = L.items[index]
                     return { actionID = it[1], spellID = it[1], itemType = 1, name = it[2],
+                             subName = it.rank and ("Rank " .. it.rank) or "",
                              iconID = "icon-" .. it[1], isPassive = it.passive or false, isOffSpec = false }
                 end
                 index = index - #L.items
@@ -222,7 +224,22 @@ function M.install(env)
         end,
     }
     env.C_Spell = {
-        GetSpellName = function(id) return "Spell " .. id end,
+        GetSpellName = function(id)
+            for _, L in ipairs(M.spellbook) do
+                for _, it in ipairs(L.items) do
+                    if it[1] == id then return it[2] end
+                end
+            end
+            return "Spell " .. id
+        end,
+        GetSpellSubtext = function(id)
+            for _, L in ipairs(M.spellbook) do
+                for _, it in ipairs(L.items) do
+                    if it[1] == id and it.rank then return "Rank " .. it.rank end
+                end
+            end
+            return ""
+        end,
         GetSpellTexture = function(id) return "spell-icon-" .. id end,
         PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
     }

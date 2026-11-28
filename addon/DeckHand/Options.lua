@@ -69,7 +69,7 @@ function O:Build()
 
     -- Grip tester -------------------------------------------------------------
 
-    checkbox(category, "TESTER_SHOWN", "Show grip tester", true,
+    checkbox(category, "TESTER_SHOWN", "Show grip tester", false,
         function() return DH.db.tester.shown end,
         function(value)
             DH.db.tester.shown = value

@@ -30,7 +30,8 @@ key from the table above.
 
 ## 2. Check the grips reach WoW
 
-DeckHand's **grip tester** (on by default) lights up L4, R4, L5 and R5 while
+Turn on DeckHand's **grip tester** (Options → AddOns → DeckHand → Show grip
+tester, or `/dh show`). It lights up L4, R4, L5 and R5 while
 held and shows the last key WoW received. If nothing lights up, the layout
 isn't active or the grips aren't sending F6-F9.
 
@@ -43,12 +44,18 @@ isn't active or the grips aren't sending F6-F9.
    The selection moves to the next slot, so you can fill a row quickly.
 4. **Clear slot** empties the selected slot. **Done** closes the panel.
 
+**Spell ranks.** WoW Forever doesn't move new ranks onto bars for mana
+users, but grips do: each grip spell follows the highest rank you know, and
+switches when you train a new one (you'll see a chat message). To keep a
+lower rank on purpose (downranking), select the slot and press **Pin rank**.
+
 Forever's gamepad spellbook can't drag spells onto other add-ons, which is
 why setup works by tapping. Dragging still works for anything that is on
 the cursor.
 
-The grip tester shows what each press did, e.g. `L4 (LT): Fireball` or
-`R5: empty`.
+With the grip tester on, it shows what each press did, e.g.
+`L4 (LT): Fireball (Rank 3)` or `R5: empty`. Turn it off again once
+everything works.
 
 ## Playing
 
@@ -63,4 +70,4 @@ combat.
 
 Options → AddOns → DeckHand: turn the grips on or off, change the space
 between them and the crossbar, move them up or down, or resize them. You can also hide the
-grip tester once everything works.
+grip tester (it's off by default).

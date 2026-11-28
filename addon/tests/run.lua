@@ -53,6 +53,7 @@ local tests = {}
 
 tests["grip tester is shown and listens without eating keys"] = function()
     boot(DEFAULT_CVARS)
+    slash("show")
     assert(tester() and tester():IsShown())
     assert(tester().catcher.keyboard == true, "keyboard enabled")
     assert(tester().catcher.propagate == true, "keys passed on to WoW")
@@ -60,6 +61,7 @@ end
 
 tests["F6-F9 light up L4, R4, L5, R5 while held"] = function()
     boot(DEFAULT_CVARS)
+    slash("show")
     key("F6", true)
     assert(lit(1) and not lit(2))
     key("F9", true)
@@ -71,6 +73,7 @@ end
 
 tests["other keys only show as last key"] = function()
     boot(DEFAULT_CVARS)
+    slash("show")
     key("SHIFT", true)
     for i = 1, 4 do assert(not lit(i)) end
     assert(tester().last.text == "Last key: SHIFT")
@@ -251,7 +254,7 @@ tests["setup lists castable spells only"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     local spells = DeckHand.GripSetup.spells
-    assert(#spells == 42, "2 general + 40 class, got " .. #spells)
+    assert(#spells == 43, "2 general + Frostbolt (one entry) + 40 class, got " .. #spells)
     for _, sp in ipairs(spells) do
         assert(sp.id ~= 2 and sp.id ~= 900 and sp.id ~= 901, "skipped passive/hidden/off-spec")
     end
@@ -286,10 +289,10 @@ tests["spell list pages"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     DeckHand.GripSetup:SetPage(2)
-    assert(spellButton(1).spell.id == 129, "page 2 starts at the 31st spell")
+    assert(spellButton(1).spell.id == 128, "page 2 starts at the 31st spell")
     DeckHand.GripSetup:SetPage(9)
     assert(DeckHand.GripSetup.page == 2, "clamped to the last page")
-    assert(not spellButton(13):IsShown(), "only 12 spells on page 2")
+    assert(not spellButton(14):IsShown(), "only 13 spells on page 2")
 end
 
 tests["tapping a spell in combat changes nothing"] = function()
@@ -302,12 +305,13 @@ end
 
 tests["the tester shows what a grip press did"] = function()
     boot(DEFAULT_CVARS)
+    slash("show")
     DeckHand.GripSetup:SetShown(true)
     tap(setupSlot(1, 2))
-    tap(spellButton(3))                          -- Class Spell 1 (id 101)
+    tap(spellButton(4))                          -- Class Spell 1 (id 101)
     wow.pad.lt = true
     grip(1).hooks.PostClick(grip(1), "LeftButton", true)
-    assert(tester().press.text == "L4 (LT): Spell 101", tester().press.text)
+    assert(tester().press.text == "L4 (LT): Class Spell 1", tester().press.text)
     wow.pad.lt = false
     grip(1).hooks.PostClick(grip(1), "LeftButton", true)
     assert(tester().press.text == "L4: empty", tester().press.text)
@@ -315,6 +319,7 @@ end
 
 tests["the tester hides while the setup panel is open"] = function()
     boot(DEFAULT_CVARS)
+    slash("show")
     assert(tester():IsShown())
     DeckHand.GripSetup:SetShown(true)
     assert(not tester():IsShown())
@@ -330,6 +335,70 @@ tests["setup slots use the crossbar's square art and mark the selection"] = func
     tap(setupSlot(3, 4))
     assert(setupSlot(3, 4).border.atlas == "gamepad-actionbar-squareslot-border-selected")
     assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
+end
+
+tests["the grip tester is off by default, also for existing installs"] = function()
+    boot(DEFAULT_CVARS)
+    assert(not tester():IsShown())
+    boot(DEFAULT_CVARS, { tester = { shown = true } })
+    assert(not tester():IsShown(), "turned off once on upgrade")
+    boot(DEFAULT_CVARS, { testerOffByDefault = true, tester = { shown = true } })
+    assert(tester():IsShown(), "stays on if you turned it on again")
+end
+
+tests["the spell list shows each spell once, at its highest rank"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    local frost
+    for _, sp in ipairs(DeckHand.GripSetup.spells) do
+        if sp.name == "Frostbolt" then
+            assert(not frost, "Frostbolt listed once")
+            frost = sp
+        end
+    end
+    assert(frost.id == 51 and frost.rank == 2)
+end
+
+local function learn(id, name, rank)
+    local items = wow.spellbook[1].items
+    items[#items + 1] = { id, name, rank = rank }
+    wow.fire("SPELLS_CHANGED")
+end
+
+tests["grip spells follow new ranks"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHandDB.grips.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt" } }
+    DeckHand.Grips:Refresh()
+    learn(52, "Frostbolt", 3)
+    assert(DeckHandDB.grips.slots[1][1].id == 52, "upgraded to rank 3")
+    assert(grip(1):GetAttribute("dh-value1") == 52)
+end
+
+tests["a pinned rank stays put (downranking)"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(1, 1))
+    DeckHandDB.grips.slots[1][1] = nil
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt" })
+    DeckHand.GripSetup:Select(1, 1)
+    DeckHand.GripSetup:TogglePinned()
+    assert(DeckHandDB.grips.slots[1][1].pinned and DeckHandDB.grips.slots[1][1].id == 50)
+    learn(52, "Frostbolt", 3)
+    assert(DeckHandDB.grips.slots[1][1].id == 50, "pinned rank 1 not upgraded")
+    DeckHand.GripSetup:TogglePinned()
+    assert(DeckHandDB.grips.slots[1][1].id == 52, "unpinned: back to highest")
+end
+
+tests["new ranks learned in combat apply after combat"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHandDB.grips.slots[2] = { [3] = { kind = "spell", id = 50, name = "Frostbolt" } }
+    DeckHand.Grips:Refresh()
+    wow.combat = true
+    learn(53, "Frostbolt", 4)
+    assert(DeckHandDB.grips.slots[2][3].id == 50)
+    wow.combat = false
+    wow.fire("PLAYER_REGEN_ENABLED")
+    assert(DeckHandDB.grips.slots[2][3].id == 53)
 end
 
 tests["/dh setup toggles the grid"] = function()

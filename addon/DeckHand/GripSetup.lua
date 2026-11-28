@@ -33,24 +33,21 @@ S.page = 1
 -- Spell list: castable (non-passive) spells from the player's spellbook
 -- --------------------------------------------------------------------------
 
+-- One entry per spell: its highest known rank (grips follow new ranks).
 function S:CollectSpells()
-    local spells, seen = {}, {}
-    local book = C_SpellBook
-    if not book or not book.GetNumSpellBookSkillLines then return spells end
-    local bank = Enum.SpellBookSpellBank.Player
-    for line = 1, book.GetNumSpellBookSkillLines() do
-        local info = book.GetSpellBookSkillLineInfo(line)
-        if info and not info.shouldHide and not info.offSpecID then
-            for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
-                local item = book.GetSpellBookItemInfo(i, bank)
-                if item and item.itemType == Enum.SpellBookItemType.Spell
-                    and not item.isPassive and not item.isOffSpec and not seen[item.actionID] then
-                    seen[item.actionID] = true
-                    spells[#spells + 1] = { id = item.actionID, name = item.name, icon = item.iconID }
-                end
-            end
+    local G = DH.Grips
+    local byName, order = {}, {}
+    for _, sp in ipairs(G:ScanSpellbook()) do
+        local best = byName[sp.name]
+        if not best then
+            order[#order + 1] = sp.name
+            byName[sp.name] = sp
+        elseif sp.rank > best.rank then
+            byName[sp.name] = sp
         end
     end
+    local spells = {}
+    for i, name in ipairs(order) do spells[i] = byName[name] end
     return spells
 end
 
@@ -63,19 +60,32 @@ function S:Select(grip, layer)
     self:Refresh()
 end
 
-function S:AssignSpell(spellID)
+function S:AssignSpell(spell)
     if InCombatLockdown() then
         DH:Print("can't change grips in combat")
         return
     end
     local g, layer = self.selected[1], self.selected[2]
-    DH.Grips:SetAction(g, layer, { kind = "spell", id = spellID })
+    DH.Grips:SetAction(g, layer, { kind = "spell", id = spell.id, name = spell.name })
     -- Move on to the next slot so filling a row is quick.
     if layer < DH.Grips.NUM_LAYERS then
         self.selected = { g, layer + 1 }
     elseif g < #DH.Grips.GRIPS then
         self.selected = { g + 1, 1 }
     end
+    self:Refresh()
+end
+
+-- Pin the selected spell to its current rank (downranking), or let it
+-- follow the highest rank again.
+function S:TogglePinned()
+    local G = DH.Grips
+    local g, layer = self.selected[1], self.selected[2]
+    local action = G:GetAction(g, layer)
+    if not action or action.kind ~= "spell" then return end
+    local copy = { kind = "spell", id = action.id, name = action.name, pinned = not action.pinned or nil }
+    G:SetAction(g, layer, copy)
+    if not copy.pinned then G:UpgradeRanks() end
     self:Refresh()
 end
 
@@ -211,6 +221,9 @@ function S:Build()
     f.clear = button(f, "Clear slot", 100, function() S:ClearSelected() end)
     f.clear:SetPoint("TOPLEFT", f.selectedText, "BOTTOMLEFT", 0, -6)
 
+    f.pin = button(f, "Pin rank", 100, function() S:TogglePinned() end)
+    f.pin:SetPoint("LEFT", f.clear, "RIGHT", 8, 0)
+
     -- Spell list --------------------------------------------------------------
     local listLeft = gridW + 36
     f.listTitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -224,7 +237,7 @@ function S:Build()
         styleSlot(b, LIST_ICON)
         b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), gridTop - row * (LIST_ICON + 4))
         b:SetScript("OnClick", function(btn)
-            if btn.spell then S:AssignSpell(btn.spell.id) end
+            if btn.spell then S:AssignSpell(btn.spell) end
         end)
 
         f.list[i] = b
@@ -252,7 +265,10 @@ end
 local function actionName(action)
     if not action then return "empty" end
     if action.kind == "spell" then
-        return C_Spell.GetSpellName(action.id) or ("spell " .. action.id)
+        local name = C_Spell.GetSpellName(action.id) or ("spell " .. action.id)
+        local sub = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(action.id)
+        if sub and sub ~= "" then name = name .. " (" .. sub .. ")" end
+        return name
     elseif action.kind == "item" then
         return C_Item.GetItemNameByID(action.id) or ("item " .. action.id)
     elseif action.kind == "macro" then
@@ -272,8 +288,15 @@ function S:Refresh()
         slot.border:SetAtlas(selected and ART.selected or ART.border)
     end
     local layerName = G.LAYERS[sl] == "" and "alone" or ("with " .. G.LAYERS[sl])
-    f.selectedText:SetText(string.format("Selected: %s %s - %s",
-        G.GRIPS[sg].label, layerName, actionName(G:GetAction(sg, sl))))
+    local action = G:GetAction(sg, sl)
+    local note = ""
+    if action and action.kind == "spell" then
+        note = action.pinned and " - pinned" or " - follows new ranks"
+    end
+    f.selectedText:SetText(string.format("Selected: %s %s - %s%s",
+        G.GRIPS[sg].label, layerName, actionName(action), note))
+    f.pin:SetText(action and action.pinned and "Unpin rank" or "Pin rank")
+    f.pin:SetEnabled(action ~= nil and action.kind == "spell")
 
     local perPage = LIST_COLS * LIST_ROWS
     local spells = self.spells or {}
