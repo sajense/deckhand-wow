@@ -37,6 +37,7 @@ RELEASE_JSON = {
     "assets": [
         {"name": "other.zip", "browser_download_url": "https://x/other.zip"},
         {"name": core.ASSET_NAME, "browser_download_url": "https://x/addon.zip"},
+        {"name": core.PLUGIN_ASSET_NAME, "browser_download_url": "https://x/plugin.zip"},
     ],
 }
 
@@ -126,6 +127,7 @@ def test_parse_release_picks_addon_asset():
     r = core.parse_release(RELEASE_JSON)
     assert r["version"] == "0.2.0"
     assert r["url"] == "https://x/addon.zip"
+    assert r["pluginUrl"] == "https://x/plugin.zip"
 
 
 def test_parse_release_without_asset():

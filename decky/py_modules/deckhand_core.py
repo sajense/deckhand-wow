@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 ADDON_NAME = "DeckHand"
 ASSET_NAME = "DeckHand-addon.zip"
+PLUGIN_ASSET_NAME = "deckhand-decky.zip"
 DEFAULT_REPO = "sajense/deckhand-wow"
 
 # Game-type folders inside a WoW install that DeckHand supports.
@@ -230,14 +231,17 @@ def _get(url: str, timeout: int = 20) -> bytes:
 
 
 def parse_release(data: dict) -> dict | None:
-    asset = next((a for a in data.get("assets", []) if a.get("name") == ASSET_NAME), None)
+    assets = {a.get("name"): a for a in data.get("assets", [])}
+    asset = assets.get(ASSET_NAME)
     if not asset:
         return None
+    plugin_asset = assets.get(PLUGIN_ASSET_NAME)
     return {
         "version": normalize_version(data.get("tag_name", "")),
         "tag": data.get("tag_name", ""),
         "name": data.get("name") or data.get("tag_name", ""),
         "url": asset["browser_download_url"],
+        "pluginUrl": plugin_asset["browser_download_url"] if plugin_asset else None,
         "published": data.get("published_at", ""),
         "notes": (data.get("body") or "")[:600],
     }
