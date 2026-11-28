@@ -27,7 +27,6 @@ files["addon/DeckHand"] = {
         "GetCursorInfo",
         "GetMacroInfo",
         "InCombatLockdown",
-        "MinimalSliderWithSteppersMixin",
         "PickupMacro",
         "SecureHandlerWrapScript",
         "SetOverrideBindingClick",
