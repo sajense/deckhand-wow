@@ -111,3 +111,14 @@ def test_custom_path_and_toggle(tmp_path, plugin):
 
     run(p.remove_custom_path(str(root)))
     assert run(p.get_status(False))["targets"] == []
+
+
+def test_toggle_addon_from_decky(tmp_path, plugin):
+    p, _ = plugin
+    make_wow(tmp_path)
+    run(p.get_status(True))
+    run(p.install())
+    assert run(p.set_addon_enabled(False))["ok"]
+    assert run(p.get_status(False))["targets"][0]["addonState"] == "disabled"
+    assert run(p.set_addon_enabled(True))["ok"]
+    assert run(p.get_status(False))["targets"][0]["addonState"] == "enabled"

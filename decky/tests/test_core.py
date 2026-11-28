@@ -181,3 +181,34 @@ def test_settings_roundtrip(tmp_path):
     loaded = core.Settings.load(p)
     assert loaded.auto_update is False and loaded.custom_paths == ["/a"]
     assert core.Settings.load(str(tmp_path / "missing.json")).auto_update is True
+
+
+# ---- enable / disable ------------------------------------------------------
+
+def test_disable_and_enable(tmp_path):
+    make_wow(tmp_path)
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    fetch = fake_fetch(make_zip("0.2.0"))
+    release = core.fetch_latest_release("x/y", fetch=fetch)
+    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
+    assert core.addon_state(target) == "enabled"
+
+    assert core.set_addon_enabled(target, False) == "disabled"
+    assert not os.path.exists(os.path.join(target, "DeckHand"))
+    assert core.installed_version(target) == "0.2.0"
+
+    # Updating a turned-off copy keeps it off
+    fetch3 = fake_fetch(make_zip("0.3.0"))
+    rel3 = dict(release, version="0.3.0")
+    core.download_and_install(rel3, [target], str(tmp_path / "tmp"), fetch=fetch3)
+    assert core.addon_state(target) == "disabled"
+    assert core.installed_version(target) == "0.3.0"
+
+    assert core.set_addon_enabled(target, True) == "enabled"
+    assert core.installed_version(target) == "0.3.0"
+
+
+def test_enable_when_missing_does_nothing(tmp_path):
+    make_wow(tmp_path)
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    assert core.set_addon_enabled(target, True) == "missing"

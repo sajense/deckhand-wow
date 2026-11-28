@@ -39,10 +39,7 @@ jobs:
             https://github.com/Gethe/wow-ui-source wus
           cd wus
           git sparse-checkout set --no-cone \
-            'Interface/AddOns/Blizzard_APIDocumentationGenerated/' \
-            'Interface/AddOns/Blizzard_SharedXML*/' \
-            'Interface/AddOns/Blizzard_FrameXML*/' \
-            'Interface/AddOns/Blizzard_Settings*/'
+            'Interface/AddOns/**/*.lua' 'Interface/AddOns/**/*.xml'
       - name: Check DeckHand's API use
         run: |
           python3 tools/check_api.py wus/Interface/AddOns/Blizzard_APIDocumentationGenerated \

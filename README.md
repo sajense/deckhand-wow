@@ -1,22 +1,19 @@
 # DeckHand
 
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
-the gamepad UI. Works with WoW Forever (1.60.1) and retail.
+the gamepad UI. Built for WoW Forever's crossbar (1.60.1).
 
-## Features (v0.1)
+## Features (v0.2, experimental)
 
-- **Back-grip modifiers.** Use the Deck's L4/L5/R4/R5 grips as Shift, Ctrl
-  and Alt alongside (or instead of) L2/R2, for many more bindable combos.
-  See [docs/steam-input.md](docs/steam-input.md) for the Steam Input setup.
-- **Modifier presets.** DeckHand keeps WoW's gamepad modifier settings the
-  way you set them, and re-applies them at every login.
-- **Modifier indicator.** A small on-screen bar showing which of Shift,
-  Ctrl and Alt are held.
+- **Grip bars.** Forever's crossbar has bars for no trigger, L2, R2 and
+  L2+R2. DeckHand adds one more 8-slot bar per back grip (L4, R4, L5, R5).
+  Hold a grip and its bar appears; the D-pad and A/B/X/Y then use it, laid
+  out like a crossbar bar. Steam Input maps the grips to keyboard modifiers;
+  see [docs/steam-input.md](docs/steam-input.md).
 - **Settings page.** Everything is under **Options → AddOns → DeckHand**,
   navigable with the gamepad. No typing needed.
-
-On first install DeckHand adopts your current modifier settings, so
-nothing changes until you pick a preset.
+- **Modifier indicator.** A small bar showing which of Shift, Ctrl and Alt
+  are held, to check the Steam Input mapping.
 
 ## Install
 
@@ -30,6 +27,10 @@ The DeckHand Decky plugin installs the add-on for you and keeps it updated.
    `https://github.com/sajense/deckhand-wow/releases/latest/download/deckhand-decky.zip`
 4. Open DeckHand in the Decky menu, check your WoW folder is listed, and
    press **Install**.
+
+**DeckHand enabled in WoW** turns the add-on on or off for every character
+without opening WoW (it moves the folder out of AddOns); `/reload` in WoW to
+apply. Updates still reach a turned-off copy.
 
 With **Update automatically** on, the plugin updates installed copies of
 the add-on whenever the Deck starts and a newer release exists, and offers
@@ -51,28 +52,23 @@ WoW Forever shares the retail AddOns folder.
 
 ## Commands
 
-Everything below is also on the settings page. `/dh` on its own opens it.
+Everything is also on the settings page. `/dh` on its own opens it.
 
 | Command | What it does |
 |---|---|
 | `/dh` | Open the settings page |
-| `/dh status` | Show current modifier setup |
-| `/dh preset triggers` | L2 = Shift, R2 = Ctrl, grips add Alt and combos |
-| `/dh preset grips` | Grips only, L2/R2 freed for normal bindings |
-| `/dh preset blizzard` | WoW defaults (LT = Shift, LB = Ctrl) |
-| `/dh set <shift\|ctrl\|alt> <button\|none>` | Set one modifier, e.g. `/dh set alt PADRSHOULDER` |
-| `/dh manage on\|off` | Turn re-applying at login on or off |
-| `/dh show` / `/dh hide` | Toggle the indicator |
+| `/dh setup` | Show or hide all grip bars to set them up |
+| `/dh status` | Show grip bar setup |
+| `/dh show` / `/dh hide` | Toggle the modifier indicator |
 | `/dh unlock` / `/dh lock` | Move or lock the indicator |
-| `/dh scale <0.5-2>` | Indicator size |
 | `/dh reset` | Reset the indicator position |
 
 `/deckhand` works too.
 
 ## Roadmap
 
-- Show the current modifier layer's spells on the gamepad action bar
-- In-game settings panel
+- Cooldowns, range and usability on grip bar buttons
+- Set up grip bars with the gamepad instead of drag and drop
 - Submit the Decky plugin to the Decky Plugin Store
 
 ## Releasing

@@ -14,6 +14,7 @@ Checks:
   * dotted calls on those globals, e.g. C_CVar.GetCVar or Settings.CreateSlider
   * method calls, e.g. frame:SetPoint or container:GetData
   * event names passed to RegisterEvent / DH:On
+  * frame templates passed to CreateFrame (needs --ui-dir)
   * optionally, that the TOC lists the client's interface number
 
 Usage:
@@ -117,6 +118,7 @@ def strip_lua_comments(src):
 
 def scan_addon(api_globals):
     dotted, methods, events, own_methods = [], [], [], set()
+    templates = []
     for name in sorted(os.listdir(ADDON_DIR)):
         if not name.endswith(".lua"):
             continue
@@ -136,7 +138,13 @@ def scan_addon(api_globals):
         for lineno, line in enumerate(code.splitlines(), 1):
             for ev in re.findall(r'(?:RegisterEvent|:On)\(\s*"([A-Z0-9_]+)"', line):
                 events.append((ev, name, lineno))
-    return dotted, methods, events, own_methods
+            # CreateFrame(type, name, parent, "Template")
+            m = re.search(r'CreateFrame\(([^()]*(?:\([^()]*\))?[^()]*)\)', line)
+            if m:
+                args = [a.strip() for a in m.group(1).split(",")]
+                if len(args) >= 4 and re.fullmatch(r'"\w+"', args[3]):
+                    templates.append((args[3].strip('"'), name, lineno))
+    return dotted, methods, events, own_methods, templates
 
 
 # --------------------------------------------------------------------------
@@ -191,7 +199,7 @@ def main():
         if not (g in CORE_GLOBALS or g in doc_globals or g in namespaces or g in ui["globals"]):
             problems.append(f".luacheckrc read_global '{g}' not found in {flavor}")
 
-    dotted, methods, used_events, own_methods = scan_addon(set(read_globals))
+    dotted, methods, used_events, own_methods, templates = scan_addon(set(read_globals))
     for full, file, line in dotted:
         if full not in namespaced and full not in ui["dotted"]:
             problems.append(f"{file}:{line}: {full}() not found in {flavor}")
@@ -205,12 +213,18 @@ def main():
         if ev not in events:
             problems.append(f"{file}:{line}: event {ev} not found in {flavor}")
 
+    if args.ui_dir:
+        for tpl, file, line in templates:
+            if tpl not in ui["globals"]:
+                problems.append(f"{file}:{line}: template {tpl} not found in {flavor}")
+
     if args.client_version:
         problem = check_toc_interface(args.client_version, flavor)
         if problem:
             problems.append(problem)
 
-    checked = len(read_globals) + len(dotted) + len(methods) + len(used_events)
+    checked = (len(read_globals) + len(dotted) + len(methods) + len(used_events)
+               + (len(templates) if args.ui_dir else 0))
     if problems:
         print(f"{flavor}: {len(problems)} problem(s)")
         for p in problems:

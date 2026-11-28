@@ -172,8 +172,39 @@ def _label_for(addons_dir: str) -> str:
     return f"{flavor_name} · {where}"
 
 
+def disabled_path(addons_dir: str) -> str:
+    """Where a turned-off copy lives: next to AddOns, so WoW never loads it."""
+    return os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), f"{ADDON_NAME}.disabled")
+
+
+def addon_state(addons_dir: str) -> str:
+    """'enabled', 'disabled' or 'missing'."""
+    if os.path.isdir(os.path.join(addons_dir, ADDON_NAME)):
+        return "enabled"
+    if os.path.isdir(disabled_path(addons_dir)):
+        return "disabled"
+    return "missing"
+
+
+def set_addon_enabled(addons_dir: str, enabled: bool) -> str:
+    """Move DeckHand into or out of AddOns. Returns the new state."""
+    state = addon_state(addons_dir)
+    live = os.path.join(addons_dir, ADDON_NAME)
+    off = disabled_path(addons_dir)
+    if enabled and state == "disabled":
+        os.rename(off, live)
+    elif not enabled and state == "enabled":
+        if os.path.exists(off):
+            shutil.rmtree(off)
+        os.rename(live, off)
+    return addon_state(addons_dir)
+
+
 def installed_version(addons_dir: str) -> str | None:
-    toc = os.path.join(addons_dir, ADDON_NAME, f"{ADDON_NAME}.toc")
+    folder = os.path.join(addons_dir, ADDON_NAME)
+    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir)):
+        folder = disabled_path(addons_dir)
+    toc = os.path.join(folder, f"{ADDON_NAME}.toc")
     try:
         with open(toc, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -203,6 +234,7 @@ def list_targets(home: str, settings: Settings) -> list:
             "path": d,
             "label": _label_for(d),
             "installed": installed_version(d),
+            "addonState": addon_state(d),
             "enabled": d not in settings.disabled_targets,
             "customSource": custom,
         })
@@ -295,9 +327,12 @@ def extract_addon(zip_path: str, work_dir: str) -> str:
 
 def install_into(addon_src: str, addons_dir: str) -> None:
     """Replace AddOns/DeckHand with addon_src, keeping the old copy until
-    the new one is in place."""
+    the new one is in place. A turned-off copy is updated where it is and
+    stays off."""
     os.makedirs(addons_dir, exist_ok=True)
     dest = os.path.join(addons_dir, ADDON_NAME)
+    if addon_state(addons_dir) == "disabled":
+        dest = disabled_path(addons_dir)
     staging = dest + ".deckhand-new"
     backup = dest + ".deckhand-old"
     for leftover in (staging, backup):

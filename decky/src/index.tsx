@@ -31,6 +31,7 @@ interface Target {
   path: string;
   label: string;
   installed: string | null;
+  addonState: "enabled" | "disabled" | "missing";
   enabled: boolean;
   customSource: string | null;
 }
@@ -55,6 +56,7 @@ interface InstallResult {
 
 const getStatus = callable<[refresh: boolean], Status>("get_status");
 const install = callable<[], InstallResult>("install");
+const setAddonEnabled = callable<[enabled: boolean], { ok: boolean }>("set_addon_enabled");
 const setAutoUpdate = callable<[enabled: boolean], boolean>("set_auto_update");
 const setTargetEnabled = callable<[path: string, enabled: boolean], boolean>(
   "set_target_enabled"
@@ -211,6 +213,30 @@ function Content() {
             {busy ? "Working…" : actionLabel}
           </ButtonItem>
         </PanelSectionRow>
+        {status.targets.some((t) => t.addonState !== "missing") && (
+          <PanelSectionRow>
+            <ToggleField
+              label="DeckHand enabled in WoW"
+              description="Takes effect after /reload or restarting WoW"
+              checked={status.targets.some((t) => t.addonState === "enabled")}
+              disabled={busy}
+              onChange={async (v: boolean) => {
+                setBusy(true);
+                try {
+                  const r = await setAddonEnabled(v);
+                  if (!r.ok) setMessage("Could not change some WoW folders");
+                  toaster.toast({
+                    title: "DeckHand",
+                    body: `Add-on ${v ? "enabled" : "disabled"}. /reload in WoW to apply.`,
+                  });
+                } finally {
+                  setBusy(false);
+                }
+                await refresh(false);
+              }}
+            />
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy} onClick={() => refresh(true)}>
             Check for updates
@@ -247,7 +273,11 @@ function Content() {
           <PanelSectionRow key={t.path}>
             <ToggleField
               label={t.label}
-              description={`${t.installed ? `v${t.installed} installed` : "Not installed"} · ${t.path}`}
+              description={`${
+                t.installed
+                  ? `v${t.installed} ${t.addonState === "disabled" ? "installed, turned off" : "installed"}`
+                  : "Not installed"
+              } · ${t.path}`}
               checked={t.enabled}
               onChange={async (v: boolean) => {
                 await setTargetEnabled(t.path, v);

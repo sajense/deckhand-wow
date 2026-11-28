@@ -76,6 +76,20 @@ class Plugin:
         paths = [t["path"] for t in self._targets() if t["enabled"]]
         return await self._install(paths)
 
+    async def set_addon_enabled(self, enabled: bool):
+        """Turn the WoW add-on on or off in every folder it's installed in."""
+        results = []
+        for t in self._targets():
+            if t["addonState"] == "missing":
+                continue
+            try:
+                state = await asyncio.to_thread(core.set_addon_enabled, t["path"], bool(enabled))
+                results.append({"path": t["path"], "ok": True, "state": state})
+            except OSError as e:
+                decky.logger.error(f"Could not change {t['path']}: {e}")
+                results.append({"path": t["path"], "ok": False, "error": str(e)})
+        return {"ok": all(r["ok"] for r in results), "results": results}
+
     async def set_auto_update(self, enabled: bool):
         s = self._settings()
         s.auto_update = bool(enabled)
