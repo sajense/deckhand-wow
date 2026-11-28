@@ -23,17 +23,16 @@ G.GRIPS = {
 G.LAYERS = { "", "LT", "RT", "LT+RT" }
 G.NUM_LAYERS = #G.LAYERS
 
--- Same size and art as the crossbar's round buttons (Blizzard_GamepadActionBars:
--- circle style, expanded size 38).
-local BUTTON_SIZE = 38
+-- Same size and art as the crossbar's square (D-pad) buttons
+-- (Blizzard_GamepadActionBars: square style, expanded size 40).
+local BUTTON_SIZE = 40
 local ROW_GAP = 8
 local ART = {
-    shadow = "gamepad-actionbar-circleslot-dropshadow",
+    shadow = "gamepad-actionbar-squareslot-dropshadow",
     empty = "gamepad-actionbar-slot-bg-empty",
-    border = "gamepad-actionbar-circleslot-border-normal",
-    pushed = "gamepad-actionbar-circleslot-border-pressed",
-    iconBorder = "gamepad-actionbar-circleslot-iconframe-border",
-    mask = "CircleMask",
+    border = "gamepad-actionbar-squareslot-border-normal",
+    pushed = "gamepad-actionbar-squareslot-border-pressed",
+    mask = "SquareMask",
 }
 local pending = false
 
@@ -225,13 +224,13 @@ local function createButton(g)
     button:SetAttribute("useOnKeyDown", true)
     button.grip = g
 
-    -- Round crossbar look: shadow, empty-slot art, masked icon, border.
+    -- Square crossbar look: shadow, empty-slot art, masked icon, border.
     button.shadow = button:CreateTexture(nil, "BACKGROUND", nil, -1)
     button.shadow:SetAtlas(ART.shadow)
     button.shadow:SetPoint("CENTER")
-    button.shadow:SetSize(BUTTON_SIZE * 1.5, BUTTON_SIZE * 1.5)
+    button.shadow:SetSize(BUTTON_SIZE * 1.4, BUTTON_SIZE * 1.4)
 
-    -- Empty look: a dark filled circle with the grip name in the middle.
+    -- Empty look: a dark filled square with the grip name in the middle.
     button.fill = button:CreateTexture(nil, "BACKGROUND")
     button.fill:SetColorTexture(0.05, 0.05, 0.08, 0.75)
     button.fill:SetAllPoints()
@@ -249,10 +248,11 @@ local function createButton(g)
     button.empty:AddMaskTexture(mask)
     button.fill:AddMaskTexture(mask)
 
+    -- The border sits a little outside the icon so no icon edge shows.
     button.border = button:CreateTexture(nil, "OVERLAY")
-    button.border:SetAtlas(ART.iconBorder)
-    button.border:SetAllPoints()
-    button:SetNormalAtlas(ART.border)
+    button.border:SetAtlas(ART.border)
+    button.border:SetPoint("CENTER")
+    button.border:SetSize(BUTTON_SIZE * 1.1, BUTTON_SIZE * 1.1)
     button:SetPushedAtlas(ART.pushed)
 
     button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
@@ -313,7 +313,7 @@ end
 -- much wider than its buttons (656 px), so the grips are placed from the
 -- centre of its button area (PageUnit), like Blizzard's own class action
 -- buttons: L4/L5 left of the D-pad, R4/R5 right of the face buttons.
-local BAR_HALF_WIDTH = 160
+local BAR_HALF_WIDTH = 162
 
 local function position(button, g)
     local grip = G.GRIPS[g]

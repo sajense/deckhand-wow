@@ -22,6 +22,7 @@ files["addon/DeckHand"] = {
         "CreateSettingsButtonInitializer",
         "ButtonFrameTemplate_HidePortrait",
         "Enum",
+        "GamepadMode", -- dh:forever-only
         "GetCursorInfo",
         "GetMacroInfo",
         "InCombatLockdown",

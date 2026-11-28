@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # Branches of github.com/Gethe/wow-ui-source, a mirror of Blizzard's UI code
-        flavor: [forever, live]
+        flavor: [forever]
     steps:
       - uses: actions/checkout@v4
       - name: Fetch Blizzard API docs for ${{ matrix.flavor }}

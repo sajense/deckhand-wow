@@ -17,6 +17,10 @@ Checks:
   * frame templates passed to CreateFrame (needs --ui-dir)
   * optionally, that the TOC lists the client's interface number
 
+Code that only exists in WoW Forever (and is guarded in the add-on) is
+marked with a "dh:forever-only" comment, on the line in the add-on or next
+to the global in .luacheckrc, and is only checked against Forever.
+
 Usage:
   python3 tools/check_api.py <api-docs-dir> [--ui-dir <Interface/AddOns>]
                              [--flavor NAME] [--client-version 1.60.1]
@@ -97,14 +101,22 @@ def parse_ui(ui_dir):
     return ui
 
 
-def read_globals_from_luacheckrc():
+FOREVER_ONLY = "dh:forever-only"
+
+
+def read_globals_from_luacheckrc(flavor="forever"):
     with open(LUACHECKRC, encoding="utf-8") as f:
         text = f.read()
     block = re.search(r'files\["addon/DeckHand"\]\s*=\s*\{(.*?)\n\}', text, re.S)
     if not block:
         sys.exit("Could not find the addon/DeckHand section in .luacheckrc")
     rg = re.search(r"read_globals\s*=\s*\{(.*?)\}", block.group(1), re.S)
-    return re.findall(r'"(\w+)"', rg.group(1)) if rg else []
+    names = []
+    for line in (rg.group(1).splitlines() if rg else []):
+        if FOREVER_ONLY in line and flavor != "forever":
+            continue
+        names += re.findall(r'"(\w+)"', line)
+    return names
 
 
 # --------------------------------------------------------------------------
@@ -116,7 +128,7 @@ def strip_lua_comments(src):
     return re.sub(r"--[^\n]*", "", src)
 
 
-def scan_addon(api_globals):
+def scan_addon(api_globals, flavor="forever"):
     dotted, methods, events, own_methods = [], [], [], set()
     templates = []
     for name in sorted(os.listdir(ADDON_DIR)):
@@ -125,6 +137,8 @@ def scan_addon(api_globals):
         with open(os.path.join(ADDON_DIR, name), encoding="utf-8") as f:
             raw = f.read()
         own_methods.update(re.findall(r"function\s+[\w.]+:(\w+)", raw))
+        if flavor != "forever":
+            raw = "\n".join("" if FOREVER_ONLY in line else line for line in raw.splitlines())
         code = strip_lua_comments(raw)
         no_strings = re.sub(r'"(?:\\.|[^"\\])*"', '""', code)
         for lineno, line in enumerate(no_strings.splitlines(), 1):
@@ -194,12 +208,12 @@ def main():
     problems = []
     flavor = args.flavor
 
-    read_globals = read_globals_from_luacheckrc()
+    read_globals = read_globals_from_luacheckrc(flavor)
     for g in read_globals:
         if not (g in CORE_GLOBALS or g in doc_globals or g in namespaces or g in ui["globals"]):
             problems.append(f".luacheckrc read_global '{g}' not found in {flavor}")
 
-    dotted, methods, used_events, own_methods, templates = scan_addon(set(read_globals))
+    dotted, methods, used_events, own_methods, templates = scan_addon(set(read_globals), flavor)
     for full, file, line in dotted:
         if full not in namespaced and full not in ui["dotted"]:
             problems.append(f"{file}:{line}: {full}() not found in {flavor}")

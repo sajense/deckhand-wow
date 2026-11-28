@@ -234,16 +234,16 @@ tests["grips attach to the crossbar, left and right of it"] = function()
     for g = 1, 4 do assert(grip(g):GetParent() == bar, "grip " .. g .. " on the crossbar") end
     local p = grip(1).points[1]            -- L4: left of the button area's centre
     assert(p[1] == "CENTER" and p[2] == bar.PageUnit and p[3] == "CENTER", tostring(p[1]))
-    assert(p[4] == -(160 + 12), tostring(p[4]))
+    assert(p[4] == -(162 + 12), tostring(p[4]))
     local q = grip(2).points[1]            -- R4: right of it
-    assert(q[4] == 160 + 12, tostring(q[4]))
+    assert(q[4] == 162 + 12, tostring(q[4]))
     assert(grip(1).points[1][5] > grip(3).points[1][5], "L4 above L5")
 end
 
-tests["grips use the crossbar's round art"] = function()
+tests["grips use the crossbar's square art"] = function()
     boot(DEFAULT_CVARS)
-    assert(grip(1).shadow.atlas == "gamepad-actionbar-circleslot-dropshadow")
-    assert(grip(1).border.atlas == "gamepad-actionbar-circleslot-iconframe-border")
+    assert(grip(1).shadow.atlas == "gamepad-actionbar-squareslot-dropshadow")
+    assert(grip(1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
     assert(grip(1).empty:IsShown(), "empty slot art when nothing is set")
 end
 
@@ -399,6 +399,14 @@ tests["new ranks learned in combat apply after combat"] = function()
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
     assert(DeckHandDB.grips.slots[2][3].id == 53)
+end
+
+tests["the setup panel joins gamepad navigation while open"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    assert(wow.navFrames[DeckHandGripSetup], "registered with FrameControlsManager")
+    DeckHand.GripSetup:SetShown(false)
+    assert(not wow.navFrames[DeckHandGripSetup], "released on close")
 end
 
 tests["/dh setup toggles the grid"] = function()

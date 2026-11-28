@@ -21,9 +21,24 @@ local function newRegion(kind)
     function methods:GetScript(name) return self.scripts[name] end
     function methods:RegisterEvent(e) self.events[e] = true end
     function methods:UnregisterEvent(e) self.events[e] = nil end
-    function methods:Show() self.shown = true end
-    function methods:Hide() self.shown = false end
-    function methods:SetShown(v) self.shown = not not v end
+    local function fire(self, name)
+        local hooks = rawget(self, "hooks")
+        if self.scripts[name] then self.scripts[name](self) end
+        if hooks and hooks[name] then hooks[name](self) end
+    end
+    function methods:Show()
+        local was = self.shown
+        self.shown = true
+        if not was then fire(self, "OnShow") end
+    end
+    function methods:Hide()
+        local was = self.shown
+        self.shown = false
+        if was then fire(self, "OnHide") end
+    end
+    function methods:SetShown(v)
+        if v then self:Show() else self:Hide() end
+    end
     function methods:IsShown() return self.shown end
     function methods:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function methods:ClearAllPoints() self.points = {} end
@@ -263,6 +278,15 @@ function M.install(env)
             buttons[7], buttons[8] = M.pad.lt, M.pad.rt
             return { buttons = buttons }
         end,
+    }
+
+    -- Forever's gamepad window navigation
+    M.navFrames = {}
+    env.GamepadMode = {
+        FrameControlsManager = {
+            FrameShown = function(_, frame) M.navFrames[frame] = true end,
+            FrameHidden = function(_, frame) M.navFrames[frame] = nil end,
+        },
     }
 
     env.InCombatLockdown = function() return M.combat end
