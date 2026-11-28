@@ -217,6 +217,26 @@ tests["grip slots are restored at login"] = function()
     assert(casts[1] == "spell:77")
 end
 
+tests["grips attach to the crossbar, left and right of it"] = function()
+    boot(DEFAULT_CVARS)
+    assert(grip(1):GetParent() == UIParent, "no crossbar yet: UIParent")
+    local bar = CreateFrame("Frame", "GamepadMainActionBarFrame", UIParent)
+    wow.fire("ADDON_LOADED", "Blizzard_GamepadActionBars")
+    for g = 1, 4 do assert(grip(g):GetParent() == bar, "grip " .. g .. " on the crossbar") end
+    local p = grip(1).points[1]            -- L4: right edge to the crossbar's left
+    assert(p[1] == "RIGHT" and p[2] == bar and p[3] == "LEFT" and p[4] == -24, table.concat(p, ","))
+    local q = grip(2).points[1]            -- R4: left edge to the crossbar's right
+    assert(q[1] == "LEFT" and q[3] == "RIGHT" and q[4] == 24)
+    assert(grip(1).points[1][5] > grip(3).points[1][5], "L4 above L5")
+end
+
+tests["grips use the crossbar's round art"] = function()
+    boot(DEFAULT_CVARS)
+    assert(grip(1).shadow.atlas == "gamepad-actionbar-circleslot-dropshadow")
+    assert(grip(1).border.atlas == "gamepad-actionbar-circleslot-iconframe-border")
+    assert(grip(1).empty:IsShown(), "empty slot art when nothing is set")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
@@ -236,7 +256,7 @@ end
 tests["settings page is registered under AddOns"] = function()
     boot(DEFAULT_CVARS)
     assert(wow.addonCategory and wow.addonCategory.name == "DeckHand")
-    for _, name in ipairs({ "GRIPS_ENABLED", "GRIPS_SETUP", "GRIPS_SPREAD", "GRIPS_HEIGHT",
+    for _, name in ipairs({ "GRIPS_ENABLED", "GRIPS_SETUP", "GRIPS_GAP", "GRIPS_HEIGHT",
                             "GRIPS_SCALE", "TESTER_SHOWN", "TESTER_LOCKED" }) do
         assert(setting(name).kind, name .. " has no control")
     end
@@ -249,8 +269,8 @@ tests["settings control the grips"] = function()
     assert(wow.bindings.F13 == nil and setting("GRIPS_ENABLED").get() == false)
     setting("GRIPS_SETUP").set(true)
     assert(setting("GRIPS_SETUP").get() == true)
-    setting("GRIPS_SPREAD").set(400)
-    assert(DeckHandDB.grips.spread == 400)
+    setting("GRIPS_GAP").set(40)
+    assert(DeckHandDB.grips.gap == 40)
     assert(setting("GRIPS_SCALE").options.formatter(1.2) == "120%")
 end
 

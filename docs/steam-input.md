@@ -44,13 +44,15 @@ isn't active or the grips aren't sending F13-F16.
 
 ## Playing
 
-The four grip buttons sit beside the crossbar and show the spell for the
-triggers you're holding. Press a grip alone, or while holding LT, RT or both,
+The four grip buttons are attached to the crossbar (L4/L5 on its left,
+R4/R5 on its right) in the same round style, so they show, hide, move and
+scale with it, compact mode included. They show the spell for the triggers
+you're holding. Press a grip alone, or while holding LT, RT or both,
 to use that layer. It works in combat. Grip slots can only be changed out of
 combat.
 
 ## Settings
 
-Options → AddOns → DeckHand: turn the grips on or off, move them closer to or
-further from the crossbar, raise them, or resize them. You can also hide the
+Options → AddOns → DeckHand: turn the grips on or off, change the space
+between them and the crossbar, move them up or down, or resize them. You can also hide the
 grip tester once everything works.

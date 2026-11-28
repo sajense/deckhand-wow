@@ -23,8 +23,18 @@ G.GRIPS = {
 G.LAYERS = { "", "LT", "RT", "LT+RT" }
 G.NUM_LAYERS = #G.LAYERS
 
-local BUTTON_SIZE = 44
-local EMPTY_ICON = "Interface\\Buttons\\UI-Quickslot2"
+-- Same size and art as the crossbar's round buttons (Blizzard_GamepadActionBars:
+-- circle style, expanded size 38).
+local BUTTON_SIZE = 38
+local ROW_GAP = 8
+local ART = {
+    shadow = "gamepad-actionbar-circleslot-dropshadow",
+    empty = "gamepad-actionbar-slot-bg-empty",
+    border = "gamepad-actionbar-circleslot-border-normal",
+    pushed = "gamepad-actionbar-circleslot-border-pressed",
+    iconBorder = "gamepad-actionbar-circleslot-iconframe-border",
+    mask = "CircleMask",
+}
 local pending = false
 
 -- --------------------------------------------------------------------------
@@ -141,11 +151,32 @@ local function createButton(g)
     button:SetAttribute("useOnKeyDown", true)
     button.grip = g
 
+    -- Round crossbar look: shadow, empty-slot art, masked icon, border.
+    button.shadow = button:CreateTexture(nil, "BACKGROUND", nil, -1)
+    button.shadow:SetAtlas(ART.shadow)
+    button.shadow:SetPoint("CENTER")
+    button.shadow:SetSize(BUTTON_SIZE * 1.5, BUTTON_SIZE * 1.5)
+
+    button.empty = button:CreateTexture(nil, "BACKGROUND")
+    button.empty:SetAtlas(ART.empty)
+    button.empty:SetAllPoints()
+
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetAllPoints()
+    local mask = button:CreateMaskTexture()
+    mask:SetAtlas(ART.mask)
+    mask:SetAllPoints(button.icon)
+    button.icon:AddMaskTexture(mask)
+    button.empty:AddMaskTexture(mask)
 
-    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    button.label:SetPoint("BOTTOMRIGHT", -2, 2)
+    button.border = button:CreateTexture(nil, "OVERLAY")
+    button.border:SetAtlas(ART.iconBorder)
+    button.border:SetAllPoints()
+    button:SetNormalAtlas(ART.border)
+    button:SetPushedAtlas(ART.pushed)
+
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+    button.label:SetPoint("BOTTOM", button, "BOTTOM", 0, -4)
     button.label:SetText(grip.label)
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
@@ -170,25 +201,40 @@ function G:UpdateIcons()
     self.shownLayer = layer
     for g, button in ipairs(self.buttons) do
         local action = slots(g)[layer]
-        button.icon:SetTexture(iconFor(action) or EMPTY_ICON)
-        button.icon:SetAlpha(action and 1 or 0.35)
+        local icon = iconFor(action)
+        button.icon:SetTexture(icon)
+        button.icon:SetShown(icon ~= nil)
+        button.empty:SetShown(icon == nil)
     end
 end
 
--- Place grips beside the crossbar: L4/L5 left of it, R4/R5 right of it.
+-- The crossbar frame from Blizzard_GamepadActionBars, if it's loaded.
+local function crossbar()
+    return _G.GamepadMainActionBarFrame
+end
+
+-- Grips are children of the crossbar, so they show, hide, move and scale
+-- together with it (compact mode included). L4/L5 sit left of it and R4/R5
+-- right of it, top row first. Without the crossbar they sit above the
+-- bottom of the screen.
 local function position(button, g)
     local grip = G.GRIPS[g]
     local p = DH.db.grips
-    local anchor = _G.GamepadMainActionBarFrame
-    local x = (grip.side == "left" and -1 or 1) * p.spread
-    local y = p.height - (grip.row - 1) * (BUTTON_SIZE + 6)
-    button:ClearAllPoints()
-    if anchor and anchor.IsShown and anchor:IsShown() then
-        button:SetPoint("CENTER", anchor, "BOTTOM", x, y)
-    else
-        button:SetPoint("CENTER", UIParent, "BOTTOM", x, y + 120)
+    local parent = crossbar() or UIParent
+    if button:GetParent() ~= parent then
+        button:SetParent(parent)
     end
     button:SetScale(p.scale or 1)
+    local y = p.height + (grip.row == 1 and 1 or -1) * (BUTTON_SIZE + ROW_GAP) / 2
+    button:ClearAllPoints()
+    if parent == UIParent then
+        local x = (grip.side == "left" and -1 or 1) * 300
+        button:SetPoint("CENTER", UIParent, "BOTTOM", x, 160 + y)
+    elseif grip.side == "left" then
+        button:SetPoint("RIGHT", parent, "LEFT", -p.gap, y)
+    else
+        button:SetPoint("LEFT", parent, "RIGHT", p.gap, y)
+    end
 end
 
 function G:Refresh()
@@ -242,4 +288,9 @@ end
 
 DH:On("PLAYER_REGEN_ENABLED", function()
     if pending then G:Refresh() end
+end)
+
+-- If the gamepad bars load after DeckHand, move the grips onto them.
+DH:On("ADDON_LOADED", function(_, name)
+    if name == "Blizzard_GamepadActionBars" then G:Refresh() end
 end)

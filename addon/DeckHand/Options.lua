@@ -59,10 +59,10 @@ function O:Build()
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, fmt)
         Settings.CreateSlider(category, setting, options, tooltip)
     end
-    slider("GRIPS_SPREAD", "Grip distance from crossbar", 300, 150, 600, 10, "spread", nil,
-        "How far left and right of the crossbar's centre the grip buttons sit.")
-    slider("GRIPS_HEIGHT", "Grip height", 70, 0, 400, 10, "height", nil,
-        "How high above the bottom of the crossbar the grip buttons sit.")
+    slider("GRIPS_GAP", "Grip distance from crossbar", 24, 0, 300, 4, "gap", nil,
+        "Space between the crossbar and the grip buttons on each side.")
+    slider("GRIPS_HEIGHT", "Grip height", 0, -200, 200, 4, "height", nil,
+        "Move the grip buttons up or down relative to the crossbar.")
     slider("GRIPS_SCALE", "Grip button size", 1, 0.6, 1.6, 0.1, "scale", function(value)
         return string.format("%d%%", math.floor(value * 100 + 0.5))
     end)

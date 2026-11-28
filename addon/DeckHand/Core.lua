@@ -9,8 +9,8 @@ local DEFAULTS = {
     grips = {
         enabled = true,
         slots = {},       -- [grip][layer] = { kind = "spell"|"item"|"macro", id = n }
-        spread = 300,     -- distance left/right of the crossbar's centre
-        height = 70,      -- height above the crossbar's bottom edge
+        gap = 24,         -- distance from the crossbar's left/right edge
+        height = 0,       -- up/down from the crossbar's middle
         scale = 1,
     },
     tester = {

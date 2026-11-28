@@ -48,6 +48,12 @@ local function newRegion(kind)
     function methods:CreateTexture()
         return newRegion("Texture")
     end
+    function methods:CreateMaskTexture()
+        return newRegion("MaskTexture")
+    end
+    function methods:SetAtlas(a) self.atlas = a end
+    function methods:SetParent(p) self.parent = p end
+    function methods:GetParent() return self.parent end
     function methods:SetTexture(t) self.texture = t end
     function methods:SetAlpha(a) self.alpha = a end
     function methods:GetName() return self.name end
