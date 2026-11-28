@@ -58,15 +58,15 @@ tests["grip tester is shown and listens without eating keys"] = function()
     assert(tester().catcher.propagate == true, "keys passed on to WoW")
 end
 
-tests["F13-F16 light up L4, R4, L5, R5 while held"] = function()
+tests["F6-F9 light up L4, R4, L5, R5 while held"] = function()
     boot(DEFAULT_CVARS)
-    key("F13", true)
+    key("F6", true)
     assert(lit(1) and not lit(2))
-    key("F16", true)
+    key("F9", true)
     assert(lit(4))
-    key("F13", false)
+    key("F6", false)
     assert(not lit(1) and lit(4))
-    assert(tester().last.text == "Last key: F16")
+    assert(tester().last.text == "Last key: F9")
 end
 
 tests["other keys only show as last key"] = function()
@@ -134,10 +134,10 @@ local function drop(g, layer, cursor)
     slot.scripts.OnReceiveDrag(slot)
 end
 
-tests["grips bind F13-F16 to secure buttons"] = function()
+tests["grips bind F6-F9 to secure buttons"] = function()
     boot(DEFAULT_CVARS)
-    assert(wow.bindings.F13 == "DeckHandGrip1" and wow.bindings.F14 == "DeckHandGrip2")
-    assert(wow.bindings.F15 == "DeckHandGrip3" and wow.bindings.F16 == "DeckHandGrip4")
+    assert(wow.bindings.F6 == "DeckHandGrip1" and wow.bindings.F7 == "DeckHandGrip2")
+    assert(wow.bindings.F8 == "DeckHandGrip3" and wow.bindings.F9 == "DeckHandGrip4")
     assert(grip(1).template == "SecureActionButtonTemplate")
     assert(grip(1):GetAttribute("dh-lt") == 7 and grip(1):GetAttribute("dh-rt") == 8)
 end
@@ -206,10 +206,10 @@ tests["turning grips off removes bindings, after combat if needed"] = function()
     boot(DEFAULT_CVARS)
     wow.combat = true
     DeckHand.Grips:SetEnabled(false)
-    assert(wow.bindings.F13 ~= nil)
+    assert(wow.bindings.F6 ~= nil)
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
-    assert(wow.bindings.F13 == nil)
+    assert(wow.bindings.F6 == nil)
     assert(not grip(1):IsShown())
 end
 
@@ -273,7 +273,7 @@ end
 tests["settings control the grips"] = function()
     boot(DEFAULT_CVARS)
     setting("GRIPS_ENABLED").set(false)
-    assert(wow.bindings.F13 == nil and setting("GRIPS_ENABLED").get() == false)
+    assert(wow.bindings.F6 == nil and setting("GRIPS_ENABLED").get() == false)
     setting("GRIPS_SETUP").set(true)
     assert(setting("GRIPS_SETUP").get() == true)
     setting("GRIPS_GAP").set(40)

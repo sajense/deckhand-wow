@@ -133,7 +133,7 @@ def test_steam_template_install(tmp_path, plugin):
     assert run(p.install_template())["ok"]
     assert run(p.get_status(False))["template"] == "installed"
     dest = tmp_path / ".local/share/Steam/controller_base/templates" / core.TEMPLATE_FILE
-    assert b"key_press F13" in dest.read_bytes()
+    assert b"key_press F6" in dest.read_bytes()
     dest.write_text("old")
     assert run(p.get_status(False))["template"] == "outdated"
 

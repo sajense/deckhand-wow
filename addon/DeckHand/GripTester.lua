@@ -1,7 +1,7 @@
 -- DeckHand: grip tester.
 --
 -- The Steam Deck's back grips reach WoW only as keyboard keys that Steam
--- Input sends (DeckHand's Steam Input template uses F13-F16). This small
+-- Input sends (DeckHand's Steam Input template uses F6-F9). This small
 -- on-screen panel lights up L4 / R4 / L5 / R5 while their key is held and
 -- shows the last key WoW received, so you can check the Steam Input side
 -- works before setting the grips up in an add-on such as Easy Controller.
@@ -11,10 +11,10 @@ local T = DH:RegisterModule("GripTester", {})
 DH.GripTester = T
 
 T.GRIPS = {
-    { label = "L4", key = "F13" },
-    { label = "R4", key = "F14" },
-    { label = "L5", key = "F15" },
-    { label = "R5", key = "F16" },
+    { label = "L4", key = "F6" },
+    { label = "R4", key = "F7" },
+    { label = "L5", key = "F8" },
+    { label = "R5", key = "F9" },
 }
 
 local ON_COLOR  = { 0.31, 0.76, 0.97, 1 }

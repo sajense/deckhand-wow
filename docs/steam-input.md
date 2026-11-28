@@ -6,10 +6,10 @@ extra buttons with trigger layers:
 
 | Grip | Key | Alone | + LT | + RT | + LT + RT |
 |------|-----|-------|------|------|-----------|
-| L4   | F13 | slot  | slot | slot | slot      |
-| R4   | F14 | slot  | slot | slot | slot      |
-| L5   | F15 | slot  | slot | slot | slot      |
-| R5   | F16 | slot  | slot | slot | slot      |
+| L4   | F6 | slot  | slot | slot | slot      |
+| R4   | F7 | slot  | slot | slot | slot      |
+| L5   | F8 | slot  | slot | slot | slot      |
+| R5   | F9 | slot  | slot | slot | slot      |
 
 That's 16 extra slots next to the crossbar. L2/R2 keep working as usual.
 
@@ -22,8 +22,8 @@ That's 16 extra slots next to the crossbar. L2/R2 keep working as usual.
    **DeckHand: WoW Forever**.
 
 The template is a normal gamepad (left trackpad = D-pad, right trackpad =
-mouse) with the grips sending F13-F16. You can change anything else in it
-afterwards; just keep the grips on F13-F16.
+mouse) with the grips sending F6-F9. You can change anything else in it
+afterwards; just keep the grips on F6-F9.
 
 Without Decky: in your existing layout, set each grip to **Keyboard** and the
 key from the table above.
@@ -32,7 +32,7 @@ key from the table above.
 
 DeckHand's **grip tester** (on by default) lights up L4, R4, L5 and R5 while
 held and shows the last key WoW received. If nothing lights up, the layout
-isn't active or the grips aren't sending F13-F16.
+isn't active or the grips aren't sending F6-F9.
 
 ## 3. Put spells on the grips
 

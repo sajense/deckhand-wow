@@ -4,7 +4,7 @@
 A plain gamepad layout (what WoW Forever's gamepad UI expects) with the four
 back grips sending keyboard keys DeckHand binds:
 
-    L4 -> F13    R4 -> F14    L5 -> F15    R5 -> F16
+    L4 -> F6    R4 -> F7    L5 -> F8    R5 -> F9
 
 Left trackpad = D-pad, right trackpad = mouse (handy for menus and drag and
 drop). Written in Valve's KeyValues format, using the same structure as
@@ -15,15 +15,15 @@ Usage: python3 tools/make_steam_template.py [output.vdf]
 
 import sys
 
-TITLE = "DeckHand: WoW Forever (back grips F13-F16)"
-DESCRIPTION = ("Gamepad for WoW Forever's gamepad UI. Back grips send F13-F16 "
+TITLE = "DeckHand: WoW Forever (back grips F6-F9)"
+DESCRIPTION = ("Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 "
                "(L4, R4, L5, R5) for the DeckHand add-on.")
 
 GRIP_KEYS = {
-    "button_back_left_upper": "F13",   # L4
-    "button_back_right_upper": "F14",  # R4
-    "button_back_left": "F15",         # L5
-    "button_back_right": "F16",        # R5
+    "button_back_left_upper": "F6",   # L4
+    "button_back_right_upper": "F7",  # R4
+    "button_back_left": "F8",         # L5
+    "button_back_right": "F9",        # R5
 }
 
 

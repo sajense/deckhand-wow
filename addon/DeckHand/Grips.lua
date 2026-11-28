@@ -1,7 +1,7 @@
 -- DeckHand: back grip buttons with trigger layers.
 --
 -- Steam Input sends a keyboard key for each Steam Deck back grip (DeckHand's
--- template uses F13-F16). Each grip is a secure action button with four
+-- template uses F6-F9). Each grip is a secure action button with four
 -- layers, picked by the triggers at the moment you press the grip:
 --
 --     alone      with LT      with RT      with LT + RT
@@ -15,10 +15,10 @@ local G = DH:RegisterModule("Grips", {})
 DH.Grips = G
 
 G.GRIPS = {
-    { label = "L4", key = "F13", side = "left",  row = 1 },
-    { label = "R4", key = "F14", side = "right", row = 1 },
-    { label = "L5", key = "F15", side = "left",  row = 2 },
-    { label = "R5", key = "F16", side = "right", row = 2 },
+    { label = "L4", key = "F6", side = "left",  row = 1 },
+    { label = "R4", key = "F7", side = "right", row = 1 },
+    { label = "L5", key = "F8", side = "left",  row = 2 },
+    { label = "R5", key = "F9", side = "right", row = 2 },
 }
 G.LAYERS = { "", "LT", "RT", "LT+RT" }
 G.NUM_LAYERS = #G.LAYERS
