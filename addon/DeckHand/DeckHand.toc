@@ -1,0 +1,12 @@
+## Interface: 16001, 120107
+## Title: DeckHand
+## Notes: Steam Deck quality-of-life for gamepad play. Back-grip modifiers, modifier indicator.
+## Author: sajense
+## Version: 0.1.0
+## SavedVariables: DeckHandDB
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+
+Core.lua
+Modifiers.lua
+Indicator.lua
+Commands.lua

@@ -1,0 +1,76 @@
+-- DeckHand: core setup, saved settings and the event hub.
+
+local ADDON_NAME, DH = ...
+_G.DeckHand = DH
+
+DH.version = "0.1.0"
+
+local DEFAULTS = {
+    -- Gamepad modifier CVars. nil = not managed yet; filled from the
+    -- player's current settings on first load so nothing changes unasked.
+    modifiers = nil,
+    manageModifiers = true,
+    indicator = {
+        shown = true,
+        locked = false,
+        scale = 1,
+        point = { "CENTER", "UIParent", "CENTER", 0, -180 },
+    },
+}
+
+local function copyDefaults(src, dst)
+    for k, v in pairs(src) do
+        if type(v) == "table" then
+            if type(dst[k]) ~= "table" then dst[k] = {} end
+            copyDefaults(v, dst[k])
+        elseif dst[k] == nil then
+            dst[k] = v
+        end
+    end
+end
+
+function DH:Print(msg, ...)
+    print("|cff4fc3f7DeckHand|r: " .. string.format(msg, ...))
+end
+
+-- Simple module registry: each module may define OnLoad / OnLogin.
+DH.modules = {}
+function DH:RegisterModule(name, module)
+    self.modules[name] = module
+    return module
+end
+
+local frame = CreateFrame("Frame")
+DH.eventFrame = frame
+DH.handlers = {}
+
+function DH:On(event, fn)
+    if not self.handlers[event] then
+        self.handlers[event] = {}
+        frame:RegisterEvent(event)
+    end
+    table.insert(self.handlers[event], fn)
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+    local list = DH.handlers[event]
+    if list then
+        for i = 1, #list do list[i](event, ...) end
+    end
+end)
+
+DH:On("ADDON_LOADED", function(_, name)
+    if name ~= ADDON_NAME then return end
+    DeckHandDB = DeckHandDB or {}
+    copyDefaults(DEFAULTS, DeckHandDB)
+    DH.db = DeckHandDB
+    for _, module in pairs(DH.modules) do
+        if module.OnLoad then module:OnLoad() end
+    end
+end)
+
+DH:On("PLAYER_LOGIN", function()
+    for _, module in pairs(DH.modules) do
+        if module.OnLogin then module:OnLogin() end
+    end
+end)
