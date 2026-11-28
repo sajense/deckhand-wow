@@ -14,7 +14,7 @@ M.mods = { shift = false, ctrl = false, alt = false }
 local function noop() end
 
 local function newRegion(kind)
-    local r = { kind = kind, scripts = {}, events = {}, shown = true, points = {} }
+    local r = { kind = kind, scripts = {}, events = {}, shown = true, points = {}, attributes = {} }
     local methods = {}
 
     function methods:SetScript(name, fn) self.scripts[name] = fn end

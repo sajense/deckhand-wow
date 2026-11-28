@@ -28,6 +28,10 @@ The DeckHand Decky plugin installs the add-on for you and keeps it updated.
 4. Open DeckHand in the Decky menu, check your WoW folder is listed, and
    press **Install**.
 
+**DeckHand enabled in WoW** turns the add-on on or off for every character
+without opening WoW (it moves the folder out of AddOns); `/reload` in WoW to
+apply. Updates still reach a turned-off copy.
+
 With **Update automatically** on, the plugin updates installed copies of
 the add-on whenever the Deck starts and a newer release exists, and offers
 to update itself (Decky asks you to confirm). The panel also shows an
