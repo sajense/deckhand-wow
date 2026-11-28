@@ -45,7 +45,8 @@ jobs:
       - name: Check DeckHand's API use
         run: |
           python3 tools/check_api.py wus/Interface/AddOns/Blizzard_APIDocumentationGenerated \
-            --ui-dir wus/Interface/AddOns --flavor ${{ matrix.flavor }}
+            --ui-dir wus/Interface/AddOns --flavor ${{ matrix.flavor }} \
+            --client-version "$(git -C wus log -1 --format=%s)"
 
   decky-backend:
     name: Decky plugin backend (Python)

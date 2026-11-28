@@ -125,11 +125,36 @@ def scan_addon():
     return calls_ns, calls_methods, events
 
 
+def interface_number(version):
+    """1.60.1 -> 16001, 12.1.7 -> 120107 (WoW's TOC numbering)."""
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", version)
+    if not m:
+        return None
+    major, minor, patch = map(int, m.groups())
+    return major * 10000 + minor * 100 + patch
+
+
+def check_toc_interface(version, flavor):
+    wanted = interface_number(version)
+    if wanted is None:
+        print(f"warning: could not read a version from '{version}', skipping TOC check")
+        return None
+    with open(os.path.join(ADDON_DIR, "DeckHand.toc"), encoding="utf-8") as f:
+        m = re.search(r"^## Interface:\s*(.+)$", f.read(), re.M)
+    listed = {int(x) for x in re.findall(r"\d+", m.group(1))} if m else set()
+    if wanted not in listed:
+        return (f"DeckHand.toc ## Interface lists {sorted(listed)}, but {flavor} is now "
+                f"{version} ({wanted}). Add {wanted} or WoW will mark DeckHand out of date.")
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("docs_dir")
     ap.add_argument("--ui-dir")
     ap.add_argument("--flavor", default="client")
+    ap.add_argument("--client-version",
+                    help="Game version like 1.60.1; checks the TOC lists its interface number")
     args = ap.parse_args()
 
     globals_, namespaced, namespaces, methods, events = parse_docs(args.docs_dir)
@@ -166,6 +191,11 @@ def main():
     for ev, file, line in used_events:
         if ev not in events:
             problems.append(f"{file}:{line}: event {ev} not found in {args.flavor} API")
+
+    if args.client_version:
+        problem = check_toc_interface(args.client_version, args.flavor)
+        if problem:
+            problems.append(problem)
 
     checked = (len(read_globals_from_luacheckrc()) + len(calls_ns)
                + len(calls_methods) + len(used_events))

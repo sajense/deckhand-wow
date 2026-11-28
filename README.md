@@ -89,3 +89,7 @@ CI runs on every push:
   retail (from the [wow-ui-source](https://github.com/Gethe/wow-ui-source)
   mirror)
 - the Python tests and a full Decky plugin build
+
+The **API watch** workflow also runs the API check daily against the newest
+docs, including whether `## Interface` in the TOC still matches the current
+game version. If a patch breaks something it opens a GitHub issue.
