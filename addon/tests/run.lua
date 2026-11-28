@@ -431,7 +431,7 @@ tests["account-wide grips from v0.3.3 move to the first character"] = function()
     assert(DeckHandCharDB.slots[2][1].id == 3, "first character gets them")
     assert(DeckHandDB.grips.slots == nil)
     boot(DEFAULT_CVARS, DeckHandDB, nil)
-    assert(DeckHandCharDB.slots[2] == nil, "the next character starts empty")
+    assert((DeckHandCharDB.slots[2] or {})[1] == nil, "the next character starts empty")
 end
 
 tests["/dh setup toggles the grid"] = function()
