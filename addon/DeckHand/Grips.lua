@@ -95,25 +95,49 @@ end
 -- know, unless a slot is pinned to a rank (for downranking).
 -- --------------------------------------------------------------------------
 
--- All castable spells in the spellbook: { id, name, icon, rank }.
+local function rankOf(id, subName)
+    local text = subName
+    if not text or text == "" then
+        text = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id) or ""
+    end
+    return tonumber((text or ""):match("%d+")) or 0
+end
+
+-- All castable spells in the spellbook, every known rank, with flyouts
+-- (spells that pop out, e.g. portals) expanded: { id, name, icon, rank }.
+-- The spellbook API lists lower ranks too; Blizzard's spellbook only hides
+-- them for display.
 function G:ScanSpellbook()
     local spells = {}
     local book = C_SpellBook
     if not book or not book.GetNumSpellBookSkillLines then return spells end
     local bank = Enum.SpellBookSpellBank.Player
+    local types = Enum.SpellBookItemType
     for line = 1, book.GetNumSpellBookSkillLines() do
         local info = book.GetSpellBookSkillLineInfo(line)
         if info and not info.shouldHide and not info.offSpecID then
             for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
                 local item = book.GetSpellBookItemInfo(i, bank)
-                if item and item.itemType == Enum.SpellBookItemType.Spell
-                    and not item.isPassive and not item.isOffSpec then
+                if item and item.itemType == types.Spell and not item.isPassive and not item.isOffSpec then
+                    local id = item.spellID or item.actionID
                     spells[#spells + 1] = {
-                        id = item.spellID or item.actionID,
-                        name = item.name,
-                        icon = item.iconID,
-                        rank = tonumber((item.subName or ""):match("%d+")) or 0,
+                        id = id, name = item.name, icon = item.iconID, rank = rankOf(id, item.subName),
                     }
+                elseif item and item.itemType == types.Flyout and C_Flyout and not item.isOffSpec then
+                    local flyout = C_Flyout.GetFlyoutInfo(item.actionID)
+                    for slot = 1, (flyout and flyout.numSlots or 0) do
+                        local si = C_Flyout.GetFlyoutSlotInfo(item.actionID, slot)
+                        if si and si.isKnown then
+                            local id = si.spellID
+                            if si.overrideSpellID and si.overrideSpellID ~= 0 then id = si.overrideSpellID end
+                            spells[#spells + 1] = {
+                                id = id,
+                                name = si.name or C_Spell.GetSpellName(id),
+                                icon = C_Spell.GetSpellTexture(id),
+                                rank = rankOf(id),
+                            }
+                        end
+                    end
                 end
             end
         end

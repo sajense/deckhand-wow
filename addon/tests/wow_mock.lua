@@ -239,7 +239,7 @@ function M.install(env)
     -- (40 spells, for paging), line 3 hidden, line 4 off-spec.
     M.spellbook = {
         { name = "General", items = { { 1, "Auto Attack" }, { 2, "Passive Thing", passive = true }, { 3, "Hearth" },
-            { 50, "Frostbolt", rank = 1 }, { 51, "Frostbolt", rank = 2 } } },
+            { 50, "Frostbolt", rank = 1 }, { 51, "Frostbolt", rank = 2 }, { 9, "Portals", flyout = true } } },
         { name = "Class", items = {} },
         { name = "Hidden", shouldHide = true, items = { { 900, "Hidden Spell" } } },
         { name = "OffSpec", offSpecID = 5, items = { { 901, "Off Spell" } } },
@@ -260,12 +260,26 @@ function M.install(env)
             for _, L in ipairs(M.spellbook) do
                 if index <= #L.items then
                     local it = L.items[index]
-                    return { actionID = it[1], spellID = it[1], itemType = 1, name = it[2],
+                    return { actionID = it[1], spellID = it[1], itemType = it.flyout and 4 or 1, name = it[2],
                              subName = it.rank and ("Rank " .. it.rank) or "",
                              iconID = "icon-" .. it[1], isPassive = it.passive or false, isOffSpec = false }
                 end
                 index = index - #L.items
             end
+        end,
+    }
+    M.flyouts = {
+        [9] = { { spellID = 701, name = "Portal: Home", isKnown = true },
+                { spellID = 702, name = "Portal: Far", isKnown = false } },
+    }
+    env.C_Flyout = {
+        GetFlyoutInfo = function(id)
+            local f = M.flyouts[id]
+            return f and { name = "Flyout", description = "", numSlots = #f, isKnown = true }
+        end,
+        GetFlyoutSlotInfo = function(id, slot)
+            local s = M.flyouts[id][slot]
+            return { spellID = s.spellID, overrideSpellID = 0, isKnown = s.isKnown, name = s.name }
         end,
     }
     env.C_Spell = {
