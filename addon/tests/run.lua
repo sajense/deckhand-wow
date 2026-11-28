@@ -566,6 +566,44 @@ tests["grip badges follow the crossbar's button prompts option"] = function()
     assert(grip(1).badge:IsShown(), "back on")
 end
 
+tests["blocked actions are reported with the function name"] = function()
+    boot(DEFAULT_CVARS)
+    wow.combat = true
+    wow.fire("ADDON_ACTION_FORBIDDEN", "DeckHand", "SomeProtectedThing()")
+    wow.fire("ADDON_ACTION_BLOCKED", "OtherAddon", "Nope()")
+    assert(#DeckHandDB.blocked == 1)
+    assert(DeckHandDB.blocked[1].func == "SomeProtectedThing()" and DeckHandDB.blocked[1].combat)
+    assert(wow.output[#wow.output]:find("SomeProtectedThing", 1, true))
+end
+
+tests["cast animation is anchored to itself, not the secure grip button"] = function()
+    boot(DEFAULT_CVARS)
+    local anim = grip(1).castAnim
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    wow.cast = { 0, 1000 }
+    local f = DeckHand.CastAnim.eventFrame
+    f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
+    local regions = { anim.Fill.InnerGlowTexture, anim.Fill.CastFill, anim.Fill.FillMask, anim.EndBurst.EndMask }
+    for _, region in ipairs(regions) do
+        for _, pt in ipairs(region.points) do
+            assert(pt[2] ~= grip(1), "anchored to the protected grip button")
+        end
+    end
+end
+
+tests["the cast animation finishes with DeckHand's own handlers"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    local anim = grip(1).castAnim
+    wow.cast = { 0, 1000 }
+    local f = DeckHand.CastAnim.eventFrame
+    f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
+    anim.Fill.CastingAnim:Finish()          -- the fill runs out on its own
+    assert(anim.EndBurst:IsShown() and anim.EndBurst.FinishCastAnim:IsPlaying())
+    anim.EndBurst.FinishCastAnim:Finish()   -- Blizzard's would call grip:StopSpellCastAnim()
+    assert(not anim:IsShown(), "hidden after the burst")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

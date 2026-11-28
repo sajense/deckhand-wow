@@ -22,22 +22,39 @@ local ART = {
 -- Size offsets for the expanded square button (castingAnimData in Blizzard's code).
 local OFFSET = { innerGlow = -6, castFill = -6, fillMask = 10, endMask = 17 }
 
--- Attach the animation frame to a grip button.
+local layout  -- below
+
+-- Attach the animation frame to a grip button (at login, out of combat).
 function C:Attach(button)
     if button.castAnim then return end
     local ok, anim = pcall(CreateFrame, "Frame", nil, button, "ActionButtonCastingAnimFrameTemplate")
     if not ok or not anim or not anim.Fill then return end
-    -- Blizzard's OnHide resets an action button's cooldown; grips have none.
+    -- Blizzard's handlers expect a Blizzard action button as the parent:
+    -- OnHide resets its cooldown, and the burst's OnFinished calls
+    -- parent:StopSpellCastAnim(), which grip buttons don't have. Use our own.
     anim:SetScript("OnHide", nil)
+    anim.Fill.CastingAnim:SetScript("OnFinished", function()
+        anim.EndBurst:Show()
+        anim.EndBurst.FinishCastAnim:Play()
+    end)
+    anim.EndBurst.FinishCastAnim:SetScript("OnFinished", function()
+        anim:Hide()
+        button.casting = nil
+    end)
     anim:SetAllPoints(button)
+    anim.size = button:GetWidth()
     anim:Hide()
     button.castAnim = anim
+    layout(button, false)
 end
 
-local function layout(button, channel)
+-- Everything is anchored to the animation frame itself (which covers the
+-- grip button), never to the grip button: the grip button is a secure,
+-- protected frame, and add-on code shouldn't anchor to it during combat.
+layout = function(button, channel)
     local anim = button.castAnim
     local fill, burst = anim.Fill, anim.EndBurst
-    local w, h = button:GetWidth(), button:GetHeight()
+    local w, h = anim.size, anim.size
 
     fill.InnerGlowTexture:SetAtlas(channel and ART.channelGlow or ART.castGlow, true)
     fill.CastFill:SetAtlas(channel and ART.channelFill or ART.castFill)
@@ -46,22 +63,22 @@ local function layout(button, channel)
     burst.EndMask:SetAtlas(ART.endMask)
 
     fill.InnerGlowTexture:ClearAllPoints()
-    fill.InnerGlowTexture:SetPoint("CENTER", button)
+    fill.InnerGlowTexture:SetPoint("CENTER", anim)
     fill.InnerGlowTexture:SetSize(w + OFFSET.innerGlow, h + OFFSET.innerGlow)
 
     -- Casts fill from the left, channels drain from the right.
     local from = channel and w or -w
     fill.CastFill:ClearAllPoints()
-    fill.CastFill:SetPoint("CENTER", button, from, 0)
+    fill.CastFill:SetPoint("CENTER", anim, from, 0)
     fill.CastFill:SetSize(w + OFFSET.castFill, h + OFFSET.castFill)
     fill.CastingAnim.CastFillTranslation:SetOffset(-from, 0)
 
     fill.FillMask:ClearAllPoints()
-    fill.FillMask:SetPoint("CENTER", button)
+    fill.FillMask:SetPoint("CENTER", anim)
     fill.FillMask:SetSize(w + OFFSET.fillMask, h + OFFSET.fillMask)
 
     burst.EndMask:ClearAllPoints()
-    burst.EndMask:SetPoint("CENTER", button)
+    burst.EndMask:SetPoint("CENTER", anim)
     burst.EndMask:SetSize(w + OFFSET.endMask, h + OFFSET.endMask)
 end
 

@@ -6,6 +6,7 @@ _G.DeckHand = DH
 DH.version = (C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")) or "dev"
 
 local DEFAULTS = {
+    blocked = {},         -- last few blocked actions (see Blocked.lua)
     grips = {
         enabled = true,
         gap = 12,         -- distance from the crossbar's buttons

@@ -22,6 +22,8 @@ local function newRegion(kind)
     function methods:RegisterEvent(e) self.events[e] = true end
     function methods:RegisterUnitEvent(e) self.events[e] = true end
     function methods:GetWidth() return self.width or 40 end
+    function methods:GetFrameLevel() return self.level or 1 end
+    function methods:SetFrameLevel(l) self.level = l end
     function methods:GetHeight() return self.height or 40 end
     function methods:UnregisterEvent(e) self.events[e] = nil end
     local function fire(self, name)
@@ -103,7 +105,12 @@ function M.install(env)
     env.UIParent = newRegion("Frame")
 
     local function animGroup()
-        local g = { playing = false }
+        local g = { playing = false, scripts = {} }
+        function g:SetScript(name, fn) self.scripts[name] = fn end
+        function g:Finish()
+            self.playing = false
+            if self.scripts.OnFinished then self.scripts.OnFinished(self) end
+        end
         function g:Play() self.playing = true end
         function g:Stop() self.playing = false end
         function g:IsPlaying() return self.playing end
