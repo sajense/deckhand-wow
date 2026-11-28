@@ -12,6 +12,8 @@ the gamepad UI. Works with WoW Forever (1.60.1) and retail.
   way you set them, and re-applies them at every login.
 - **Modifier indicator.** A small on-screen bar showing which of Shift,
   Ctrl and Alt are held.
+- **Settings page.** Everything is under **Options → AddOns → DeckHand**,
+  navigable with the gamepad. No typing needed.
 
 On first install DeckHand adopts your current modifier settings, so
 nothing changes until you pick a preset.
@@ -46,8 +48,11 @@ WoW Forever shares the retail AddOns folder.
 
 ## Commands
 
+Everything below is also on the settings page. `/dh` on its own opens it.
+
 | Command | What it does |
 |---|---|
+| `/dh` | Open the settings page |
 | `/dh status` | Show current modifier setup |
 | `/dh preset triggers` | L2 = Shift, R2 = Ctrl, grips add Alt and combos |
 | `/dh preset grips` | Grips only, L2/R2 freed for normal bindings |

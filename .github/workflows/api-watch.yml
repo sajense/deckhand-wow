@@ -34,7 +34,8 @@ jobs:
           git sparse-checkout set --no-cone \
             'Interface/AddOns/Blizzard_APIDocumentationGenerated/' \
             'Interface/AddOns/Blizzard_SharedXML*/' \
-            'Interface/AddOns/Blizzard_FrameXML*/'
+            'Interface/AddOns/Blizzard_FrameXML*/' \
+            'Interface/AddOns/Blizzard_Settings*/'
           echo "CLIENT=$(git log -1 --format=%s)" >> "$GITHUB_ENV"
 
       - name: Check DeckHand against ${{ env.CLIENT }}

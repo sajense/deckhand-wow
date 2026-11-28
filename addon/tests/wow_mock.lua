@@ -73,6 +73,59 @@ function M.install(env)
         end,
     }
 
+    -- Settings panel (Blizzard_Settings_Shared), reduced to what DeckHand uses.
+    M.settings = {}          -- variable -> { name, default, get, set, options, kind }
+    M.notified = {}
+    M.opened = nil
+    M.buttons = {}
+    M.addonCategory = nil
+    local category = { GetID = function() return 42 end }
+    local function control(kind)
+        return function(_, setting, options, tooltip)
+            setting.kind, setting.options, setting.tooltip = kind, options, tooltip
+            return {}
+        end
+    end
+    env.Settings = {
+        VarType = { Boolean = "boolean", String = "string", Number = "number" },
+        RegisterVerticalLayoutCategory = function(name)
+            category.name = name
+            return category
+        end,
+        RegisterAddOnCategory = function(cat) M.addonCategory = cat end,
+        RegisterProxySetting = function(_, variable, varType, name, default, get, set)
+            local s = { variable = variable, varType = varType, name = name,
+                        default = default, get = get, set = set }
+            M.settings[variable] = s
+            return s
+        end,
+        CreateDropdown = control("dropdown"),
+        CreateCheckbox = function(cat, setting, tooltip) return control("checkbox")(cat, setting, nil, tooltip) end,
+        CreateSlider = control("slider"),
+        CreateControlTextContainer = function()
+            local data = {}
+            return {
+                Add = function(_, value, label) data[#data + 1] = { value = value, label = label } end,
+                GetData = function() return data end,
+            }
+        end,
+        CreateSliderOptions = function(minV, maxV, rate)
+            return { minValue = minV, maxValue = maxV, rate = rate,
+                     SetLabelFormatter = function(self, _, fn) self.formatter = fn end }
+        end,
+        NotifyUpdate = function(variable) M.notified[#M.notified + 1] = variable end,
+        OpenToCategory = function(id) M.opened = id end,
+    }
+    env.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
+    env.CreateSettingsButtonInitializer = function(_, text, click)
+        local b = { text = text, click = click }
+        M.buttons[#M.buttons + 1] = b
+        return b
+    end
+    env.SettingsPanel = {
+        GetLayout = function() return { AddInitializer = noop } end,
+    }
+
     env.InCombatLockdown = function() return M.combat end
     env.IsShiftKeyDown = function() return M.mods.shift end
     env.IsControlKeyDown = function() return M.mods.ctrl end

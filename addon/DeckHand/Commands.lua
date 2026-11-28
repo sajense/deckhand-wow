@@ -14,8 +14,13 @@ local function showStatus()
     DH:Print("  Managing modifiers: %s", DH.db.manageModifiers and "on" or "off")
 end
 
+local function refreshOptions()
+    if DH.Options and DH.Options.category then DH.Options.Refresh() end
+end
+
 local function showHelp()
     DH:Print("commands:")
+    print("  /dh - open DeckHand settings (also under Options > AddOns)")
     print("  /dh status - show current modifier setup")
     print("  /dh preset <name> - apply a preset:")
     for _, name in ipairs({ "triggers", "grips", "blizzard" }) do
@@ -36,10 +41,18 @@ local commands = {}
 commands.status = showStatus
 commands.help = showHelp
 
+commands.options = function()
+    if not DH.Options:Open() then
+        DH:Print("settings page not available, use /dh help")
+    end
+end
+commands.config = commands.options
+
 commands.preset = function(name)
     name = name and name:lower()
     if DH.Modifiers:ApplyPreset(name) then
         DH:Print("preset '%s' applied: %s", name, DH.Modifiers.PRESET_HELP[name])
+        refreshOptions()
     else
         DH:Print("unknown preset. Try: triggers, grips, blizzard")
     end
@@ -59,6 +72,7 @@ commands.set = function(args)
     DH.db.manageModifiers = true
     local applied = DH.Modifiers:Set(key, button)
     DH:Print("%s = %s", key, applied)
+    refreshOptions()
 end
 
 commands.manage = function(arg)
@@ -73,6 +87,7 @@ commands.manage = function(arg)
         return
     end
     DH:Print("managing modifiers: %s", arg)
+    refreshOptions()
 end
 
 commands.show = function()
@@ -117,7 +132,7 @@ SLASH_DECKHAND2 = "/dh"
 SlashCmdList.DECKHAND = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = (cmd or ""):lower()
-    if cmd == "" then cmd = "help" end
+    if cmd == "" then cmd = "options" end
     local fn = commands[cmd]
     if fn then
         fn(rest ~= "" and rest or nil)
