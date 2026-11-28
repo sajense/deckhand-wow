@@ -116,8 +116,14 @@ function T:ApplySettings()
     local p = s.point
     f:SetPoint(p[1], UIParent, p[3], p[4], p[5])
     f:EnableMouse(not s.locked)
-    f:SetShown(s.shown)
+    f:SetShown(s.shown and not self.suppressed)
     self:Refresh()
+end
+
+-- Temporarily hide the tester (e.g. while the grip setup panel is open).
+function T:SetSuppressed(suppressed)
+    self.suppressed = suppressed or nil
+    self:ApplySettings()
 end
 
 function T:ResetPosition()

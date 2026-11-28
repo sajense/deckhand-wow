@@ -157,7 +157,12 @@ local function createButton(g)
     button.shadow:SetPoint("CENTER")
     button.shadow:SetSize(BUTTON_SIZE * 1.5, BUTTON_SIZE * 1.5)
 
-    button.empty = button:CreateTexture(nil, "BACKGROUND")
+    -- Empty look: a dark filled circle with the grip name in the middle.
+    button.fill = button:CreateTexture(nil, "BACKGROUND")
+    button.fill:SetColorTexture(0.05, 0.05, 0.08, 0.75)
+    button.fill:SetAllPoints()
+
+    button.empty = button:CreateTexture(nil, "BACKGROUND", nil, 1)
     button.empty:SetAtlas(ART.empty)
     button.empty:SetAllPoints()
 
@@ -168,6 +173,7 @@ local function createButton(g)
     mask:SetAllPoints(button.icon)
     button.icon:AddMaskTexture(mask)
     button.empty:AddMaskTexture(mask)
+    button.fill:AddMaskTexture(mask)
 
     button.border = button:CreateTexture(nil, "OVERLAY")
     button.border:SetAtlas(ART.iconBorder)
@@ -176,7 +182,6 @@ local function createButton(g)
     button:SetPushedAtlas(ART.pushed)
 
     button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
-    button.label:SetPoint("BOTTOM", button, "BOTTOM", 0, -4)
     button.label:SetText(grip.label)
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
@@ -214,6 +219,13 @@ function G:UpdateIcons()
         button.icon:SetTexture(icon)
         button.icon:SetShown(icon ~= nil)
         button.empty:SetShown(icon == nil)
+        -- Name in the middle when empty, small tag underneath when filled.
+        button.label:ClearAllPoints()
+        if icon then
+            button.label:SetPoint("BOTTOM", button, "BOTTOM", 0, -4)
+        else
+            button.label:SetPoint("CENTER")
+        end
     end
 end
 
@@ -227,7 +239,7 @@ end
 -- much wider than its buttons (656 px), so the grips are placed from the
 -- centre of its button area (PageUnit), like Blizzard's own class action
 -- buttons: L4/L5 left of the D-pad, R4/R5 right of the face buttons.
-local BAR_HALF_WIDTH = 190
+local BAR_HALF_WIDTH = 160
 
 local function position(button, g)
     local grip = G.GRIPS[g]

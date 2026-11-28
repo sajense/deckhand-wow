@@ -9,7 +9,7 @@ local DEFAULTS = {
     grips = {
         enabled = true,
         slots = {},       -- [grip][layer] = { kind = "spell"|"item"|"macro", id = n }
-        gap = 24,         -- distance from the crossbar's left/right edge
+        gap = 12,         -- distance from the crossbar's buttons
         height = 0,       -- up/down from the crossbar's middle
         scale = 1,
     },

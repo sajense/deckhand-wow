@@ -17,8 +17,14 @@ local LABEL_W = 36
 local HEADER_H = 26
 local LIST_COLS, LIST_ROWS = 6, 5
 local LIST_ICON = 36
-local EMPTY_ICON = "Interface\\Buttons\\UI-Quickslot2"
-local SELECTED = { 0.31, 0.76, 0.97, 1 }
+-- The crossbar's square slot art (Blizzard_GamepadActionBars).
+local ART = {
+    shadow = "gamepad-actionbar-squareslot-dropshadow",
+    empty = "gamepad-actionbar-slot-bg-empty",
+    border = "gamepad-actionbar-squareslot-border-normal",
+    selected = "gamepad-actionbar-squareslot-border-selected",
+    mask = "SquareMask",
+}
 
 S.selected = { 1, 1 }   -- { grip, layer }
 S.page = 1
@@ -109,6 +115,35 @@ end
 -- Frame
 -- --------------------------------------------------------------------------
 
+-- A slot in the crossbar's square style: shadow, empty art, masked icon,
+-- border (swapped for the "selected" border when chosen).
+local function styleSlot(slot, size)
+    slot:SetSize(size, size)
+    slot.shadow = slot:CreateTexture(nil, "BACKGROUND", nil, -1)
+    slot.shadow:SetAtlas(ART.shadow)
+    slot.shadow:SetPoint("CENTER")
+    slot.shadow:SetSize(size * 1.4, size * 1.4)
+    slot.empty = slot:CreateTexture(nil, "BACKGROUND")
+    slot.empty:SetAtlas(ART.empty)
+    slot.empty:SetAllPoints()
+    slot.icon = slot:CreateTexture(nil, "ARTWORK")
+    slot.icon:SetAllPoints()
+    local mask = slot:CreateMaskTexture()
+    mask:SetAtlas(ART.mask)
+    mask:SetAllPoints()
+    slot.icon:AddMaskTexture(mask)
+    slot.border = slot:CreateTexture(nil, "OVERLAY")
+    slot.border:SetAtlas(ART.border)
+    slot.border:SetPoint("CENTER")
+    slot.border:SetSize(size * 1.1, size * 1.1)
+end
+
+local function setSlotIcon(slot, icon)
+    slot.icon:SetTexture(icon)
+    slot.icon:SetShown(icon ~= nil)
+    slot.empty:SetShown(icon == nil)
+end
+
 local function button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(width, 26)
@@ -122,32 +157,28 @@ function S:Build()
     local G = DH.Grips
     local gridW = LABEL_W + G.NUM_LAYERS * (SLOT + GAP)
     local listW = LIST_COLS * (LIST_ICON + 4)
-    local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "BackdropTemplate")
-    f:SetSize(gridW + listW + 40, HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 90)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "ButtonFrameTemplate")
+    f:SetSize(gridW + listW + 56, HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     f:SetFrameStrata("DIALOG")
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    f:SetBackdropColor(0, 0, 0, 0.85)
-    f:SetBackdropBorderColor(0.31, 0.76, 0.97, 0.9)
     f:EnableMouse(true)
     f:Hide()
+    if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
+    if f.SetTitle then f:SetTitle("DeckHand grips") end
+    f:HookScript("OnHide", function() S:OnClosed() end)
 
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.title:SetPoint("TOPLEFT", 10, -8)
-    f.title:SetText("DeckHand grips: tap a slot, then tap a spell")
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.title:SetPoint("TOPLEFT", 16, -34)
+    f.title:SetText("Tap a slot, then tap a spell")
 
-    f.close = button(f, "Done", 70, function() S:SetShown(false) end)
-    f.close:SetPoint("TOPRIGHT", -8, -6)
+    f.close = button(f, "Done", 80, function() S:SetShown(false) end)
+    f.close:SetPoint("BOTTOMRIGHT", -10, 6)
 
     -- Grid --------------------------------------------------------------------
-    local gridTop = -HEADER_H - 22
+    local gridTop = -HEADER_H - 46
     for layer, name in ipairs(G.LAYERS) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        h:SetPoint("TOPLEFT", LABEL_W + 10 + (layer - 1) * (SLOT + GAP), -HEADER_H - 6)
+        h:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), gridTop + 16)
         h:SetWidth(SLOT)
         h:SetJustifyH("CENTER")
         h:SetText(name == "" and "Alone" or name)
@@ -157,17 +188,13 @@ function S:Build()
     for g, grip in ipairs(G.GRIPS) do
         local y = gridTop - (g - 1) * (SLOT + GAP)
         local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetPoint("TOPLEFT", 10, y - SLOT / 2 + 6)
+        label:SetPoint("TOPLEFT", 16, y - SLOT / 2 + 6)
         label:SetText(grip.label)
         for layer = 1, G.NUM_LAYERS do
-            local slot = CreateFrame("Button", string.format("DeckHandGripSetupSlot%d_%d", g, layer), f, "BackdropTemplate")
-            slot:SetSize(SLOT, SLOT)
-            slot:SetPoint("TOPLEFT", LABEL_W + 10 + (layer - 1) * (SLOT + GAP), y)
-            slot:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+            local slot = CreateFrame("Button", string.format("DeckHandGripSetupSlot%d_%d", g, layer), f)
+            styleSlot(slot, SLOT)
+            slot:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), y)
             slot.grip, slot.layer = g, layer
-            slot.icon = slot:CreateTexture(nil, "ARTWORK")
-            slot.icon:SetPoint("TOPLEFT", 2, -2)
-            slot.icon:SetPoint("BOTTOMRIGHT", -2, 2)
             slot:RegisterForDrag("LeftButton")
             slot:SetScript("OnReceiveDrag", onReceive)
             slot:SetScript("OnClick", onSlotClick)
@@ -177,7 +204,7 @@ function S:Build()
     end
 
     f.selectedText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.selectedText:SetPoint("TOPLEFT", 10, gridTop - #G.GRIPS * (SLOT + GAP) - 6)
+    f.selectedText:SetPoint("TOPLEFT", 16, gridTop - #G.GRIPS * (SLOT + GAP) - 6)
     f.selectedText:SetWidth(gridW)
     f.selectedText:SetJustifyH("LEFT")
 
@@ -185,22 +212,21 @@ function S:Build()
     f.clear:SetPoint("TOPLEFT", f.selectedText, "BOTTOMLEFT", 0, -6)
 
     -- Spell list --------------------------------------------------------------
-    local listLeft = gridW + 24
+    local listLeft = gridW + 36
     f.listTitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.listTitle:SetPoint("TOPLEFT", listLeft, -HEADER_H - 6)
+    f.listTitle:SetPoint("TOPLEFT", listLeft, gridTop + 16)
     f.listTitle:SetText("Your spells")
 
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
         local col, row = (i - 1) % LIST_COLS, math.floor((i - 1) / LIST_COLS)
         local b = CreateFrame("Button", "DeckHandGripSetupSpell" .. i, f)
-        b:SetSize(LIST_ICON, LIST_ICON)
+        styleSlot(b, LIST_ICON)
         b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), gridTop - row * (LIST_ICON + 4))
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetAllPoints()
-        b:SetScript("OnClick", function(self)
-            if self.spell then S:AssignSpell(self.spell.id) end
+        b:SetScript("OnClick", function(btn)
+            if btn.spell then S:AssignSpell(btn.spell.id) end
         end)
+
         f.list[i] = b
     end
 
@@ -241,12 +267,9 @@ function S:Refresh()
     local G = DH.Grips
     local sg, sl = self.selected[1], self.selected[2]
     for _, slot in ipairs(f.slots) do
-        local action = G:GetAction(slot.grip, slot.layer)
-        slot.icon:SetTexture(G.IconFor(action) or EMPTY_ICON)
-        slot.icon:SetAlpha(action and 1 or 0.35)
+        setSlotIcon(slot, G.IconFor(G:GetAction(slot.grip, slot.layer)))
         local selected = slot.grip == sg and slot.layer == sl
-        local c = selected and SELECTED or { 0, 0, 0, 0 }
-        slot:SetBackdropBorderColor(c[1], c[2], c[3], c[4])
+        slot.border:SetAtlas(selected and ART.selected or ART.border)
     end
     local layerName = G.LAYERS[sl] == "" and "alone" or ("with " .. G.LAYERS[sl])
     f.selectedText:SetText(string.format("Selected: %s %s - %s",
@@ -258,7 +281,7 @@ function S:Refresh()
     for i, b in ipairs(f.list) do
         local spell = spells[first + i]
         b.spell = spell
-        b.icon:SetTexture(spell and spell.icon or nil)
+        setSlotIcon(b, spell and spell.icon or nil)
         b:SetShown(spell ~= nil)
     end
     local pages = math.max(1, math.ceil(#spells / perPage))
@@ -277,6 +300,14 @@ function S:SetShown(shown)
     end
     self.frame:SetShown(shown)
     self:Refresh()
+    -- The grip tester would sit on top of the panel; hide it meanwhile.
+    if DH.GripTester then DH.GripTester:SetSuppressed(shown) end
+    if DH.Options and DH.Options.category then DH.Options.Refresh() end
+end
+
+-- Closing with the window's X button.
+function S:OnClosed()
+    if DH.GripTester then DH.GripTester:SetSuppressed(false) end
     if DH.Options and DH.Options.category then DH.Options.Refresh() end
 end
 

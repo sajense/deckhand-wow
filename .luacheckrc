@@ -20,6 +20,7 @@ files["addon/DeckHand"] = {
         "ClearOverrideBindings",
         "CreateFrame",
         "CreateSettingsButtonInitializer",
+        "ButtonFrameTemplate_HidePortrait",
         "Enum",
         "GetCursorInfo",
         "GetMacroInfo",

@@ -231,9 +231,9 @@ tests["grips attach to the crossbar, left and right of it"] = function()
     for g = 1, 4 do assert(grip(g):GetParent() == bar, "grip " .. g .. " on the crossbar") end
     local p = grip(1).points[1]            -- L4: left of the button area's centre
     assert(p[1] == "CENTER" and p[2] == bar.PageUnit and p[3] == "CENTER", tostring(p[1]))
-    assert(p[4] == -(190 + 24), tostring(p[4]))
+    assert(p[4] == -(160 + 12), tostring(p[4]))
     local q = grip(2).points[1]            -- R4: right of it
-    assert(q[4] == 190 + 24, tostring(q[4]))
+    assert(q[4] == 160 + 12, tostring(q[4]))
     assert(grip(1).points[1][5] > grip(3).points[1][5], "L4 above L5")
 end
 
@@ -311,6 +311,25 @@ tests["the tester shows what a grip press did"] = function()
     wow.pad.lt = false
     grip(1).hooks.PostClick(grip(1), "LeftButton", true)
     assert(tester().press.text == "L4: empty", tester().press.text)
+end
+
+tests["the tester hides while the setup panel is open"] = function()
+    boot(DEFAULT_CVARS)
+    assert(tester():IsShown())
+    DeckHand.GripSetup:SetShown(true)
+    assert(not tester():IsShown())
+    DeckHand.GripSetup:SetShown(false)
+    assert(tester():IsShown())
+end
+
+tests["setup slots use the crossbar's square art and mark the selection"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-selected")
+    assert(setupSlot(1, 2).border.atlas == "gamepad-actionbar-squareslot-border-normal")
+    tap(setupSlot(3, 4))
+    assert(setupSlot(3, 4).border.atlas == "gamepad-actionbar-squareslot-border-selected")
+    assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
 end
 
 tests["/dh setup toggles the grid"] = function()
