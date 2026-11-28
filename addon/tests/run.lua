@@ -553,6 +553,19 @@ tests["known flyout spells are listed, unknown ones aren't"] = function()
     assert(not findSpell("Portals"), "the flyout itself isn't a spell")
 end
 
+tests["grip badges follow the crossbar's button prompts option"] = function()
+    boot(DEFAULT_CVARS)
+    assert(grip(1).badge.text.text == "L4" and grip(4).badge.text.text == "R5")
+    assert(grip(1).badge:IsShown(), "shown by default")
+    local bar = CreateFrame("Frame", "GamepadMainActionBarFrame", UIParent)
+    bar.showButtonIcons = false
+    wow.tick(0.1)
+    assert(not grip(1).badge:IsShown(), "hidden with prompts off")
+    bar.showButtonIcons = true
+    wow.tick(0.1)
+    assert(grip(1).badge:IsShown(), "back on")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
