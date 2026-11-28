@@ -18,6 +18,22 @@ nothing changes until you pick a preset.
 
 ## Install
 
+### Steam Deck (Decky Loader)
+
+The DeckHand Decky plugin installs the add-on for you and keeps it updated.
+
+1. Install [Decky Loader](https://decky.xyz) if you haven't.
+2. Quick Access (`...`) → Decky → gear icon → **General → Developer Mode** on.
+3. Open the new **Developer** tab → **Install Plugin From URL** and enter:
+   `https://github.com/sajense/deckhand-wow/releases/latest/download/deckhand-decky.zip`
+4. Open DeckHand in the Decky menu, check your WoW folder is listed, and
+   press **Install**.
+
+With **Update automatically** on, the plugin updates installed copies of
+the add-on whenever the Deck starts and a newer release exists.
+
+### Manually
+
 Copy the `addon/DeckHand` folder into WoW's AddOns folder:
 
 - **Steam Deck (Proton):** inside the Wine prefix of your Battle.net
@@ -47,12 +63,23 @@ WoW Forever shares the retail AddOns folder.
 
 ## Roadmap
 
-- Decky Loader plugin that installs and updates the add-on on the Deck
 - Show the current modifier layer's spells on the gamepad action bar
 - In-game settings panel
+- Submit the Decky plugin to the Decky Plugin Store
 
-## Repo layout
+## Releasing
+
+Create a GitHub release with a tag like `v0.2.0`. The Release workflow
+stamps that version into the add-on and attaches `DeckHand-addon.zip` and
+`deckhand-decky.zip`. Decky installs pick it up on their next check.
+
+## Development
 
 - `addon/DeckHand/` – the WoW add-on
+- `addon/tests/` – headless tests with a mocked WoW API (`lua addon/tests/run.lua`, Lua 5.1)
+- `decky/` – the Decky Loader plugin (Python backend in `main.py` and
+  `py_modules/`, React panel in `src/`; tests: `cd decky && pytest`)
 - `docs/` – setup guides
-- `decky/` – Decky Loader plugin (planned)
+
+CI runs luacheck, the Lua tests, the Python tests and a full plugin build
+on every push.

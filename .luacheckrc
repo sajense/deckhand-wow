@@ -1,0 +1,27 @@
+std = "lua51"
+max_line_length = 120
+
+files["addon/DeckHand"] = {
+    globals = {
+        "DeckHand",
+        "DeckHandDB",
+        "SLASH_DECKHAND1",
+        "SLASH_DECKHAND2",
+        "SlashCmdList",
+    },
+    read_globals = {
+        "C_AddOns",
+        "C_CVar",
+        "CreateFrame",
+        "InCombatLockdown",
+        "IsAltKeyDown",
+        "IsControlKeyDown",
+        "IsShiftKeyDown",
+        "UIParent",
+    },
+}
+
+files["addon/tests"] = {
+    globals = { "DeckHand", "DeckHandDB", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
+    read_globals = { "DeckHandIndicator" },
+}

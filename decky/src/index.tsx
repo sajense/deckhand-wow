@@ -1,0 +1,282 @@
+import {
+  ButtonItem,
+  Field,
+  PanelSection,
+  PanelSectionRow,
+  TextField,
+  ToggleField,
+  staticClasses,
+} from "@decky/ui";
+import {
+  addEventListener,
+  callable,
+  definePlugin,
+  removeEventListener,
+  toaster,
+} from "@decky/api";
+import { useEffect, useState } from "react";
+import { FaAnchor } from "react-icons/fa";
+
+interface Release {
+  version: string;
+  tag: string;
+  name: string;
+  url: string;
+  published: string;
+  notes: string;
+}
+
+interface Target {
+  path: string;
+  label: string;
+  installed: string | null;
+  enabled: boolean;
+  customSource: string | null;
+}
+
+interface Status {
+  repo: string;
+  autoUpdate: boolean;
+  latest: Release | null;
+  error: string | null;
+  targets: Target[];
+  pluginVersion: string;
+  justUpdated: string | null;
+}
+
+interface InstallResult {
+  ok: boolean;
+  error: string | null;
+  results: { path: string; ok: boolean; error: string | null }[];
+  version?: string;
+}
+
+const getStatus = callable<[refresh: boolean], Status>("get_status");
+const install = callable<[], InstallResult>("install");
+const setAutoUpdate = callable<[enabled: boolean], boolean>("set_auto_update");
+const setTargetEnabled = callable<[path: string, enabled: boolean], boolean>(
+  "set_target_enabled"
+);
+const addCustomPath = callable<[path: string], { ok: boolean; error: string | null }>(
+  "add_custom_path"
+);
+const removeCustomPath = callable<[path: string], boolean>("remove_custom_path");
+
+function versionKey(v: string): number[] {
+  return (v.match(/\d+/g) ?? []).map(Number);
+}
+
+function isNewer(latest: string, installed: string | null): boolean {
+  if (!installed || installed === "unknown") return true;
+  const a = versionKey(latest);
+  const b = versionKey(installed);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+function Content() {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [customPath, setCustomPath] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  const refresh = async (fromNetwork: boolean) => {
+    setBusy(true);
+    try {
+      setStatus(await getStatus(fromNetwork));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    refresh(false);
+  }, []);
+
+  if (!status) {
+    return (
+      <PanelSection>
+        <PanelSectionRow>
+          <Field label="Loading…" />
+        </PanelSectionRow>
+      </PanelSection>
+    );
+  }
+
+  const enabled = status.targets.filter((t) => t.enabled);
+  const latest = status.latest;
+  const needsUpdate =
+    !!latest && enabled.some((t) => isNewer(latest.version, t.installed));
+  const anyInstalled = enabled.some((t) => t.installed);
+
+  let actionLabel = "Install DeckHand";
+  if (latest && anyInstalled) {
+    actionLabel = needsUpdate ? `Update to v${latest.version}` : "Reinstall";
+  } else if (latest) {
+    actionLabel = `Install v${latest.version}`;
+  }
+
+  const onInstall = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await install();
+      if (r.ok) {
+        toaster.toast({
+          title: "DeckHand",
+          body: `Installed v${r.version}. Type /reload in WoW if it's running.`,
+        });
+      } else {
+        setMessage(r.error ?? "Install failed");
+      }
+      setStatus(await getStatus(false));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onAddPath = async () => {
+    const r = await addCustomPath(customPath);
+    if (r.ok) {
+      setCustomPath("");
+      setMessage(null);
+      await refresh(false);
+    } else {
+      setMessage(r.error);
+    }
+  };
+
+  return (
+    <>
+      <PanelSection title="Add-on">
+        <PanelSectionRow>
+          <Field
+            label="Latest release"
+            description={status.error ?? undefined}
+          >
+            {latest ? `v${latest.version}` : "—"}
+          </Field>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            disabled={busy || !latest || enabled.length === 0}
+            onClick={onInstall}
+          >
+            {busy ? "Working…" : actionLabel}
+          </ButtonItem>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem layout="below" disabled={busy} onClick={() => refresh(true)}>
+            Check for updates
+          </ButtonItem>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="Update automatically"
+            description="Updates installed copies when the Deck starts"
+            checked={status.autoUpdate}
+            onChange={async (v: boolean) => {
+              await setAutoUpdate(v);
+              await refresh(false);
+            }}
+          />
+        </PanelSectionRow>
+        {message && (
+          <PanelSectionRow>
+            <Field label="Problem" description={message} />
+          </PanelSectionRow>
+        )}
+      </PanelSection>
+
+      <PanelSection title="WoW folders">
+        {status.targets.length === 0 && (
+          <PanelSectionRow>
+            <Field
+              label="No WoW install found"
+              description="Add your World of Warcraft folder below."
+            />
+          </PanelSectionRow>
+        )}
+        {status.targets.map((t) => (
+          <PanelSectionRow key={t.path}>
+            <ToggleField
+              label={t.label}
+              description={`${t.installed ? `v${t.installed} installed` : "Not installed"} · ${t.path}`}
+              checked={t.enabled}
+              onChange={async (v: boolean) => {
+                await setTargetEnabled(t.path, v);
+                await refresh(false);
+              }}
+            />
+          </PanelSectionRow>
+        ))}
+        <PanelSectionRow>
+          <TextField
+            label="Add a folder"
+            description="World of Warcraft, _retail_, _forever_ or AddOns folder"
+            value={customPath}
+            onChange={(e) => setCustomPath(e.target.value)}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            disabled={!customPath.trim()}
+            onClick={onAddPath}
+          >
+            Add folder
+          </ButtonItem>
+        </PanelSectionRow>
+        {Array.from(
+          new Set(
+            status.targets
+              .map((t) => t.customSource)
+              .filter((s): s is string => !!s)
+          )
+        ).map((source) => (
+          <PanelSectionRow key={`rm-${source}`}>
+            <ButtonItem
+              layout="below"
+              onClick={async () => {
+                await removeCustomPath(source);
+                await refresh(false);
+              }}
+            >
+              Forget {source}
+            </ButtonItem>
+          </PanelSectionRow>
+        ))}
+      </PanelSection>
+
+      <PanelSection>
+        <PanelSectionRow>
+          <Field label="Plugin" description={`v${status.pluginVersion} · ${status.repo}`} />
+        </PanelSectionRow>
+      </PanelSection>
+    </>
+  );
+}
+
+export default definePlugin(() => {
+  const listener = addEventListener<[version: string]>(
+    "deckhand_updated",
+    (version) => {
+      toaster.toast({ title: "DeckHand", body: `Add-on updated to v${version}` });
+    }
+  );
+
+  return {
+    name: "DeckHand",
+    titleView: <div className={staticClasses.Title}>DeckHand</div>,
+    content: <Content />,
+    icon: <FaAnchor />,
+    onDismount() {
+      removeEventListener("deckhand_updated", listener);
+    },
+  };
+});

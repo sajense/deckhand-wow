@@ -1,0 +1,140 @@
+import asyncio
+import os
+
+import decky  # provided by Decky Loader at runtime
+
+import deckhand_core as core
+
+SETTINGS_FILE = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
+
+
+class Plugin:
+    def __init__(self):
+        self.latest = None
+        self.last_error = None
+        self.just_updated = None
+
+    # ---- helpers ---------------------------------------------------------
+
+    def _settings(self) -> core.Settings:
+        return core.Settings.load(SETTINGS_FILE)
+
+    def _targets(self, settings=None):
+        settings = settings or self._settings()
+        return core.list_targets(decky.DECKY_USER_HOME, settings)
+
+    async def _refresh_latest(self):
+        settings = self._settings()
+        try:
+            self.latest = await asyncio.to_thread(core.fetch_latest_release, settings.repo)
+            self.last_error = None if self.latest else (
+                f"No release with {core.ASSET_NAME} found in {settings.repo}")
+        except Exception as e:  # network errors, rate limits, bad JSON
+            decky.logger.warning(f"Release check failed: {e}")
+            self.last_error = f"Could not check for updates: {e}"
+        return self.latest
+
+    async def _install(self, paths):
+        if not self.latest:
+            await self._refresh_latest()
+        if not self.latest:
+            return {"ok": False, "error": self.last_error, "results": []}
+        if not paths:
+            return {"ok": False, "error": "No WoW folder selected", "results": []}
+        try:
+            results = await asyncio.to_thread(
+                core.download_and_install, self.latest, paths,
+                os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "tmp"))
+        except Exception as e:
+            decky.logger.error(f"Install failed: {e}")
+            return {"ok": False, "error": str(e), "results": []}
+        ok = all(r["ok"] for r in results)
+        decky.logger.info(f"Installed {self.latest['version']}: {results}")
+        return {"ok": ok, "error": None if ok else "Some folders failed",
+                "results": results, "version": self.latest["version"]}
+
+    # ---- called from the frontend ----------------------------------------
+
+    async def get_status(self, refresh: bool = False):
+        if refresh or self.latest is None:
+            await self._refresh_latest()
+        settings = self._settings()
+        return {
+            "repo": settings.repo,
+            "autoUpdate": settings.auto_update,
+            "latest": self.latest,
+            "error": self.last_error,
+            "targets": self._targets(settings),
+            "pluginVersion": decky.DECKY_PLUGIN_VERSION,
+            "justUpdated": self.just_updated,
+        }
+
+    async def install(self):
+        paths = [t["path"] for t in self._targets() if t["enabled"]]
+        return await self._install(paths)
+
+    async def set_auto_update(self, enabled: bool):
+        s = self._settings()
+        s.auto_update = bool(enabled)
+        s.save(SETTINGS_FILE)
+        return s.auto_update
+
+    async def set_target_enabled(self, path: str, enabled: bool):
+        s = self._settings()
+        if enabled and path in s.disabled_targets:
+            s.disabled_targets.remove(path)
+        elif not enabled and path not in s.disabled_targets:
+            s.disabled_targets.append(path)
+        s.save(SETTINGS_FILE)
+        return True
+
+    async def add_custom_path(self, path: str):
+        found = core.resolve_addons_dir(path)
+        if not found:
+            return {"ok": False, "error":
+                    "No _retail_ or _forever_ folder found there. Point at the "
+                    "World of Warcraft folder, a _retail_/_forever_ folder, or AddOns."}
+        s = self._settings()
+        if path not in s.custom_paths:
+            s.custom_paths.append(path)
+            s.save(SETTINGS_FILE)
+        return {"ok": True, "error": None}
+
+    async def remove_custom_path(self, path: str):
+        s = self._settings()
+        if path in s.custom_paths:
+            s.custom_paths.remove(path)
+            s.save(SETTINGS_FILE)
+        return True
+
+    # ---- lifecycle --------------------------------------------------------
+
+    async def _main(self):
+        decky.logger.info("DeckHand installer loaded")
+        settings = self._settings()
+        if not settings.auto_update:
+            return
+        # Wi-Fi may not be up yet right after boot, so retry a few times.
+        for _ in range(5):
+            await self._refresh_latest()
+            if self.latest:
+                break
+            await asyncio.sleep(30)
+        if not self.latest:
+            return
+        # Only update folders that already have DeckHand; fresh installs are
+        # always the user's choice.
+        stale = [t["path"] for t in self._targets(settings)
+                 if t["enabled"] and t["installed"]
+                 and core.is_newer(self.latest["version"], t["installed"])]
+        if stale:
+            result = await self._install(stale)
+            if result["ok"]:
+                self.just_updated = self.latest["version"]
+                await decky.emit("deckhand_updated", self.latest["version"])
+
+    async def _unload(self):
+        pass
+
+    async def _uninstall(self):
+        pass

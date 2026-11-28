@@ -3,7 +3,7 @@
 local ADDON_NAME, DH = ...
 _G.DeckHand = DH
 
-DH.version = "0.1.0"
+DH.version = (C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")) or "dev"
 
 local DEFAULTS = {
     -- Gamepad modifier CVars. nil = not managed yet; filled from the
