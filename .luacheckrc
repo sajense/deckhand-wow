@@ -1,5 +1,6 @@
 std = "lua51"
 max_line_length = 120
+self = false  -- methods often ignore self
 
 files["addon/DeckHand"] = {
     globals = {

@@ -20,6 +20,7 @@ jobs:
       - name: Lint
         run: luacheck addon
       - name: Headless tests
+        if: always()
         run: lua addon/tests/run.lua
 
   decky-backend:

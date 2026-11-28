@@ -35,14 +35,14 @@ local function newRegion(kind)
     function methods:SetScale(s) self.scale = s end
     function methods:EnableMouse(v) self.mouse = v end
     function methods:SetText(t) self.text = t end
-    function methods:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
+    function methods:SetTextColor(red, green, blue, alpha) self.color = { red, green, blue, alpha } end
     function methods:CreateFontString()
         return newRegion("FontString")
     end
 
     return setmetatable(r, {
-        __index = function(_, k)
-            return methods[k] or noop
+        __index = function(_, key)
+            return methods[key] or noop
         end,
     })
 end
