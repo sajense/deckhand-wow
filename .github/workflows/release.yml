@@ -1,0 +1,67 @@
+name: Release
+
+# Publish a GitHub release with a tag like v0.2.0 and this attaches:
+#   DeckHand-addon.zip   - the WoW add-on (what the Decky plugin installs)
+#   deckhand-decky.zip   - the Decky plugin (for "Install plugin from URL")
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to (re)build assets for, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Work out version
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # ---- Add-on --------------------------------------------------------
+      - name: Build add-on zip
+        run: |
+          mkdir -p out/addon
+          cp -r addon/DeckHand out/addon/
+          sed -i "s/^## Version:.*/## Version: ${VERSION}/" out/addon/DeckHand/DeckHand.toc
+          (cd out/addon && zip -r ../DeckHand-addon.zip DeckHand)
+
+      # ---- Decky plugin --------------------------------------------------
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: decky/pnpm-lock.yaml
+      - name: Build Decky plugin
+        working-directory: decky
+        run: |
+          pnpm install --frozen-lockfile
+          npm pkg set version="${VERSION}"
+          pnpm build
+      - name: Package Decky plugin
+        run: |
+          P=out/decky/deckhand
+          mkdir -p "$P"
+          cp -r decky/dist decky/py_modules decky/main.py decky/plugin.json \
+                decky/package.json decky/LICENSE "$P"/
+          cp README.md "$P"/
+          find "$P" -name __pycache__ -prune -exec rm -rf {} +
+          (cd out/decky && zip -r ../deckhand-decky.zip deckhand)
+
+      - name: Upload to release
+        run: gh release upload "$TAG" out/DeckHand-addon.zip out/deckhand-decky.zip --clobber

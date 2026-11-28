@@ -1,0 +1,7 @@
+node_modules/
+.pnpm-store/
+decky/dist/
+out/
+__pycache__/
+.pytest_cache/
+.DS_Store

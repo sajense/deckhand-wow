@@ -1,0 +1,14 @@
+{
+  "name": "DeckHand",
+  "author": "sajense",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "world-of-warcraft",
+      "addons"
+    ],
+    "description": "Installs and auto-updates the DeckHand World of Warcraft add-on.",
+    "image": "https://opengraph.githubassets.com/1/sajense/deckhand-wow"
+  }
+}

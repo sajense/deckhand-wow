@@ -1,0 +1,291 @@
+"""DeckHand installer logic, kept free of Decky imports so it can be tested
+on any machine. main.py wraps these functions for the Decky frontend."""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import re
+import shutil
+import ssl
+import tempfile
+import urllib.request
+import zipfile
+from dataclasses import dataclass, field
+
+ADDON_NAME = "DeckHand"
+ASSET_NAME = "DeckHand-addon.zip"
+DEFAULT_REPO = "sajense/deckhand-wow"
+
+# Game-type folders inside a WoW install that DeckHand supports.
+FLAVOR_DIRS = ("_retail_", "_forever_")
+
+USER_AGENT = "DeckHand-Decky"
+
+
+# --------------------------------------------------------------------------
+# Settings
+# --------------------------------------------------------------------------
+
+@dataclass
+class Settings:
+    repo: str = DEFAULT_REPO
+    auto_update: bool = True
+    custom_paths: list = field(default_factory=list)
+    disabled_targets: list = field(default_factory=list)
+
+    @classmethod
+    def load(cls, path: str) -> "Settings":
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return cls()
+        s = cls()
+        for key in ("repo", "auto_update", "custom_paths", "disabled_targets"):
+            if key in data:
+                setattr(s, key, data[key])
+        return s
+
+    def save(self, path: str) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.__dict__, f, indent=2)
+        os.replace(tmp, path)
+
+
+# --------------------------------------------------------------------------
+# Finding WoW installs
+# --------------------------------------------------------------------------
+
+def _prefix_globs(home: str) -> list:
+    """Places a Wine/Proton drive_c commonly lives on a Steam Deck."""
+    return [
+        # Battle.net added to Steam as a non-Steam game (Proton)
+        f"{home}/.local/share/Steam/steamapps/compatdata/*/pfx/drive_c",
+        f"{home}/.steam/steam/steamapps/compatdata/*/pfx/drive_c",
+        "/run/media/*/steamapps/compatdata/*/pfx/drive_c",
+        "/run/media/*/*/steamapps/compatdata/*/pfx/drive_c",
+        # Lutris
+        f"{home}/Games/*/drive_c",
+        # Heroic
+        f"{home}/Games/Heroic/Prefixes/*/*/drive_c",
+        # Bottles (Flatpak)
+        f"{home}/.var/app/com.usebottles.bottles/data/bottles/bottles/*/drive_c",
+        # Plain Wine
+        f"{home}/.wine/drive_c",
+    ]
+
+
+def find_wow_roots(home: str) -> list:
+    roots, seen = [], set()
+    for pattern in _prefix_globs(home):
+        for drive_c in glob.glob(pattern):
+            candidates = glob.glob(os.path.join(drive_c, "*", "World of Warcraft"))
+            candidates.append(os.path.join(drive_c, "World of Warcraft"))
+            for root in candidates:
+                if not os.path.isdir(root):
+                    continue
+                real = os.path.realpath(root)
+                if real not in seen:
+                    seen.add(real)
+                    roots.append(root)
+    return roots
+
+
+def flavor_dirs(wow_root: str) -> list:
+    return [
+        os.path.join(wow_root, name)
+        for name in FLAVOR_DIRS
+        if os.path.isdir(os.path.join(wow_root, name))
+    ]
+
+
+def resolve_addons_dir(path: str) -> list:
+    """Accept a WoW root, a flavor folder, or an AddOns folder and return
+    the AddOns folder(s) it points at."""
+    path = os.path.expanduser(path.strip())
+    if not os.path.isdir(path):
+        return []
+    if os.path.basename(path.rstrip("/")) == "AddOns":
+        return [path]
+    if os.path.basename(path.rstrip("/")) in FLAVOR_DIRS:
+        return [os.path.join(path, "Interface", "AddOns")]
+    flavors = flavor_dirs(path)
+    return [os.path.join(f, "Interface", "AddOns") for f in flavors]
+
+
+def _label_for(addons_dir: str) -> str:
+    parts = addons_dir.split(os.sep)
+    flavor = next((p for p in parts if p in FLAVOR_DIRS), "?")
+    flavor_name = {"_retail_": "Retail / Forever", "_forever_": "Forever"}.get(flavor, flavor)
+    m = re.search(r"compatdata/(\d+)/", addons_dir)
+    where = f"Proton prefix {m.group(1)}" if m else "Custom folder"
+    if "/Heroic/" in addons_dir:
+        where = "Heroic"
+    elif "/bottles/" in addons_dir:
+        where = "Bottles"
+    elif "/Games/" in addons_dir and not m:
+        where = "Lutris"
+    return f"{flavor_name} · {where}"
+
+
+def installed_version(addons_dir: str) -> str | None:
+    toc = os.path.join(addons_dir, ADDON_NAME, f"{ADDON_NAME}.toc")
+    try:
+        with open(toc, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = re.match(r"##\s*Version:\s*(\S+)", line)
+                if m:
+                    return m.group(1)
+    except OSError:
+        return None
+    return "unknown"
+
+
+def list_targets(home: str, settings: Settings) -> list:
+    dirs, seen = [], set()
+    for root in find_wow_roots(home):
+        for flavor in flavor_dirs(root):
+            dirs.append((os.path.join(flavor, "Interface", "AddOns"), None))
+    for custom in settings.custom_paths:
+        dirs.extend((d, custom) for d in resolve_addons_dir(custom))
+
+    targets = []
+    for d, custom in dirs:
+        real = os.path.realpath(d)
+        if real in seen:
+            continue
+        seen.add(real)
+        targets.append({
+            "path": d,
+            "label": _label_for(d),
+            "installed": installed_version(d),
+            "enabled": d not in settings.disabled_targets,
+            "customSource": custom,
+        })
+    return targets
+
+
+# --------------------------------------------------------------------------
+# GitHub releases
+# --------------------------------------------------------------------------
+
+def _ssl_context() -> ssl.SSLContext:
+    # Decky's bundled Python may not find the system CA store on its own.
+    for cafile in ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem"):
+        if os.path.exists(cafile):
+            return ssl.create_default_context(cafile=cafile)
+    return ssl.create_default_context()
+
+
+def _get(url: str, timeout: int = 20) -> bytes:
+    req = urllib.request.Request(url, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/vnd.github+json",
+    })
+    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
+        return resp.read()
+
+
+def parse_release(data: dict) -> dict | None:
+    asset = next((a for a in data.get("assets", []) if a.get("name") == ASSET_NAME), None)
+    if not asset:
+        return None
+    return {
+        "version": normalize_version(data.get("tag_name", "")),
+        "tag": data.get("tag_name", ""),
+        "name": data.get("name") or data.get("tag_name", ""),
+        "url": asset["browser_download_url"],
+        "published": data.get("published_at", ""),
+        "notes": (data.get("body") or "")[:600],
+    }
+
+
+def fetch_latest_release(repo: str, fetch=_get) -> dict | None:
+    data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
+    return parse_release(data)
+
+
+def normalize_version(v: str) -> str:
+    return v.strip().lstrip("vV")
+
+
+def _version_key(v: str):
+    parts = re.findall(r"\d+", normalize_version(v))
+    return tuple(int(p) for p in parts)
+
+
+def is_newer(latest: str, installed: str | None) -> bool:
+    if not installed or installed == "unknown":
+        return True
+    a, b = _version_key(latest), _version_key(installed)
+    if a and b:
+        return a > b
+    return normalize_version(latest) != normalize_version(installed)
+
+
+# --------------------------------------------------------------------------
+# Installing
+# --------------------------------------------------------------------------
+
+class InstallError(Exception):
+    pass
+
+
+def extract_addon(zip_path: str, work_dir: str) -> str:
+    """Safely extract the release zip and return the path of the DeckHand
+    folder inside it."""
+    with zipfile.ZipFile(zip_path) as zf:
+        for member in zf.namelist():
+            norm = os.path.normpath(member)
+            if norm.startswith("..") or os.path.isabs(norm):
+                raise InstallError(f"Unsafe path in zip: {member}")
+        zf.extractall(work_dir)
+    addon = os.path.join(work_dir, ADDON_NAME)
+    if not os.path.isfile(os.path.join(addon, f"{ADDON_NAME}.toc")):
+        raise InstallError("Zip does not contain DeckHand/DeckHand.toc")
+    return addon
+
+
+def install_into(addon_src: str, addons_dir: str) -> None:
+    """Replace AddOns/DeckHand with addon_src, keeping the old copy until
+    the new one is in place."""
+    os.makedirs(addons_dir, exist_ok=True)
+    dest = os.path.join(addons_dir, ADDON_NAME)
+    staging = dest + ".deckhand-new"
+    backup = dest + ".deckhand-old"
+    for leftover in (staging, backup):
+        if os.path.exists(leftover):
+            shutil.rmtree(leftover)
+    shutil.copytree(addon_src, staging)
+    if os.path.exists(dest):
+        os.rename(dest, backup)
+    try:
+        os.rename(staging, dest)
+    except OSError:
+        if os.path.exists(backup):
+            os.rename(backup, dest)
+        raise
+    if os.path.exists(backup):
+        shutil.rmtree(backup)
+
+
+def download_and_install(release: dict, addons_dirs: list, tmp_root: str,
+                         fetch=_get) -> list:
+    results = []
+    os.makedirs(tmp_root, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tmp_root) as work:
+        zip_path = os.path.join(work, ASSET_NAME)
+        with open(zip_path, "wb") as f:
+            f.write(fetch(release["url"], timeout=60))
+        addon = extract_addon(zip_path, os.path.join(work, "x"))
+        for d in addons_dirs:
+            try:
+                install_into(addon, d)
+                results.append({"path": d, "ok": True, "error": None})
+            except OSError as e:
+                results.append({"path": d, "ok": False, "error": str(e)})
+    return results
