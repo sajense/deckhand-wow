@@ -62,7 +62,7 @@ function S:CollectSpells()
             return a.seen < b.seen
         end)
         for n, r in ipairs(entry.ranks) do
-            if not allNumbered then r.rank = n end
+            if not allNumbered then r.rank = #entry.ranks > 1 and n or 0 end
             r.seen = nil
         end
         local top = entry.ranks[#entry.ranks]
@@ -108,7 +108,7 @@ function S:AssignSpell(spell, rankID)
     local pinned = (rankID ~= nil and rankID ~= spell.id) or nil
     local rank
     for _, r in ipairs(spell.ranks or {}) do
-        if r.id == id then rank = r.rank end
+        if r.id == id and r.rank > 0 then rank = r.rank end
     end
     -- The slot stays selected, so "Selected:" shows what you just set.
     DH.Grips:SetAction(g, layer, { kind = "spell", id = id, name = spell.name, rank = rank, pinned = pinned })
@@ -258,7 +258,7 @@ function S:Build()
             slot:SetScript("OnEnter", function(btn)
                 DH.Grips.ShowTooltip(btn, DH.Grips:GetAction(btn.grip, btn.layer))
             end)
-            slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            slot:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
             f.slots[#f.slots + 1] = slot
         end
     end
@@ -296,7 +296,7 @@ function S:Build()
             DH.Grips.ShowTooltip(btn, { kind = "spell", id = sp.id },
                 n > 1 and (n .. " ranks - tap to choose") or nil)
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
 
         f.list[i] = b
     end
@@ -343,7 +343,7 @@ function S:BuildRankPicker()
         b:SetScript("OnEnter", function(btn)
             DH.Grips.ShowTooltip(btn, { kind = "spell", id = btn.spellID }, btn.note)
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
         b:Hide()
         p.buttons[i] = b
     end

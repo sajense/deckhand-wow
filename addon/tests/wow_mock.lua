@@ -281,7 +281,8 @@ function M.install(env)
             for _, L in ipairs(M.spellbook) do
                 if index <= #L.items then
                     local it = L.items[index]
-                    return { actionID = it[1], spellID = it.override or it[1], itemType = it.flyout and 4 or 1, name = it[2],
+                    return { actionID = it[1], spellID = it.override or it[1],
+                             itemType = it.flyout and 4 or 1, name = it[2],
                              subName = (it.rank and not M.ranksUnloaded) and ("Rank " .. it.rank) or "",
                              iconID = "icon-" .. it[1], isPassive = it.passive or false, isOffSpec = false }
                 end

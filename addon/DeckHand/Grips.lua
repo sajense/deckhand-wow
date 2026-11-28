@@ -68,6 +68,7 @@ G.IconFor = iconFor
 -- Tooltip for an action (spell, item or macro), with optional extra lines.
 function G.ShowTooltip(owner, action, ...)
     if not action then return end
+    G.tooltipOwner = owner
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     if action.kind == "spell" then
         GameTooltip:SetSpellByID(action.id)
@@ -81,6 +82,13 @@ function G.ShowTooltip(owner, action, ...)
         if line then GameTooltip:AddLine(line, 0.53, 0.81, 0.98) end
     end
     GameTooltip:Show()
+end
+
+function G.HideTooltip(owner)
+    if G.tooltipOwner == owner then
+        G.tooltipOwner = nil
+        GameTooltip:Hide()
+    end
 end
 
 function G:CursorAction()
@@ -328,7 +336,7 @@ local function createButton(g)
 
     -- Tooltip for whatever the triggers you hold point at (mouse hover).
     button:HookScript("OnEnter", function(self) G:ShowGripTooltip(self) end)
-    button:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    button:HookScript("OnLeave", function(self) G.HideTooltip(self) end)
 
     -- Report each press to the grip tester (display only, not secure).
     button:HookScript("PostClick", function(self, _, down)
@@ -375,8 +383,8 @@ function G:ShowGripTooltip(button)
     local action = slots(button.grip)[self:CurrentLayer()]
     if action then
         G.ShowTooltip(button, action)
-    elseif GameTooltip:IsOwned(button) then
-        GameTooltip:Hide()
+    else
+        G.HideTooltip(button)
     end
 end
 
@@ -391,7 +399,7 @@ function G:UpdateIcons()
         button.icon:SetTexture(icon)
         button.icon:SetShown(icon ~= nil)
         button.empty:SetShown(icon == nil)
-        if GameTooltip:IsOwned(button) then self:ShowGripTooltip(button) end
+        if G.tooltipOwner == button then self:ShowGripTooltip(button) end
         if DH.Cooldowns then DH.Cooldowns:Update(button, action) end
     end
 end
