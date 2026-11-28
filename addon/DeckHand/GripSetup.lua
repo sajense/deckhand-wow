@@ -35,25 +35,38 @@ S.page = 1
 
 -- One entry per spell (its highest known rank), with all known ranks
 -- kept for the rank picker.
+-- Ranks are numbered from their "Rank N" text; when that isn't loaded yet
+-- they're numbered in spellbook order (lowest first, like Blizzard's).
 function S:CollectSpells()
     local byName, order = {}, {}
     for _, sp in ipairs(DH.Grips:ScanSpellbook()) do
         local entry = byName[sp.name]
         if not entry then
-            entry = { id = sp.id, name = sp.name, icon = sp.icon, rank = sp.rank, ranks = {} }
+            entry = { name = sp.name, icon = sp.icon, ranks = {} }
             byName[sp.name] = entry
             order[#order + 1] = sp.name
-        elseif sp.rank > entry.rank then
-            entry.id, entry.icon, entry.rank = sp.id, sp.icon, sp.rank
         end
         local dup = false
         for _, r in ipairs(entry.ranks) do dup = dup or r.id == sp.id end
-        if not dup then entry.ranks[#entry.ranks + 1] = { id = sp.id, rank = sp.rank } end
+        if not dup then
+            entry.ranks[#entry.ranks + 1] = { id = sp.id, rank = sp.rank, icon = sp.icon, seen = #entry.ranks }
+        end
     end
     local spells = {}
     for i, name in ipairs(order) do
         local entry = byName[name]
-        table.sort(entry.ranks, function(a, b) return a.rank < b.rank end)
+        local allNumbered = true
+        for _, r in ipairs(entry.ranks) do allNumbered = allNumbered and r.rank > 0 end
+        table.sort(entry.ranks, function(a, b)
+            if allNumbered then return a.rank < b.rank end
+            return a.seen < b.seen
+        end)
+        for n, r in ipairs(entry.ranks) do
+            if not allNumbered then r.rank = #entry.ranks > 1 and n or 0 end
+            r.seen = nil
+        end
+        local top = entry.ranks[#entry.ranks]
+        entry.id, entry.rank, entry.icon = top.id, top.rank, top.icon or entry.icon
         spells[i] = entry
     end
     return spells
@@ -68,10 +81,15 @@ function S:Select(grip, layer)
     self:Refresh()
 end
 
--- Tapping a spell: one rank -> assign it; several -> open the rank picker.
+-- Tapping a spell: one rank -> assign it; several -> pop out its ranks
+-- (tapping it again closes them).
 function S:PickSpell(spell, anchor)
     if #(spell.ranks or {}) > 1 then
-        self:ShowRankPicker(spell, anchor)
+        if self.pickerSpell == spell then
+            self:HideRankPicker()
+        else
+            self:ShowRankPicker(spell, anchor)
+        end
     else
         self:AssignSpell(spell)
     end
@@ -88,13 +106,12 @@ function S:AssignSpell(spell, rankID)
     local g, layer = self.selected[1], self.selected[2]
     local id = rankID or spell.id
     local pinned = (rankID ~= nil and rankID ~= spell.id) or nil
-    DH.Grips:SetAction(g, layer, { kind = "spell", id = id, name = spell.name, pinned = pinned })
-    -- Move on to the next slot so filling a row is quick.
-    if layer < DH.Grips.NUM_LAYERS then
-        self.selected = { g, layer + 1 }
-    elseif g < #DH.Grips.GRIPS then
-        self.selected = { g + 1, 1 }
+    local rank
+    for _, r in ipairs(spell.ranks or {}) do
+        if r.id == id and r.rank > 0 then rank = r.rank end
     end
+    -- The slot stays selected, so "Selected:" shows what you just set.
+    DH.Grips:SetAction(g, layer, { kind = "spell", id = id, name = spell.name, rank = rank, pinned = pinned })
     self:Refresh()
 end
 
@@ -105,7 +122,9 @@ function S:TogglePinned()
     local g, layer = self.selected[1], self.selected[2]
     local action = G:GetAction(g, layer)
     if not action or action.kind ~= "spell" then return end
-    local copy = { kind = "spell", id = action.id, name = action.name, pinned = not action.pinned or nil }
+    local copy = {
+        kind = "spell", id = action.id, name = action.name, rank = action.rank, pinned = not action.pinned or nil,
+    }
     G:SetAction(g, layer, copy)
     if not copy.pinned then G:UpgradeRanks() end
     self:Refresh()
@@ -130,6 +149,7 @@ local function onReceive(slot)
 end
 
 local function onSlotClick(slot)
+    S:HideRankPicker()
     if not onReceive(slot) then
         S:Select(slot.grip, slot.layer)
     end
@@ -235,6 +255,10 @@ function S:Build()
             slot:SetScript("OnReceiveDrag", onReceive)
             slot:SetScript("OnClick", onSlotClick)
             slot:SetScript("OnDragStart", onDragStart)
+            slot:SetScript("OnEnter", function(btn)
+                DH.Grips.ShowTooltip(btn, DH.Grips:GetAction(btn.grip, btn.layer))
+            end)
+            slot:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
             f.slots[#f.slots + 1] = slot
         end
     end
@@ -265,6 +289,14 @@ function S:Build()
         b:SetScript("OnClick", function(btn)
             if btn.spell then S:PickSpell(btn.spell, btn) end
         end)
+        b:SetScript("OnEnter", function(btn)
+            local sp = btn.spell
+            if not sp then return end
+            local n = #sp.ranks
+            DH.Grips.ShowTooltip(btn, { kind = "spell", id = sp.id },
+                n > 1 and (n .. " ranks - tap to choose") or nil)
+        end)
+        b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
 
         f.list[i] = b
     end
@@ -283,31 +315,35 @@ function S:Build()
 end
 
 -- --------------------------------------------------------------------------
--- Rank picker: "Highest" plus one button per known rank
+-- Rank flyout: like Blizzard's spell flyouts, the spell's ranks pop out
+-- as a row of buttons, highest first. Each has a tooltip saying which rank
+-- it is. The highest follows new ranks; a lower one is pinned.
 -- --------------------------------------------------------------------------
 
 local MAX_RANKS = 16
+local FLYOUT_ICON = 34
 
 function S:BuildRankPicker()
     local f = self.frame
-    local p = CreateFrame("Frame", "DeckHandGripRankPicker", f, "BackdropTemplate")
+    local p = CreateFrame("Frame", "DeckHandGripRankPicker", f)
     p:SetFrameStrata("FULLSCREEN_DIALOG")
-    p:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    p:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
-    p:SetBackdropBorderColor(0.31, 0.76, 0.97, 0.9)
     p:EnableMouse(true)
     p:Hide()
-    p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    p.title:SetPoint("TOP", 0, -8)
+    p.bg = p:CreateTexture(nil, "BACKGROUND")
+    p.bg:SetColorTexture(0, 0, 0, 0.75)
+    p.bg:SetAllPoints()
     p.buttons = {}
-    for i = 1, MAX_RANKS + 2 do
-        local b = CreateFrame("Button", "DeckHandGripRankPickerButton" .. i, p, "UIPanelButtonTemplate")
-        b:SetSize(170, 24)
-        b:SetPoint("TOP", 0, -28 - (i - 1) * 26)
+    for i = 1, MAX_RANKS do
+        local b = CreateFrame("Button", "DeckHandGripRankPickerButton" .. i, p)
+        styleSlot(b, FLYOUT_ICON)
+        b:SetPoint("LEFT", 6 + (i - 1) * (FLYOUT_ICON + 4), 0)
+        b.rankText = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        b.rankText:SetPoint("BOTTOMRIGHT", -2, 2)
+        b:SetScript("OnClick", function(btn) S:AssignSpell(S.pickerSpell, btn.rankID) end)
+        b:SetScript("OnEnter", function(btn)
+            DH.Grips.ShowTooltip(btn, { kind = "spell", id = btn.spellID }, btn.note)
+        end)
+        b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
         b:Hide()
         p.buttons[i] = b
     end
@@ -319,38 +355,36 @@ function S:ShowRankPicker(spell, anchor)
     if not self.frame.rankPicker then self:BuildRankPicker() end
     local p = self.frame.rankPicker
     self.pickerSpell = spell
-    p.title:SetText(spell.name)
-    local entries = { { label = "Highest - follows new ranks", id = nil } }
-    for i = #spell.ranks, 1, -1 do
-        local r = spell.ranks[i]
-        local label = r.rank > 0 and ("Rank " .. r.rank) or "Rank ?"
-        if r.id ~= spell.id then label = label .. " (pinned)" end
-        entries[#entries + 1] = { label = label, id = r.id }
-    end
-    entries[#entries + 1] = { label = "Cancel", cancel = true }
+    local shown = 0
     for i, b in ipairs(p.buttons) do
-        local e = entries[i]
-        if e then
-            b:SetText(e.label)
-            b:SetScript("OnClick", function()
-                if e.cancel then S:HideRankPicker() else S:AssignSpell(spell, e.id) end
-            end)
+        local r = spell.ranks[#spell.ranks - i + 1]   -- highest first
+        if r then
+            local highest = i == 1
+            b.spellID = r.id
+            b.rankID = (not highest) and r.id or nil   -- nil: follow new ranks
+            b.note = highest and ("Rank " .. r.rank .. " - follows new ranks")
+                or ("Rank " .. r.rank .. " - pinned, stays on this rank")
+            setSlotIcon(b, r.icon or spell.icon)
+            b.rankText:SetText(r.rank)
             b:Show()
+            shown = shown + 1
         else
             b:Hide()
         end
     end
-    p:SetSize(190, 36 + #entries * 26)
+    p:SetSize(12 + shown * (FLYOUT_ICON + 4) - 4, FLYOUT_ICON + 12)
     p:ClearAllPoints()
-    p:SetPoint("TOPLEFT", anchor or self.frame, "TOPRIGHT", 4, 0)
+    p:SetPoint("LEFT", anchor or self.frame, "RIGHT", 4, 0)
     p:Show()
 end
 
 function S:HideRankPicker()
     if self.frame and self.frame.rankPicker then self.frame.rankPicker:Hide() end
+    self.pickerSpell = nil
 end
 
 function S:SetPage(page)
+    self:HideRankPicker()
     local pages = math.max(1, math.ceil(#(self.spells or {}) / (LIST_COLS * LIST_ROWS)))
     self.page = math.min(math.max(page, 1), pages)
     self:Refresh()
@@ -360,7 +394,8 @@ local function actionName(action)
     if not action then return "empty" end
     if action.kind == "spell" then
         local name = C_Spell.GetSpellName(action.id) or ("spell " .. action.id)
-        local sub = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(action.id)
+        local sub = action.rank and ("Rank " .. action.rank)
+            or (C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(action.id))
         if sub and sub ~= "" then name = name .. " (" .. sub .. ")" end
         return name
     elseif action.kind == "item" then

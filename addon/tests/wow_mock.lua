@@ -81,6 +81,9 @@ local function newRegion(kind)
     function methods:GetParent() return self.parent end
     function methods:SetTexture(t) self.texture = t end
     function methods:SetAlpha(a) self.alpha = a end
+    function methods:SetCooldownFromDurationObject(d) self.cd = d end
+    function methods:SetCooldown(start, duration) self.cd = { start, duration } end
+    function methods:Clear() self.cd = nil end
     function methods:GetName() return self.name end
     function methods:SetAttribute(k, v)
         self.attributes = self.attributes or {}
@@ -103,6 +106,17 @@ end
 
 function M.install(env)
     env.UIParent = newRegion("Frame")
+    M.tooltip = { lines = {} }
+    env.GameTooltip = {
+        SetOwner = function(_, owner) M.tooltip = { owner = owner, lines = {} } end,
+        SetSpellByID = function(_, id) M.tooltip.spell = id end,
+        SetItemByID = function(_, id) M.tooltip.item = id end,
+        SetText = function(_, t) M.tooltip.text = t end,
+        AddLine = function(_, t) table.insert(M.tooltip.lines, t) end,
+        Show = function() M.tooltip.shown = true end,
+        Hide = function() M.tooltip.shown = false end,
+        IsOwned = function(_, f) return M.tooltip.shown and M.tooltip.owner == f end,
+    }
 
     local function animGroup()
         local g = { playing = false, scripts = {} }
@@ -267,8 +281,9 @@ function M.install(env)
             for _, L in ipairs(M.spellbook) do
                 if index <= #L.items then
                     local it = L.items[index]
-                    return { actionID = it[1], spellID = it[1], itemType = it.flyout and 4 or 1, name = it[2],
-                             subName = it.rank and ("Rank " .. it.rank) or "",
+                    return { actionID = it[1], spellID = it.override or it[1],
+                             itemType = it.flyout and 4 or 1, name = it[2],
+                             subName = (it.rank and not M.ranksUnloaded) and ("Rank " .. it.rank) or "",
                              iconID = "icon-" .. it[1], isPassive = it.passive or false, isOffSpec = false }
                 end
                 index = index - #L.items
@@ -308,6 +323,8 @@ function M.install(env)
         end,
         GetSpellTexture = function(id) return "spell-icon-" .. id end,
         GetSpellInfo = function(id) return { spellID = id, castTime = 1500 } end,
+        GetSpellCooldownDuration = function(id) return M.cooldowns[id] end,
+        GetSpellCooldown = function() return nil end,
         PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
     }
     env.C_Item = {
@@ -320,6 +337,7 @@ function M.install(env)
 
     -- Gamepad state: triggers are mapped buttons 7 and 8 (0-based 6 and 7)
     M.pad = { lt = false, rt = false }
+    M.cooldowns = {}
     env.C_GamePad = {
         ButtonBindingToIndex = function(binding)
             return ({ PADLTRIGGER = 6, PADRTRIGGER = 7 })[binding]

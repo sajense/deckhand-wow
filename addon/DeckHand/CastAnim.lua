@@ -103,8 +103,22 @@ function C:Play(button, channel, spellID)
     layout(button, channel)
     anim.Fill.CastingAnim.CastFillTranslation:SetDuration(castSeconds(channel, spellID))
     anim.Fill.CastingAnim:Play()
+    -- The cast belongs to the layer it was cast from: hold another trigger
+    -- and the grip shows another action, so the animation fades out (and
+    -- back in if you let go before the cast ends).
+    anim.layer = DH.Grips:CurrentLayer()
+    anim:SetAlpha(1)
     anim:Show()
     button.casting = true
+end
+
+-- Called when the held triggers change. Alpha, not Hide, so the
+-- animation keeps its timing while out of sight.
+function C:SyncLayer(layer)
+    for _, button in ipairs(DH.Grips.buttons or {}) do
+        local anim = button.castAnim
+        if anim and anim.layer then anim:SetAlpha(anim.layer == layer and 1 or 0) end
+    end
 end
 
 -- Finished normally: play the burst (Blizzard's anim group shows it).

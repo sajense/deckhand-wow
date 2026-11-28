@@ -65,6 +65,32 @@ local function iconFor(action)
 end
 G.IconFor = iconFor
 
+-- Tooltip for an action (spell, item or macro), with optional extra lines.
+function G.ShowTooltip(owner, action, ...)
+    if not action then return end
+    G.tooltipOwner = owner
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    if action.kind == "spell" then
+        GameTooltip:SetSpellByID(action.id)
+    elseif action.kind == "item" then
+        GameTooltip:SetItemByID(action.id)
+    else
+        GameTooltip:SetText((GetMacroInfo(action.id)) or "Macro")
+    end
+    for i = 1, select("#", ...) do
+        local line = select(i, ...)
+        if line then GameTooltip:AddLine(line, 0.53, 0.81, 0.98) end
+    end
+    GameTooltip:Show()
+end
+
+function G.HideTooltip(owner)
+    if G.tooltipOwner == owner then
+        G.tooltipOwner = nil
+        GameTooltip:Hide()
+    end
+end
+
 function G:CursorAction()
     local kind, a, _, d = GetCursorInfo()
     if kind == "spell" then
@@ -119,7 +145,9 @@ function G:ScanSpellbook()
             for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
                 local item = book.GetSpellBookItemInfo(i, bank)
                 if item and item.itemType == types.Spell and not item.isPassive and not item.isOffSpec then
-                    local id = item.spellID or item.actionID
+                    -- actionID is this slot's own spell (this rank); spellID
+                    -- can be an override, which may point at another rank.
+                    local id = item.actionID or item.spellID
                     spells[#spells + 1] = {
                         id = id, name = item.name, icon = item.iconID, rank = rankOf(id, item.subName),
                     }
@@ -303,7 +331,12 @@ local function createButton(g)
     button.badge = badge
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
+    if DH.Cooldowns then DH.Cooldowns:Attach(button) end
     if DH.CastAnim then DH.CastAnim:Attach(button) end
+
+    -- Tooltip for whatever the triggers you hold point at (mouse hover).
+    button:HookScript("OnEnter", function(self) G:ShowGripTooltip(self) end)
+    button:HookScript("OnLeave", function(self) G.HideTooltip(self) end)
 
     -- Report each press to the grip tester (display only, not secure).
     button:HookScript("PostClick", function(self, _, down)
@@ -346,17 +379,28 @@ function G:UpdatePrompts()
     end
 end
 
+function G:ShowGripTooltip(button)
+    local action = slots(button.grip)[self:CurrentLayer()]
+    if action then
+        G.ShowTooltip(button, action)
+    else
+        G.HideTooltip(button)
+    end
+end
+
 function G:UpdateIcons()
     if not self.buttons then return end
     local layer = self:CurrentLayer()
     self.shownLayer = layer
+    if DH.CastAnim then DH.CastAnim:SyncLayer(layer) end
     for g, button in ipairs(self.buttons) do
         local action = slots(g)[layer]
         local icon = iconFor(action)
         button.icon:SetTexture(icon)
         button.icon:SetShown(icon ~= nil)
         button.empty:SetShown(icon == nil)
-
+        if G.tooltipOwner == button then self:ShowGripTooltip(button) end
+        if DH.Cooldowns then DH.Cooldowns:Update(button, action) end
     end
 end
 

@@ -14,6 +14,9 @@ files["addon/DeckHand"] = {
     read_globals = {
         "C_AddOns",
         "C_Flyout",
+        "GameTooltip",
+        "GetMacroSpell",
+        "issecretvalue",
         "C_GamePad",
         "C_Item",
         "C_Spell",
@@ -42,5 +45,5 @@ files["addon/DeckHand"] = {
 
 files["addon/tests"] = {
     globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
-    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "C_GamePad", "UIParent", "CreateFrame" },
+    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "C_GamePad", "UIParent", "CreateFrame" },
 }
