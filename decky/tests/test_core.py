@@ -64,6 +64,19 @@ def test_finds_proton_install(tmp_path):
     assert targets[0]["label"].endswith("Proton prefix 123")
 
 
+def test_finds_install_in_documents(tmp_path):
+    root = tmp_path / "Documents" / "Games" / "World of Warcraft"
+    (root / "_retail_").mkdir(parents=True)
+    targets = core.list_targets(str(tmp_path), core.Settings())
+    assert [t["path"] for t in targets] == [str(root / "_retail_/Interface/AddOns")]
+    assert targets[0]["label"].endswith("Documents")
+
+
+def test_ignores_wow_folder_without_game(tmp_path):
+    (tmp_path / "Documents" / "World of Warcraft" / "Screenshots").mkdir(parents=True)
+    assert core.list_targets(str(tmp_path), core.Settings()) == []
+
+
 def test_no_install_found(tmp_path):
     assert core.list_targets(str(tmp_path), core.Settings()) == []
 
