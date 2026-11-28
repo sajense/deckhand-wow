@@ -69,12 +69,7 @@ end
 -- add-on restrictions; fall back to the spell's listed cast time.
 local function castSeconds(channel, spellID)
     local ok, seconds = pcall(function()
-        local _, _, _, startMs, endMs
-        if channel then
-            _, _, _, startMs, endMs = UnitChannelInfo("player")
-        else
-            _, _, _, startMs, endMs = UnitCastingInfo("player")
-        end
+        local startMs, endMs = select(4, (channel and UnitChannelInfo or UnitCastingInfo)("player"))
         return (endMs - startMs) / 1000
     end)
     if ok and seconds and seconds > 0 then return seconds end

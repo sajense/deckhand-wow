@@ -89,8 +89,12 @@ local function newRegion(kind)
     end
 
     return setmetatable(r, {
+        -- Unknown methods (Capitalised) are no-ops; unknown fields are nil,
+        -- as on real frames.
         __index = function(_, key)
-            return methods[key] or noop
+            if methods[key] then return methods[key] end
+            if type(key) == "string" and key:match("^%u") then return noop end
+            return nil
         end,
     })
 end
