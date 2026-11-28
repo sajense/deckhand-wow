@@ -74,24 +74,57 @@ def _prefix_globs(home: str) -> list:
         f"{home}/Games/Heroic/Prefixes/*/*/drive_c",
         # Bottles (Flatpak)
         f"{home}/.var/app/com.usebottles.bottles/data/bottles/bottles/*/drive_c",
+        # Faugus Launcher
+        f"{home}/Faugus/*/drive_c",
         # Plain Wine
         f"{home}/.wine/drive_c",
     ]
 
 
+def _search_bases(home: str) -> list:
+    """Folders people put games in by hand (e.g. from Desktop Mode)."""
+    bases = [os.path.join(home, d) for d in
+             ("Documents", "Downloads", "Desktop", "Games", "Applications")]
+    bases += glob.glob("/run/media/*") + glob.glob("/run/media/*/*")
+    return [b for b in bases if os.path.isdir(b)]
+
+
+def _walk_for_wow(base: str, max_depth: int = 4) -> list:
+    """Find 'World of Warcraft' folders under base, a few levels deep,
+    skipping hidden folders and Proton prefixes (already covered)."""
+    found = []
+    base_depth = base.rstrip(os.sep).count(os.sep)
+    for dirpath, dirnames, _ in os.walk(base):
+        depth = dirpath.count(os.sep) - base_depth
+        if os.path.basename(dirpath).lower() == "world of warcraft":
+            found.append(dirpath)
+            dirnames[:] = []
+            continue
+        if depth >= max_depth:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames
+                       if not d.startswith(".") and d not in ("compatdata", "shadercache")]
+    return found
+
+
 def find_wow_roots(home: str) -> list:
-    roots, seen = [], set()
+    candidates = []
     for pattern in _prefix_globs(home):
         for drive_c in glob.glob(pattern):
-            candidates = glob.glob(os.path.join(drive_c, "*", "World of Warcraft"))
+            candidates += glob.glob(os.path.join(drive_c, "*", "World of Warcraft"))
             candidates.append(os.path.join(drive_c, "World of Warcraft"))
-            for root in candidates:
-                if not os.path.isdir(root):
-                    continue
-                real = os.path.realpath(root)
-                if real not in seen:
-                    seen.add(real)
-                    roots.append(root)
+    for base in _search_bases(home):
+        candidates += _walk_for_wow(base)
+
+    roots, seen = [], set()
+    for root in candidates:
+        if not os.path.isdir(root) or not flavor_dirs(root):
+            continue
+        real = os.path.realpath(root)
+        if real not in seen:
+            seen.add(real)
+            roots.append(root)
     return roots
 
 
@@ -123,11 +156,17 @@ def _label_for(addons_dir: str) -> str:
     flavor_name = {"_retail_": "Retail / Forever", "_forever_": "Forever"}.get(flavor, flavor)
     m = re.search(r"compatdata/(\d+)/", addons_dir)
     where = f"Proton prefix {m.group(1)}" if m else "Custom folder"
+    if not m:
+        for name in ("Documents", "Downloads", "Desktop"):
+            if f"/{name}/" in addons_dir:
+                where = name
+        if addons_dir.startswith("/run/media/"):
+            where = "SD card / external drive"
     if "/Heroic/" in addons_dir:
         where = "Heroic"
     elif "/bottles/" in addons_dir:
         where = "Bottles"
-    elif "/Games/" in addons_dir and not m:
+    elif "/Games/" in addons_dir and "/drive_c/" in addons_dir and not m:
         where = "Lutris"
     return f"{flavor_name} · {where}"
 
