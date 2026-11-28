@@ -26,6 +26,7 @@ local function boot(cvars, savedDB, charDB)
     _G.DeckHandDB = savedDB
     _G.DeckHandCharDB = charDB
     _G.DeckHand = nil
+    _G.GamepadMainActionBarFrame = nil
     _G.SLASH_DECKHAND1, _G.SLASH_DECKHAND2 = nil, nil
     local ns = {}
     for _, file in ipairs(tocFiles()) do
