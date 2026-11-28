@@ -1,7 +1,11 @@
 -- DeckHand: grip setup panel.
--- A 4 x 4 grid (grips x trigger layers). Drag spells, items or macros onto
--- a slot with the touchscreen or trackpad, or pick one up and tap a slot.
--- Drag a slot's spell away to clear it. Changes apply out of combat.
+--
+-- Left: a 4 x 4 grid of grip slots (L4/R4/L5/R5 x alone/LT/RT/LT+RT).
+-- Right: your castable spells. Tap a slot, then tap a spell to put it
+-- there; "Clear" empties the selected slot. Everything works by tapping
+-- (touchscreen or trackpad), because Forever's gamepad spellbook doesn't
+-- put spells on the cursor for drag and drop. Dragging still works where
+-- the cursor can carry a spell (e.g. from macros or bags).
 
 local _, DH = ...
 local S = DH:RegisterModule("GripSetup", {})
@@ -10,20 +14,102 @@ DH.GripSetup = S
 local SLOT = 40
 local GAP = 6
 local LABEL_W = 36
-local HEADER_H = 22
+local HEADER_H = 26
+local LIST_COLS, LIST_ROWS = 6, 5
+local LIST_ICON = 36
+-- The crossbar's square slot art (Blizzard_GamepadActionBars).
+local ART = {
+    shadow = "gamepad-actionbar-squareslot-dropshadow",
+    empty = "gamepad-actionbar-slot-bg-empty",
+    border = "gamepad-actionbar-squareslot-border-normal",
+    selected = "gamepad-actionbar-squareslot-border-selected",
+    mask = "SquareMask",
+}
 
-local function slotName(g, layer)
-    return string.format("DeckHandGripSetupSlot%d_%d", g, layer)
+S.selected = { 1, 1 }   -- { grip, layer }
+S.page = 1
+
+-- --------------------------------------------------------------------------
+-- Spell list: castable (non-passive) spells from the player's spellbook
+-- --------------------------------------------------------------------------
+
+-- One entry per spell: its highest known rank (grips follow new ranks).
+function S:CollectSpells()
+    local G = DH.Grips
+    local byName, order = {}, {}
+    for _, sp in ipairs(G:ScanSpellbook()) do
+        local best = byName[sp.name]
+        if not best then
+            order[#order + 1] = sp.name
+            byName[sp.name] = sp
+        elseif sp.rank > best.rank then
+            byName[sp.name] = sp
+        end
+    end
+    local spells = {}
+    for i, name in ipairs(order) do spells[i] = byName[name] end
+    return spells
 end
 
+-- --------------------------------------------------------------------------
+-- Actions
+-- --------------------------------------------------------------------------
+
+function S:Select(grip, layer)
+    self.selected = { grip, layer }
+    self:Refresh()
+end
+
+function S:AssignSpell(spell)
+    if InCombatLockdown() then
+        DH:Print("can't change grips in combat")
+        return
+    end
+    local g, layer = self.selected[1], self.selected[2]
+    DH.Grips:SetAction(g, layer, { kind = "spell", id = spell.id, name = spell.name })
+    -- Move on to the next slot so filling a row is quick.
+    if layer < DH.Grips.NUM_LAYERS then
+        self.selected = { g, layer + 1 }
+    elseif g < #DH.Grips.GRIPS then
+        self.selected = { g + 1, 1 }
+    end
+    self:Refresh()
+end
+
+-- Pin the selected spell to its current rank (downranking), or let it
+-- follow the highest rank again.
+function S:TogglePinned()
+    local G = DH.Grips
+    local g, layer = self.selected[1], self.selected[2]
+    local action = G:GetAction(g, layer)
+    if not action or action.kind ~= "spell" then return end
+    local copy = { kind = "spell", id = action.id, name = action.name, pinned = not action.pinned or nil }
+    G:SetAction(g, layer, copy)
+    if not copy.pinned then G:UpgradeRanks() end
+    self:Refresh()
+end
+
+function S:ClearSelected()
+    DH.Grips:SetAction(self.selected[1], self.selected[2], nil)
+    self:Refresh()
+end
+
+-- Drag and drop, for anything that is on the cursor.
 local function onReceive(slot)
     local G = DH.Grips
     local action = G:CursorAction()
-    if not action or InCombatLockdown() then return end
+    if not action or InCombatLockdown() then return false end
     local old = G:GetAction(slot.grip, slot.layer)
     if G:SetAction(slot.grip, slot.layer, action) then
         ClearCursor()
-        G:PickUp(old)   -- swap, like normal action bars
+        G:PickUp(old)
+    end
+    return true
+end
+
+local function onSlotClick(slot)
+    if not onReceive(slot) then
+        S:Select(slot.grip, slot.layer)
     end
 end
 
@@ -35,31 +121,74 @@ local function onDragStart(slot)
     end
 end
 
+-- --------------------------------------------------------------------------
+-- Frame
+-- --------------------------------------------------------------------------
+
+-- A slot in the crossbar's square style: shadow, empty art, masked icon,
+-- border (swapped for the "selected" border when chosen).
+local function styleSlot(slot, size)
+    slot:SetSize(size, size)
+    slot.shadow = slot:CreateTexture(nil, "BACKGROUND", nil, -1)
+    slot.shadow:SetAtlas(ART.shadow)
+    slot.shadow:SetPoint("CENTER")
+    slot.shadow:SetSize(size * 1.4, size * 1.4)
+    slot.empty = slot:CreateTexture(nil, "BACKGROUND")
+    slot.empty:SetAtlas(ART.empty)
+    slot.empty:SetAllPoints()
+    slot.icon = slot:CreateTexture(nil, "ARTWORK")
+    slot.icon:SetAllPoints()
+    local mask = slot:CreateMaskTexture()
+    mask:SetAtlas(ART.mask)
+    mask:SetAllPoints()
+    slot.icon:AddMaskTexture(mask)
+    slot.border = slot:CreateTexture(nil, "OVERLAY")
+    slot.border:SetAtlas(ART.border)
+    slot.border:SetPoint("CENTER")
+    slot.border:SetSize(size * 1.1, size * 1.1)
+end
+
+local function setSlotIcon(slot, icon)
+    slot.icon:SetTexture(icon)
+    slot.icon:SetShown(icon ~= nil)
+    slot.empty:SetShown(icon == nil)
+end
+
+local function button(parent, text, width, onClick)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width, 26)
+    b:SetText(text)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
 function S:Build()
     if self.frame then return end
     local G = DH.Grips
-    local cols, rows = G.NUM_LAYERS, #G.GRIPS
-    local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "BackdropTemplate")
-    f:SetSize(LABEL_W + cols * (SLOT + GAP) + 12, HEADER_H + 26 + rows * (SLOT + GAP) + 10)
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    local gridW = LABEL_W + G.NUM_LAYERS * (SLOT + GAP)
+    local listW = LIST_COLS * (LIST_ICON + 4)
+    local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "ButtonFrameTemplate")
+    f:SetSize(gridW + listW + 56, HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     f:SetFrameStrata("DIALOG")
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    f:SetBackdropColor(0, 0, 0, 0.8)
-    f:SetBackdropBorderColor(0.31, 0.76, 0.97, 0.9)
     f:EnableMouse(true)
     f:Hide()
+    if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
+    if f.SetTitle then f:SetTitle("DeckHand grips") end
+    f:HookScript("OnHide", function() S:OnClosed() end)
 
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.title:SetPoint("TOPLEFT", 8, -6)
-    f.title:SetText("DeckHand grips: drag spells onto the slots")
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.title:SetPoint("TOPLEFT", 16, -34)
+    f.title:SetText("Tap a slot, then tap a spell")
 
+    f.close = button(f, "Done", 80, function() S:SetShown(false) end)
+    f.close:SetPoint("BOTTOMRIGHT", -10, 6)
+
+    -- Grid --------------------------------------------------------------------
+    local gridTop = -HEADER_H - 46
     for layer, name in ipairs(G.LAYERS) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        h:SetPoint("TOPLEFT", LABEL_W + 6 + (layer - 1) * (SLOT + GAP), -HEADER_H - 4)
+        h:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), gridTop + 16)
         h:SetWidth(SLOT)
         h:SetJustifyH("CENTER")
         h:SetText(name == "" and "Alone" or name)
@@ -67,36 +196,119 @@ function S:Build()
 
     f.slots = {}
     for g, grip in ipairs(G.GRIPS) do
-        local y = -HEADER_H - 20 - (g - 1) * (SLOT + GAP)
+        local y = gridTop - (g - 1) * (SLOT + GAP)
         local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetPoint("TOPLEFT", 8, y - SLOT / 2 + 6)
+        label:SetPoint("TOPLEFT", 16, y - SLOT / 2 + 6)
         label:SetText(grip.label)
-        for layer = 1, cols do
-            local slot = CreateFrame("Button", slotName(g, layer), f)
-            slot:SetSize(SLOT, SLOT)
-            slot:SetPoint("TOPLEFT", LABEL_W + 6 + (layer - 1) * (SLOT + GAP), y)
+        for layer = 1, G.NUM_LAYERS do
+            local slot = CreateFrame("Button", string.format("DeckHandGripSetupSlot%d_%d", g, layer), f)
+            styleSlot(slot, SLOT)
+            slot:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), y)
             slot.grip, slot.layer = g, layer
-            slot.icon = slot:CreateTexture(nil, "ARTWORK")
-            slot.icon:SetAllPoints()
             slot:RegisterForDrag("LeftButton")
             slot:SetScript("OnReceiveDrag", onReceive)
-            slot:SetScript("OnClick", onReceive)
+            slot:SetScript("OnClick", onSlotClick)
             slot:SetScript("OnDragStart", onDragStart)
             f.slots[#f.slots + 1] = slot
         end
     end
 
+    f.selectedText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.selectedText:SetPoint("TOPLEFT", 16, gridTop - #G.GRIPS * (SLOT + GAP) - 6)
+    f.selectedText:SetWidth(gridW)
+    f.selectedText:SetJustifyH("LEFT")
+
+    f.clear = button(f, "Clear slot", 100, function() S:ClearSelected() end)
+    f.clear:SetPoint("TOPLEFT", f.selectedText, "BOTTOMLEFT", 0, -6)
+
+    f.pin = button(f, "Pin rank", 100, function() S:TogglePinned() end)
+    f.pin:SetPoint("LEFT", f.clear, "RIGHT", 8, 0)
+
+    -- Spell list --------------------------------------------------------------
+    local listLeft = gridW + 36
+    f.listTitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.listTitle:SetPoint("TOPLEFT", listLeft, gridTop + 16)
+    f.listTitle:SetText("Your spells")
+
+    f.list = {}
+    for i = 1, LIST_COLS * LIST_ROWS do
+        local col, row = (i - 1) % LIST_COLS, math.floor((i - 1) / LIST_COLS)
+        local b = CreateFrame("Button", "DeckHandGripSetupSpell" .. i, f)
+        styleSlot(b, LIST_ICON)
+        b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), gridTop - row * (LIST_ICON + 4))
+        b:SetScript("OnClick", function(btn)
+            if btn.spell then S:AssignSpell(btn.spell) end
+        end)
+
+        f.list[i] = b
+    end
+
+    f.pageText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.prev = button(f, "<", 40, function() S:SetPage(S.page - 1) end)
+    f.next = button(f, ">", 40, function() S:SetPage(S.page + 1) end)
+    f.prev:SetPoint("TOPLEFT", listLeft, gridTop - LIST_ROWS * (LIST_ICON + 4) - 6)
+    f.next:SetPoint("LEFT", f.prev, "RIGHT", 70, 0)
+    f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 6, 0)
+    f.pageText:SetWidth(58)
+    f.pageText:SetJustifyH("CENTER")
+
     self.frame = f
     G.OnSlotsChanged = function() S:Refresh() end
 end
 
-function S:Refresh()
-    if not self.frame then return end
-    for _, slot in ipairs(self.frame.slots) do
-        local action = DH.Grips:GetAction(slot.grip, slot.layer)
-        slot.icon:SetTexture(DH.Grips.IconFor(action) or "Interface\\Buttons\\UI-Quickslot2")
-        slot.icon:SetAlpha(action and 1 or 0.35)
+function S:SetPage(page)
+    local pages = math.max(1, math.ceil(#(self.spells or {}) / (LIST_COLS * LIST_ROWS)))
+    self.page = math.min(math.max(page, 1), pages)
+    self:Refresh()
+end
+
+local function actionName(action)
+    if not action then return "empty" end
+    if action.kind == "spell" then
+        local name = C_Spell.GetSpellName(action.id) or ("spell " .. action.id)
+        local sub = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(action.id)
+        if sub and sub ~= "" then name = name .. " (" .. sub .. ")" end
+        return name
+    elseif action.kind == "item" then
+        return C_Item.GetItemNameByID(action.id) or ("item " .. action.id)
+    elseif action.kind == "macro" then
+        return (GetMacroInfo(action.id)) or ("macro " .. action.id)
     end
+end
+S.ActionName = actionName
+
+function S:Refresh()
+    local f = self.frame
+    if not f then return end
+    local G = DH.Grips
+    local sg, sl = self.selected[1], self.selected[2]
+    for _, slot in ipairs(f.slots) do
+        setSlotIcon(slot, G.IconFor(G:GetAction(slot.grip, slot.layer)))
+        local selected = slot.grip == sg and slot.layer == sl
+        slot.border:SetAtlas(selected and ART.selected or ART.border)
+    end
+    local layerName = G.LAYERS[sl] == "" and "alone" or ("with " .. G.LAYERS[sl])
+    local action = G:GetAction(sg, sl)
+    local note = ""
+    if action and action.kind == "spell" then
+        note = action.pinned and " - pinned" or " - follows new ranks"
+    end
+    f.selectedText:SetText(string.format("Selected: %s %s - %s%s",
+        G.GRIPS[sg].label, layerName, actionName(action), note))
+    f.pin:SetText(action and action.pinned and "Unpin rank" or "Pin rank")
+    f.pin:SetEnabled(action ~= nil and action.kind == "spell")
+
+    local perPage = LIST_COLS * LIST_ROWS
+    local spells = self.spells or {}
+    local first = (self.page - 1) * perPage
+    for i, b in ipairs(f.list) do
+        local spell = spells[first + i]
+        b.spell = spell
+        setSlotIcon(b, spell and spell.icon or nil)
+        b:SetShown(spell ~= nil)
+    end
+    local pages = math.max(1, math.ceil(#spells / perPage))
+    f.pageText:SetText(string.format("%d / %d", self.page, pages))
 end
 
 function S:IsShown()
@@ -105,6 +317,26 @@ end
 
 function S:SetShown(shown)
     self:Build()
+    if shown then
+        self.spells = self:CollectSpells()
+        self.page = 1
+    end
     self.frame:SetShown(shown)
     self:Refresh()
+    -- The grip tester would sit on top of the panel; hide it meanwhile.
+    if DH.GripTester then DH.GripTester:SetSuppressed(shown) end
+    if DH.Options and DH.Options.category then DH.Options.Refresh() end
 end
+
+-- Closing with the window's X button.
+function S:OnClosed()
+    if DH.GripTester then DH.GripTester:SetSuppressed(false) end
+    if DH.Options and DH.Options.category then DH.Options.Refresh() end
+end
+
+DH:On("SPELLS_CHANGED", function()
+    if S:IsShown() then
+        S.spells = S:CollectSpells()
+        S:SetPage(S.page)
+    end
+end)

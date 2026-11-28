@@ -52,6 +52,11 @@ local function newRegion(kind)
         return newRegion("MaskTexture")
     end
     function methods:SetAtlas(a) self.atlas = a end
+    function methods:HookScript(name, fn)
+        local hooks = rawget(self, "hooks") or {}
+        self.hooks = hooks
+        hooks[name] = fn
+    end
     function methods:SetParent(p) self.parent = p end
     function methods:GetParent() return self.parent end
     function methods:SetTexture(t) self.texture = t end
@@ -181,12 +186,66 @@ function M.install(env)
         if M.cursor then return unpack(M.cursor) end
     end
     env.ClearCursor = function() M.cursor = nil end
+    env.Enum = {
+        SpellBookSpellBank = { Player = 0, Pet = 1 },
+        SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
+    }
+    -- A spellbook: line 1 = General (3 spells, one passive), line 2 = class
+    -- (40 spells, for paging), line 3 hidden, line 4 off-spec.
+    M.spellbook = {
+        { name = "General", items = { { 1, "Auto Attack" }, { 2, "Passive Thing", passive = true }, { 3, "Hearth" },
+            { 50, "Frostbolt", rank = 1 }, { 51, "Frostbolt", rank = 2 } } },
+        { name = "Class", items = {} },
+        { name = "Hidden", shouldHide = true, items = { { 900, "Hidden Spell" } } },
+        { name = "OffSpec", offSpecID = 5, items = { { 901, "Off Spell" } } },
+    }
+    for i = 1, 40 do
+        M.spellbook[2].items[i] = { 100 + i, "Class Spell " .. i }
+    end
+    env.C_SpellBook = {
+        GetNumSpellBookSkillLines = function() return #M.spellbook end,
+        GetSpellBookSkillLineInfo = function(line)
+            local offset = 0
+            for l = 1, line - 1 do offset = offset + #M.spellbook[l].items end
+            local L = M.spellbook[line]
+            return { name = L.name, itemIndexOffset = offset, numSpellBookItems = #L.items,
+                     shouldHide = L.shouldHide or false, offSpecID = L.offSpecID }
+        end,
+        GetSpellBookItemInfo = function(index)
+            for _, L in ipairs(M.spellbook) do
+                if index <= #L.items then
+                    local it = L.items[index]
+                    return { actionID = it[1], spellID = it[1], itemType = 1, name = it[2],
+                             subName = it.rank and ("Rank " .. it.rank) or "",
+                             iconID = "icon-" .. it[1], isPassive = it.passive or false, isOffSpec = false }
+                end
+                index = index - #L.items
+            end
+        end,
+    }
     env.C_Spell = {
+        GetSpellName = function(id)
+            for _, L in ipairs(M.spellbook) do
+                for _, it in ipairs(L.items) do
+                    if it[1] == id then return it[2] end
+                end
+            end
+            return "Spell " .. id
+        end,
+        GetSpellSubtext = function(id)
+            for _, L in ipairs(M.spellbook) do
+                for _, it in ipairs(L.items) do
+                    if it[1] == id and it.rank then return "Rank " .. it.rank end
+                end
+            end
+            return ""
+        end,
         GetSpellTexture = function(id) return "spell-icon-" .. id end,
         PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
     }
     env.C_Item = {
         GetItemIconByID = function(id) return "item-icon-" .. id end,
+        GetItemNameByID = function(id) return "Item " .. id end,
         PickupItem = function(id) M.cursor = { "item", id } end,
     }
     env.GetMacroInfo = function(i) return "macro" .. i, "macro-icon-" .. i end

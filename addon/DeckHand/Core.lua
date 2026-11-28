@@ -9,12 +9,12 @@ local DEFAULTS = {
     grips = {
         enabled = true,
         slots = {},       -- [grip][layer] = { kind = "spell"|"item"|"macro", id = n }
-        gap = 24,         -- distance from the crossbar's left/right edge
+        gap = 12,         -- distance from the crossbar's buttons
         height = 0,       -- up/down from the crossbar's middle
         scale = 1,
     },
     tester = {
-        shown = true,
+        shown = false,
         locked = false,
         point = { "TOP", "UIParent", "TOP", 0, -140 },
     },
@@ -67,6 +67,11 @@ DH:On("ADDON_LOADED", function(_, name)
     -- Data from earlier versions (modifier CVars, grip bars, indicator).
     DeckHandDB.modifiers, DeckHandDB.manageModifiers = nil, nil
     DeckHandDB.gripBars, DeckHandDB.indicator = nil, nil
+    -- The grip tester is a setup aid; from v0.3.2 it's off unless turned on.
+    if DeckHandDB.tester and not DeckHandDB.testerOffByDefault then
+        DeckHandDB.tester.shown = false
+    end
+    DeckHandDB.testerOffByDefault = true
     -- v0.3.0's tester default sat on top of the crossbar; move it if unchanged.
     local t = DeckHandDB.tester
     if t and t.point and t.point[1] == "CENTER" and t.point[4] == 0 and t.point[5] == -180 then

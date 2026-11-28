@@ -44,8 +44,8 @@ function O:Build()
     checkbox(category, "GRIPS_SETUP", "Show grip setup", false,
         function() return DH.GripSetup:IsShown() end,
         function(value) DH.GripSetup:SetShown(value) end,
-        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT). "
-        .. "Drag spells, items or macros onto it with the touchscreen or trackpad.")
+        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT) next "
+        .. "to a list of your spells. Tap a slot, then tap a spell.")
 
     local function slider(key, label, default, min, max, step, field, fmt, tooltip)
         local setting = Settings.RegisterProxySetting(category, var(key),
@@ -59,7 +59,7 @@ function O:Build()
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, fmt)
         Settings.CreateSlider(category, setting, options, tooltip)
     end
-    slider("GRIPS_GAP", "Grip distance from crossbar", 24, 0, 300, 4, "gap", nil,
+    slider("GRIPS_GAP", "Grip distance from crossbar", 12, -60, 300, 4, "gap", nil,
         "Space between the crossbar and the grip buttons on each side.")
     slider("GRIPS_HEIGHT", "Grip height", 0, -200, 200, 4, "height", nil,
         "Move the grip buttons up or down relative to the crossbar.")
@@ -69,7 +69,7 @@ function O:Build()
 
     -- Grip tester -------------------------------------------------------------
 
-    checkbox(category, "TESTER_SHOWN", "Show grip tester", true,
+    checkbox(category, "TESTER_SHOWN", "Show grip tester", false,
         function() return DH.db.tester.shown end,
         function(value)
             DH.db.tester.shown = value

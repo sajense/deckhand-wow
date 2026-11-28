@@ -32,7 +32,7 @@ function T:Build()
     if self.frame then return end
 
     local f = CreateFrame("Frame", "DeckHandGripTester", UIParent, "BackdropTemplate")
-    f:SetSize(220, 48)
+    f:SetSize(240, 64)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
     f:SetBackdrop({
@@ -64,7 +64,11 @@ function T:Build()
     end
 
     f.last = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.last:SetPoint("BOTTOM", f, "BOTTOM", 0, 5)
+    f.last:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
+
+    f.press = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.press:SetPoint("BOTTOM", f, "BOTTOM", 0, 5)
+    f.press:SetWidth(230)
 
     -- Listen to the keyboard without taking keys away from WoW or other
     -- add-ons. Propagation can only be set out of combat, so it's set once.
@@ -94,6 +98,14 @@ function T:Refresh()
         f.slots[i]:SetTextColor(c[1], c[2], c[3], c[4])
     end
     f.last:SetText("Last key: " .. (self.lastKey or "-"))
+    f.press:SetText(self.lastPress or "Press a grip")
+end
+
+-- Called by the grip buttons after each press.
+function T:ShowPress(label, layer, action)
+    local name = DH.GripSetup and DH.GripSetup.ActionName(action) or "?"
+    self.lastPress = string.format("%s%s: %s", label, layer ~= "" and (" (" .. layer .. ")") or "", name)
+    if self.frame then self.frame.press:SetText(self.lastPress) end
 end
 
 function T:ApplySettings()
@@ -104,8 +116,14 @@ function T:ApplySettings()
     local p = s.point
     f:SetPoint(p[1], UIParent, p[3], p[4], p[5])
     f:EnableMouse(not s.locked)
-    f:SetShown(s.shown)
+    f:SetShown(s.shown and not self.suppressed)
     self:Refresh()
+end
+
+-- Temporarily hide the tester (e.g. while the grip setup panel is open).
+function T:SetSuppressed(suppressed)
+    self.suppressed = suppressed or nil
+    self:ApplySettings()
 end
 
 function T:ResetPosition()

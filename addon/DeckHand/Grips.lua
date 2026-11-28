@@ -41,6 +41,8 @@ local pending = false
 -- Saved actions: DH.db.grips.slots[grip][layer] = { kind, id }
 -- --------------------------------------------------------------------------
 
+local applyLayer   -- defined with the secure buttons below
+
 local function slots(g)
     local db = DH.db.grips.slots
     db[g] = db[g] or {}
@@ -87,6 +89,78 @@ function G:PickUp(action)
 end
 
 -- --------------------------------------------------------------------------
+-- Spell ranks (WoW Forever)
+--
+-- Every rank is its own spell, and the game doesn't swap new ranks onto
+-- bars for mana users. Grip spells therefore follow the highest rank you
+-- know, unless a slot is pinned to a rank (for downranking).
+-- --------------------------------------------------------------------------
+
+-- All castable spells in the spellbook: { id, name, icon, rank }.
+function G:ScanSpellbook()
+    local spells = {}
+    local book = C_SpellBook
+    if not book or not book.GetNumSpellBookSkillLines then return spells end
+    local bank = Enum.SpellBookSpellBank.Player
+    for line = 1, book.GetNumSpellBookSkillLines() do
+        local info = book.GetSpellBookSkillLineInfo(line)
+        if info and not info.shouldHide and not info.offSpecID then
+            for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                local item = book.GetSpellBookItemInfo(i, bank)
+                if item and item.itemType == Enum.SpellBookItemType.Spell
+                    and not item.isPassive and not item.isOffSpec then
+                    spells[#spells + 1] = {
+                        id = item.spellID or item.actionID,
+                        name = item.name,
+                        icon = item.iconID,
+                        rank = tonumber((item.subName or ""):match("%d+")) or 0,
+                    }
+                end
+            end
+        end
+    end
+    return spells
+end
+
+-- The highest known rank of the spell with this name, or nil.
+function G:HighestRank(name, spells)
+    local best
+    for _, sp in ipairs(spells or self:ScanSpellbook()) do
+        if sp.name == name and (not best or sp.rank > best.rank) then
+            best = sp
+        end
+    end
+    return best
+end
+
+-- After learning spells: move "highest rank" grip spells to the new rank.
+function G:UpgradeRanks()
+    if not self.buttons or InCombatLockdown() then
+        self.ranksPending = true
+        return
+    end
+    self.ranksPending = nil
+    local spells = self:ScanSpellbook()
+    for g = 1, #G.GRIPS do
+        for layer = 1, G.NUM_LAYERS do
+            local action = slots(g)[layer]
+            if action and action.kind == "spell" and not action.pinned then
+                local name = action.name or C_Spell.GetSpellName(action.id)
+                local best = name and self:HighestRank(name, spells)
+                if best and best.id ~= action.id then
+                    slots(g)[layer] = { kind = "spell", id = best.id, name = name }
+                    applyLayer(self.buttons[g], layer, slots(g)[layer])
+                    local where = G.GRIPS[g].label .. (G.LAYERS[layer] ~= "" and (" " .. G.LAYERS[layer]) or "")
+                    DH:Print("%s: %s upgraded to rank %d", where, name, best.rank)
+                end
+            end
+        end
+    end
+    self:UpdateIcons()
+    if self.OnSlotsChanged then self:OnSlotsChanged() end
+end
+
+-- --------------------------------------------------------------------------
 -- Secure buttons
 -- --------------------------------------------------------------------------
 
@@ -108,7 +182,7 @@ local PRE_CLICK = [[
     self:SetAttribute("macro", kind == "macro" and self:GetAttribute("dh-value" .. layer) or nil)
 ]]
 
-local function applyLayer(button, layer, action)
+applyLayer = function(button, layer, action)
     -- Secure attributes can only change out of combat.
     if InCombatLockdown() then return false end
     if not action then
@@ -157,7 +231,12 @@ local function createButton(g)
     button.shadow:SetPoint("CENTER")
     button.shadow:SetSize(BUTTON_SIZE * 1.5, BUTTON_SIZE * 1.5)
 
-    button.empty = button:CreateTexture(nil, "BACKGROUND")
+    -- Empty look: a dark filled circle with the grip name in the middle.
+    button.fill = button:CreateTexture(nil, "BACKGROUND")
+    button.fill:SetColorTexture(0.05, 0.05, 0.08, 0.75)
+    button.fill:SetAllPoints()
+
+    button.empty = button:CreateTexture(nil, "BACKGROUND", nil, 1)
     button.empty:SetAtlas(ART.empty)
     button.empty:SetAllPoints()
 
@@ -168,6 +247,7 @@ local function createButton(g)
     mask:SetAllPoints(button.icon)
     button.icon:AddMaskTexture(mask)
     button.empty:AddMaskTexture(mask)
+    button.fill:AddMaskTexture(mask)
 
     button.border = button:CreateTexture(nil, "OVERLAY")
     button.border:SetAtlas(ART.iconBorder)
@@ -176,10 +256,18 @@ local function createButton(g)
     button:SetPushedAtlas(ART.pushed)
 
     button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
-    button.label:SetPoint("BOTTOM", button, "BOTTOM", 0, -4)
     button.label:SetText(grip.label)
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
+
+    -- Report each press to the grip tester (display only, not secure).
+    button:HookScript("PostClick", function(self, _, down)
+        if down == false then return end
+        local layer = G:CurrentLayer()
+        if DH.GripTester then
+            DH.GripTester:ShowPress(G.GRIPS[self.grip].label, G.LAYERS[layer], G:GetAction(self.grip, layer))
+        end
+    end)
     return button
 end
 
@@ -205,6 +293,13 @@ function G:UpdateIcons()
         button.icon:SetTexture(icon)
         button.icon:SetShown(icon ~= nil)
         button.empty:SetShown(icon == nil)
+        -- Name in the middle when empty, small tag underneath when filled.
+        button.label:ClearAllPoints()
+        if icon then
+            button.label:SetPoint("BOTTOM", button, "BOTTOM", 0, -4)
+        else
+            button.label:SetPoint("CENTER")
+        end
     end
 end
 
@@ -218,7 +313,7 @@ end
 -- much wider than its buttons (656 px), so the grips are placed from the
 -- centre of its button area (PageUnit), like Blizzard's own class action
 -- buttons: L4/L5 left of the D-pad, R4/R5 right of the face buttons.
-local BAR_HALF_WIDTH = 190
+local BAR_HALF_WIDTH = 160
 
 local function position(button, g)
     local grip = G.GRIPS[g]
@@ -286,10 +381,18 @@ function G:OnLogin()
     end)
 
     self:Refresh()
+    -- Catch up on ranks learned while DeckHand was off or before login.
+    self:UpgradeRanks()
 end
 
 DH:On("PLAYER_REGEN_ENABLED", function()
     if pending then G:Refresh() end
+    if G.ranksPending then G:UpgradeRanks() end
+end)
+
+-- Fires when you learn a spell (e.g. a new rank at the trainer).
+DH:On("SPELLS_CHANGED", function()
+    G:UpgradeRanks()
 end)
 
 -- If the gamepad bars load after DeckHand, move the grips onto them.
