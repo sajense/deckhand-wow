@@ -1,7 +1,7 @@
 # DeckHand
 
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
-the gamepad UI. Built for WoW Forever's gamepad UI (1.60.1) on the Steam Deck.
+the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever only).
 
 ## Features
 
@@ -94,8 +94,8 @@ CI runs on every push:
 
 - luacheck and the headless Lua tests
 - an API check (`tools/check_api.py`) that every WoW function, method and
-  event DeckHand uses exists in Blizzard's API docs for both Forever and
-  retail (from the [wow-ui-source](https://github.com/Gethe/wow-ui-source)
+  event DeckHand uses exists in Blizzard's API docs and UI code for WoW
+  Forever (from the [wow-ui-source](https://github.com/Gethe/wow-ui-source)
   mirror)
 - the Python tests and a full Decky plugin build
 

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [forever, live]
+        flavor: [forever]
     steps:
       - uses: actions/checkout@v4
 

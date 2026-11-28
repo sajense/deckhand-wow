@@ -1,4 +1,4 @@
-## Interface: 16001, 120105
+## Interface: 16001
 ## Title: DeckHand
 ## Notes: Steam Deck back grips (L4/R4/L5/R5) as extra buttons with LT/RT layers.
 ## Author: sajense
