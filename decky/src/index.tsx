@@ -22,6 +22,7 @@ interface Release {
   tag: string;
   name: string;
   url: string;
+  pluginUrl: string | null;
   published: string;
   notes: string;
 }
@@ -41,6 +42,7 @@ interface Status {
   error: string | null;
   targets: Target[];
   pluginVersion: string;
+  pluginUpdate: boolean;
   justUpdated: string | null;
 }
 
@@ -61,6 +63,22 @@ const addCustomPath = callable<[path: string], { ok: boolean; error: string | nu
   "add_custom_path"
 );
 const removeCustomPath = callable<[path: string], boolean>("remove_custom_path");
+
+// Decky's own InstallType.UPDATE (decky-loader frontend/src/plugin.ts)
+const DECKY_INSTALL_TYPE_UPDATE = 2;
+
+// Ask Decky to reinstall DeckHand from the release zip, exactly like
+// Developer → "Install Plugin From URL". Decky shows its own confirmation
+// prompt before anything is installed.
+async function updatePlugin(url: string): Promise<void> {
+  const backend = (window as any).DeckyBackend;
+  if (!backend || typeof backend.call !== "function") {
+    throw new Error("Decky backend not available");
+  }
+  // version "dev" makes Decky read the plugin name from the zip, as the
+  // URL installer does.
+  await backend.call("utilities/install_plugin", url, "DeckHand", "dev", "", DECKY_INSTALL_TYPE_UPDATE);
+}
 
 function versionKey(v: string): number[] {
   return (v.match(/\d+/g) ?? []).map(Number);
@@ -150,8 +168,31 @@ function Content() {
     }
   };
 
+  const onUpdatePlugin = async () => {
+    if (!latest?.pluginUrl) return;
+    setMessage(null);
+    try {
+      await updatePlugin(latest.pluginUrl);
+    } catch (e) {
+      setMessage(`Could not start plugin update: ${e}`);
+    }
+  };
+
   return (
     <>
+      {status.pluginUpdate && latest && (
+        <PanelSection title="Plugin update">
+          <PanelSectionRow>
+            <ButtonItem
+              layout="below"
+              description="Decky will ask you to confirm"
+              onClick={onUpdatePlugin}
+            >
+              {`Update DeckHand plugin to v${latest.version}`}
+            </ButtonItem>
+          </PanelSectionRow>
+        </PanelSection>
+      )}
       <PanelSection title="Add-on">
         <PanelSectionRow>
           <Field
@@ -178,7 +219,7 @@ function Content() {
         <PanelSectionRow>
           <ToggleField
             label="Update automatically"
-            description="Updates installed copies when the Deck starts"
+            description="At startup: updates the add-on, and offers plugin updates"
             checked={status.autoUpdate}
             onChange={async (v: boolean) => {
               await setAutoUpdate(v);
@@ -262,7 +303,25 @@ function Content() {
   );
 }
 
+// Offer the plugin update at most once per Steam session.
+let pluginUpdateOffered = false;
+
+async function offerPluginUpdateOnStartup() {
+  try {
+    const status = await getStatus(true);
+    if (pluginUpdateOffered || !status.autoUpdate || !status.pluginUpdate) return;
+    if (!status.latest?.pluginUrl) return;
+    pluginUpdateOffered = true;
+    await updatePlugin(status.latest.pluginUrl);
+  } catch (e) {
+    console.warn("DeckHand: plugin update check failed", e);
+  }
+}
+
 export default definePlugin(() => {
+  // Give Wi-Fi a moment after boot before checking.
+  const startupTimer = setTimeout(offerPluginUpdateOnStartup, 20000);
+
   const listener = addEventListener<[version: string]>(
     "deckhand_updated",
     (version) => {
@@ -276,6 +335,7 @@ export default definePlugin(() => {
     content: <Content />,
     icon: <FaAnchor />,
     onDismount() {
+      clearTimeout(startupTimer);
       removeEventListener("deckhand_updated", listener);
     },
   };

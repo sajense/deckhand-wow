@@ -32,7 +32,10 @@ The DeckHand Decky plugin installs the add-on for you and keeps it updated.
    press **Install**.
 
 With **Update automatically** on, the plugin updates installed copies of
-the add-on whenever the Deck starts and a newer release exists.
+the add-on whenever the Deck starts and a newer release exists, and offers
+to update itself (Decky asks you to confirm). The panel also shows an
+**Update DeckHand plugin** button whenever a newer plugin is out, so the
+URL install is only needed once.
 
 ### Manually
 

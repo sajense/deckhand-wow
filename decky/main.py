@@ -66,6 +66,9 @@ class Plugin:
             "error": self.last_error,
             "targets": self._targets(settings),
             "pluginVersion": decky.DECKY_PLUGIN_VERSION,
+            "pluginUpdate": bool(
+                self.latest and self.latest.get("pluginUrl")
+                and core.is_newer(self.latest["version"], decky.DECKY_PLUGIN_VERSION)),
             "justUpdated": self.just_updated,
         }
 

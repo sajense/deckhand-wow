@@ -60,6 +60,8 @@ def test_status_and_install(tmp_path, plugin):
     assert len(status["targets"]) == 1
     assert status["targets"][0]["installed"] is None
 
+    assert status["pluginUpdate"] is True  # plugin 0.1.0 < release 0.2.0
+
     result = run(p.install())
     assert result["ok"] and result["version"] == "0.2.0"
     assert run(p.get_status(False))["targets"][0]["installed"] == "0.2.0"
@@ -80,6 +82,12 @@ def test_auto_update_only_touches_installed_copies(tmp_path, plugin):
     assert after[old] == "0.2.0"
     assert after[targets[1]["path"]] is None
     assert fake.emitted == [("deckhand_updated", ("0.2.0",))]
+
+
+def test_no_plugin_update_when_current(tmp_path, plugin):
+    p, fake = plugin
+    fake.DECKY_PLUGIN_VERSION = "0.2.0"
+    assert run(p.get_status(True))["pluginUpdate"] is False
 
 
 def test_auto_update_off(tmp_path, plugin):
