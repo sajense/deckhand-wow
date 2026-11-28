@@ -8,7 +8,6 @@ DH.version = (C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")) or 
 local DEFAULTS = {
     grips = {
         enabled = true,
-        slots = {},       -- [grip][layer] = { kind = "spell"|"item"|"macro", id = n }
         gap = 12,         -- distance from the crossbar's buttons
         height = 0,       -- up/down from the crossbar's middle
         scale = 1,
@@ -18,6 +17,11 @@ local DEFAULTS = {
         locked = false,
         point = { "TOP", "UIParent", "TOP", 0, -140 },
     },
+}
+
+-- Saved per character: what's on the grips (spells differ per class).
+local CHAR_DEFAULTS = {
+    slots = {},           -- [grip][layer] = { kind = "spell"|"item"|"macro", id = n }
 }
 
 local function copyDefaults(src, dst)
@@ -77,8 +81,19 @@ DH:On("ADDON_LOADED", function(_, name)
     if t and t.point and t.point[1] == "CENTER" and t.point[4] == 0 and t.point[5] == -180 then
         t.point = nil
     end
+    -- Grip spells used to be account-wide; give them to the first character
+    -- that logs in with this version, and start everyone else empty.
+    DeckHandCharDB = DeckHandCharDB or {}
+    local old = DeckHandDB.grips and DeckHandDB.grips.slots
+    if old and next(old) and DeckHandCharDB.slots == nil then
+        DeckHandCharDB.slots = old
+    end
+    if DeckHandDB.grips then DeckHandDB.grips.slots = nil end
+
     copyDefaults(DEFAULTS, DeckHandDB)
+    copyDefaults(CHAR_DEFAULTS, DeckHandCharDB)
     DH.db = DeckHandDB
+    DH.charDB = DeckHandCharDB
     for _, module in pairs(DH.modules) do
         if module.OnLoad then module:OnLoad() end
     end

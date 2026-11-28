@@ -19,11 +19,12 @@ end
 
 -- Load the add-on fresh, as a new game session would.
 -- savedDB simulates SavedVariables carried over from a previous session.
-local function boot(cvars, savedDB)
+local function boot(cvars, savedDB, charDB)
     wow.reset()
     for k, v in pairs(cvars or {}) do wow.cvars[k] = v end
     wow.install(_G)
     _G.DeckHandDB = savedDB
+    _G.DeckHandCharDB = charDB
     _G.DeckHand = nil
     _G.SLASH_DECKHAND1, _G.SLASH_DECKHAND2 = nil, nil
     local ns = {}
@@ -192,7 +193,7 @@ tests["setup: swap, drag off, and the grid shows icons"] = function()
     local slot = setupSlot(2, 1)
     slot.scripts.OnDragStart(slot)
     assert(wow.cursor[1] == "macro" and wow.cursor[2] == 3)
-    assert(DeckHandDB.grips.slots[2][1] == nil)
+    assert(DeckHandCharDB.slots[2][1] == nil)
     assert(grip(2):GetAttribute("dh-type1") == nil)
 end
 
@@ -201,7 +202,7 @@ tests["grip slots can't change in combat"] = function()
     DeckHand.GripSetup:SetShown(true)
     wow.combat = true
     drop(1, 1, { "spell", 1, "spell", 100 })
-    assert(DeckHandDB.grips.slots[1][1] == nil)
+    assert(DeckHandCharDB.slots[1][1] == nil)
     assert(wow.cursor ~= nil, "cursor kept")
 end
 
@@ -217,7 +218,7 @@ tests["turning grips off removes bindings, after combat if needed"] = function()
 end
 
 tests["grip slots are restored at login"] = function()
-    boot(DEFAULT_CVARS, { grips = { slots = { [4] = { [3] = { kind = "spell", id = 77 } } } } })
+    boot(DEFAULT_CVARS, nil, { slots = { [4] = { [3] = { kind = "spell", id = 77 } } } })
     assert(grip(4):GetAttribute("dh-type3") == "spell" and grip(4):GetAttribute("dh-value3") == 77)
     wow.pad.rt = true
     casts = {}
@@ -266,12 +267,12 @@ tests["tap a slot, then tap a spell"] = function()
     DeckHand.GripSetup:SetShown(true)
     tap(setupSlot(2, 3))                         -- R4 with RT
     tap(spellButton(2))                          -- Hearth (id 3)
-    assert(DeckHandDB.grips.slots[2][3].id == 3)
+    assert(DeckHandCharDB.slots[2][3].id == 3)
     assert(grip(2):GetAttribute("dh-type3") == "spell" and grip(2):GetAttribute("dh-value3") == 3)
     local sel = DeckHand.GripSetup.selected
     assert(sel[1] == 2 and sel[2] == 4, "moves on to the next slot")
     tap(spellButton(1))
-    assert(DeckHandDB.grips.slots[2][4].id == 1)
+    assert(DeckHandCharDB.slots[2][4].id == 1)
     assert(DeckHand.GripSetup.selected[1] == 3 and DeckHand.GripSetup.selected[2] == 1, "wraps to the next grip")
 end
 
@@ -282,7 +283,7 @@ tests["clear the selected slot"] = function()
     tap(spellButton(1))
     tap(setupSlot(1, 1))
     DeckHand.GripSetup:ClearSelected()
-    assert(DeckHandDB.grips.slots[1][1] == nil)
+    assert(DeckHandCharDB.slots[1][1] == nil)
 end
 
 tests["spell list pages"] = function()
@@ -300,7 +301,7 @@ tests["tapping a spell in combat changes nothing"] = function()
     DeckHand.GripSetup:SetShown(true)
     wow.combat = true
     tap(spellButton(1))
-    assert(DeckHandDB.grips.slots[1][1] == nil)
+    assert(DeckHandCharDB.slots[1][1] == nil)
 end
 
 tests["the tester shows what a grip press did"] = function()
@@ -367,10 +368,10 @@ end
 
 tests["grip spells follow new ranks"] = function()
     boot(DEFAULT_CVARS)
-    DeckHandDB.grips.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt" } }
+    DeckHandCharDB.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt" } }
     DeckHand.Grips:Refresh()
     learn(52, "Frostbolt", 3)
-    assert(DeckHandDB.grips.slots[1][1].id == 52, "upgraded to rank 3")
+    assert(DeckHandCharDB.slots[1][1].id == 52, "upgraded to rank 3")
     assert(grip(1):GetAttribute("dh-value1") == 52)
 end
 
@@ -378,27 +379,27 @@ tests["a pinned rank stays put (downranking)"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     tap(setupSlot(1, 1))
-    DeckHandDB.grips.slots[1][1] = nil
+    DeckHandCharDB.slots[1][1] = nil
     DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt" })
     DeckHand.GripSetup:Select(1, 1)
     DeckHand.GripSetup:TogglePinned()
-    assert(DeckHandDB.grips.slots[1][1].pinned and DeckHandDB.grips.slots[1][1].id == 50)
+    assert(DeckHandCharDB.slots[1][1].pinned and DeckHandCharDB.slots[1][1].id == 50)
     learn(52, "Frostbolt", 3)
-    assert(DeckHandDB.grips.slots[1][1].id == 50, "pinned rank 1 not upgraded")
+    assert(DeckHandCharDB.slots[1][1].id == 50, "pinned rank 1 not upgraded")
     DeckHand.GripSetup:TogglePinned()
-    assert(DeckHandDB.grips.slots[1][1].id == 52, "unpinned: back to highest")
+    assert(DeckHandCharDB.slots[1][1].id == 52, "unpinned: back to highest")
 end
 
 tests["new ranks learned in combat apply after combat"] = function()
     boot(DEFAULT_CVARS)
-    DeckHandDB.grips.slots[2] = { [3] = { kind = "spell", id = 50, name = "Frostbolt" } }
+    DeckHandCharDB.slots[2] = { [3] = { kind = "spell", id = 50, name = "Frostbolt" } }
     DeckHand.Grips:Refresh()
     wow.combat = true
     learn(53, "Frostbolt", 4)
-    assert(DeckHandDB.grips.slots[2][3].id == 50)
+    assert(DeckHandCharDB.slots[2][3].id == 50)
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
-    assert(DeckHandDB.grips.slots[2][3].id == 53)
+    assert(DeckHandCharDB.slots[2][3].id == 53)
 end
 
 tests["the setup panel joins gamepad navigation while open"] = function()
@@ -407,6 +408,30 @@ tests["the setup panel joins gamepad navigation while open"] = function()
     assert(wow.navFrames[DeckHandGripSetup], "registered with FrameControlsManager")
     DeckHand.GripSetup:SetShown(false)
     assert(not wow.navFrames[DeckHandGripSetup], "released on close")
+end
+
+tests["grip spells are per character"] = function()
+    -- Character A sets L4.
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    local account, charA = DeckHandDB, DeckHandCharDB
+    assert(account.grips.slots == nil, "nothing account-wide")
+    -- Character B logs in with the same account data and no character data.
+    boot(DEFAULT_CVARS, account, nil)
+    assert(DeckHandCharDB.slots[1] == nil or DeckHandCharDB.slots[1][1] == nil, "B starts empty")
+    assert(grip(1):GetAttribute("dh-type1") == nil)
+    -- Back to A.
+    boot(DEFAULT_CVARS, account, charA)
+    assert(grip(1):GetAttribute("dh-value1") == 3)
+end
+
+tests["account-wide grips from v0.3.3 move to the first character"] = function()
+    local old = { grips = { slots = { [2] = { [1] = { kind = "spell", id = 3 } } } } }
+    boot(DEFAULT_CVARS, old, nil)
+    assert(DeckHandCharDB.slots[2][1].id == 3, "first character gets them")
+    assert(DeckHandDB.grips.slots == nil)
+    boot(DEFAULT_CVARS, DeckHandDB, nil)
+    assert((DeckHandCharDB.slots[2] or {})[1] == nil, "the next character starts empty")
 end
 
 tests["/dh setup toggles the grid"] = function()

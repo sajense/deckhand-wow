@@ -4,6 +4,7 @@
 ## Author: sajense
 ## Version: 0.1.0
 ## SavedVariables: DeckHandDB
+## SavedVariablesPerCharacter: DeckHandCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 
 Core.lua

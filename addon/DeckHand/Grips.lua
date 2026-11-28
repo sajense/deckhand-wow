@@ -37,13 +37,13 @@ local ART = {
 local pending = false
 
 -- --------------------------------------------------------------------------
--- Saved actions: DH.db.grips.slots[grip][layer] = { kind, id }
+-- Saved actions, per character: DH.charDB.slots[grip][layer] = { kind, id }
 -- --------------------------------------------------------------------------
 
 local applyLayer   -- defined with the secure buttons below
 
 local function slots(g)
-    local db = DH.db.grips.slots
+    local db = DH.charDB.slots
     db[g] = db[g] or {}
     return db[g]
 end
