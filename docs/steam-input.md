@@ -58,6 +58,9 @@ With the grip tester on, it shows what each press did, e.g.
 `L4 (LT): Fireball (Rank 3)` or `R5: empty`. Turn it off again once
 everything works.
 
+Grip spells are saved **per character**; position and size are shared by
+all your characters.
+
 ## Playing
 
 The four grip buttons are attached to the crossbar (L4/L5 on its left,

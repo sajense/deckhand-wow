@@ -6,6 +6,7 @@ files["addon/DeckHand"] = {
     globals = {
         "DeckHand",
         "DeckHandDB",
+        "DeckHandCharDB",
         "SLASH_DECKHAND1",
         "SLASH_DECKHAND2",
         "SlashCmdList",
@@ -37,6 +38,6 @@ files["addon/DeckHand"] = {
 }
 
 files["addon/tests"] = {
-    globals = { "DeckHand", "DeckHandDB", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
+    globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
     read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "C_GamePad", "UIParent", "CreateFrame" },
 }
