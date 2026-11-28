@@ -259,6 +259,7 @@ local function createButton(g)
     button.label:SetText(grip.label)
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
+    if DH.CastAnim then DH.CastAnim:Attach(button) end
 
     -- Report each press to the grip tester (display only, not secure).
     button:HookScript("PostClick", function(self, _, down)

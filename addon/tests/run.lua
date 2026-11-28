@@ -434,6 +434,57 @@ tests["account-wide grips from v0.3.3 move to the first character"] = function()
     assert((DeckHandCharDB.slots[2] or {})[1] == nil, "the next character starts empty")
 end
 
+local function castEvent(event, spellID)
+    local f = DeckHand.CastAnim.eventFrame
+    f.scripts.OnEvent(f, event, "player", "cast-guid", spellID)
+end
+
+tests["grips play the crossbar's cast animation"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    local anim = grip(1).castAnim
+    assert(anim and anim.template == "ActionButtonCastingAnimFrameTemplate")
+    wow.cast = { 1000, 3500 }
+    castEvent("UNIT_SPELLCAST_START", 51)
+    assert(anim:IsShown() and anim.Fill.CastingAnim:IsPlaying())
+    assert(anim.Fill.CastingAnim.CastFillTranslation.duration == 2.5)
+    assert(anim.Fill.InnerGlowTexture.atlas == "gamepad-actionbar-squareslot-casting")
+    assert(anim.Fill.CastingAnim.CastFillTranslation.x == 40, "fills left to right")
+    assert(not grip(2).castAnim:IsShown(), "other grips stay still")
+    castEvent("UNIT_SPELLCAST_STOP", 51)
+    assert(anim.EndBurst:IsShown() and anim.EndBurst.FinishCastAnim:IsPlaying(), "finishing burst")
+end
+
+tests["cast animation follows other ranks of the same spell"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(2, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    wow.cast = { 0, 1000 }
+    castEvent("UNIT_SPELLCAST_START", 50)       -- rank 1 cast from elsewhere
+    assert(grip(2).castAnim:IsShown())
+end
+
+tests["channels drain from the right; interrupts stop without a burst"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(3, 1, { kind = "spell", id = 3, name = "Hearth" })
+    local anim = grip(3).castAnim
+    wow.cast = { 0, 4000, channel = true }
+    castEvent("UNIT_SPELLCAST_CHANNEL_START", 3)
+    assert(anim.Fill.InnerGlowTexture.atlas == "gamepad-actionbar-squareslot-channel")
+    assert(anim.Fill.CastingAnim.CastFillTranslation.x == -40)
+    castEvent("UNIT_SPELLCAST_INTERRUPTED", 3)
+    assert(not anim:IsShown())
+    castEvent("UNIT_SPELLCAST_CHANNEL_STOP", 3)
+    assert(not anim.EndBurst:IsShown(), "no burst after an interrupt")
+end
+
+tests["secret cast times fall back to the spell's cast time"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    UnitCastingInfo = function() error("secret value") end
+    castEvent("UNIT_SPELLCAST_START", 51)
+    assert(grip(1).castAnim.Fill.CastingAnim.CastFillTranslation.duration == 1.5)
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

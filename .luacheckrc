@@ -34,10 +34,12 @@ files["addon/DeckHand"] = {
         "Settings",
         "SettingsPanel",
         "UIParent",
+        "UnitCastingInfo",
+        "UnitChannelInfo",
     },
 }
 
 files["addon/tests"] = {
-    globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
+    globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
     read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "C_GamePad", "UIParent", "CreateFrame" },
 }
