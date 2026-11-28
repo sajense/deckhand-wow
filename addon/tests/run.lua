@@ -224,7 +224,12 @@ tests["grips attach to the crossbar, left and right of it"] = function()
     wow.fire("ADDON_LOADED", "Blizzard_GamepadActionBars")
     for g = 1, 4 do assert(grip(g):GetParent() == bar, "grip " .. g .. " on the crossbar") end
     local p = grip(1).points[1]            -- L4: right edge to the crossbar's left
-    assert(p[1] == "RIGHT" and p[2] == bar and p[3] == "LEFT" and p[4] == -24, table.concat(p, ","))
+    local function show(t)
+        local out = {}
+        for i = 1, 5 do out[i] = tostring(t[i]) end
+        return table.concat(out, ",") .. " (" .. #grip(1).points .. " points)"
+    end
+    assert(p[1] == "RIGHT" and p[2] == bar and p[3] == "LEFT" and p[4] == -24, show(p))
     local q = grip(2).points[1]            -- R4: left edge to the crossbar's right
     assert(q[1] == "LEFT" and q[3] == "RIGHT" and q[4] == 24)
     assert(grip(1).points[1][5] > grip(3).points[1][5], "L4 above L5")
