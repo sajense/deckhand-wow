@@ -6,6 +6,7 @@ import decky  # provided by Decky Loader at runtime
 import deckhand_core as core
 
 SETTINGS_FILE = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
+TEMPLATE_SOURCE = os.path.join(decky.DECKY_PLUGIN_DIR, "defaults", core.TEMPLATE_FILE)
 
 
 class Plugin:
@@ -70,7 +71,43 @@ class Plugin:
                 self.latest and self.latest.get("pluginUrl")
                 and core.is_newer(self.latest["version"], decky.DECKY_PLUGIN_VERSION)),
             "justUpdated": self.just_updated,
+            "template": core.template_status(decky.DECKY_USER_HOME, TEMPLATE_SOURCE),
+            "addons": self._addons(settings),
         }
+
+    def _addons(self, settings=None):
+        """Add-ons across all WoW folders, merged by name."""
+        merged = {}
+        for t in self._targets(settings):
+            for a in core.list_addons(t["path"]):
+                entry = merged.setdefault(a["name"], dict(a, enabled=False))
+                entry["enabled"] = entry["enabled"] or a["enabled"]
+        return sorted(merged.values(), key=lambda a: a["title"].lower())
+
+    async def install_template(self):
+        try:
+            written = await asyncio.to_thread(
+                core.install_template, decky.DECKY_USER_HOME, TEMPLATE_SOURCE)
+        except OSError as e:
+            decky.logger.error(f"Template install failed: {e}")
+            return {"ok": False, "error": str(e)}
+        if not written:
+            return {"ok": False, "error": "Steam's controller_base folder wasn't found"}
+        decky.logger.info(f"Installed Steam Input template: {written}")
+        return {"ok": True, "error": None}
+
+    async def set_any_addon_enabled(self, name: str, enabled: bool):
+        """Turn any WoW add-on on or off in every folder it's in."""
+        ok = True
+        for t in self._targets():
+            if core.addon_state(t["path"], name) == "missing":
+                continue
+            try:
+                await asyncio.to_thread(core.set_addon_enabled, t["path"], bool(enabled), name)
+            except (OSError, ValueError) as e:
+                decky.logger.error(f"Could not change {name} in {t['path']}: {e}")
+                ok = False
+        return {"ok": ok}
 
     async def install(self):
         paths = [t["path"] for t in self._targets() if t["enabled"]]

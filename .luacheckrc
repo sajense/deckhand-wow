@@ -12,6 +12,7 @@ files["addon/DeckHand"] = {
     },
     read_globals = {
         "C_AddOns",
+        "C_GamePad",
         "C_Item",
         "C_Spell",
         "ClearCursor",
@@ -21,12 +22,9 @@ files["addon/DeckHand"] = {
         "GetCursorInfo",
         "GetMacroInfo",
         "InCombatLockdown",
-        "IsAltKeyDown",
-        "IsControlKeyDown",
-        "IsShiftKeyDown",
         "MinimalSliderWithSteppersMixin",
         "PickupMacro",
-        "RegisterStateDriver",
+        "SecureHandlerWrapScript",
         "SetOverrideBindingClick",
         "Settings",
         "SettingsPanel",
@@ -36,5 +34,5 @@ files["addon/DeckHand"] = {
 
 files["addon/tests"] = {
     globals = { "DeckHand", "DeckHandDB", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
-    read_globals = { "DeckHandIndicator" },
+    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "setfenv", "loadstring" },
 }

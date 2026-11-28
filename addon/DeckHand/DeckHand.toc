@@ -1,13 +1,14 @@
 ## Interface: 16001, 120105
 ## Title: DeckHand
-## Notes: Steam Deck quality-of-life for gamepad play. Extra crossbar-style bars on the back grips.
+## Notes: Steam Deck back grips (L4/R4/L5/R5) as extra buttons with LT/RT layers.
 ## Author: sajense
 ## Version: 0.1.0
 ## SavedVariables: DeckHandDB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 
 Core.lua
-GripBars.lua
-Indicator.lua
+Grips.lua
+GripSetup.lua
+GripTester.lua
 Options.lua
 Commands.lua

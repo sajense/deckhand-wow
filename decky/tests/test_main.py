@@ -24,6 +24,7 @@ def plugin(tmp_path, monkeypatch):
     fake.DECKY_PLUGIN_SETTINGS_DIR = str(tmp_path / "settings")
     fake.DECKY_PLUGIN_RUNTIME_DIR = str(tmp_path / "runtime")
     fake.DECKY_PLUGIN_VERSION = "0.1.0"
+    fake.DECKY_PLUGIN_DIR = os.path.join(HERE, "..")
     fake.logger = logging.getLogger("decky-test")
     fake.emitted = []
 
@@ -122,3 +123,32 @@ def test_toggle_addon_from_decky(tmp_path, plugin):
     assert run(p.get_status(False))["targets"][0]["addonState"] == "disabled"
     assert run(p.set_addon_enabled(True))["ok"]
     assert run(p.get_status(False))["targets"][0]["addonState"] == "enabled"
+
+
+def test_steam_template_install(tmp_path, plugin):
+    p, _ = plugin
+    assert run(p.get_status(False))["template"] == "no-steam"
+    (tmp_path / ".local/share/Steam/controller_base/templates").mkdir(parents=True)
+    assert run(p.get_status(False))["template"] == "missing"
+    assert run(p.install_template())["ok"]
+    assert run(p.get_status(False))["template"] == "installed"
+    dest = tmp_path / ".local/share/Steam/controller_base/templates" / core.TEMPLATE_FILE
+    assert b"key_press F13" in dest.read_bytes()
+    dest.write_text("old")
+    assert run(p.get_status(False))["template"] == "outdated"
+
+
+def test_any_addon_toggle(tmp_path, plugin):
+    p, _ = plugin
+    make_wow(tmp_path)
+    addons = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    os.makedirs(os.path.join(addons, "Bagnon"))
+    with open(os.path.join(addons, "Bagnon", "Bagnon_Mainline.toc"), "w") as f:
+        f.write("## Title: |cff00ff00Bagnon|r\n## Version: 1.2\n")
+    listed = run(p.get_status(False))["addons"]
+    assert listed == [{"name": "Bagnon", "title": "Bagnon", "version": "1.2", "enabled": True}]
+    assert run(p.set_any_addon_enabled("Bagnon", False))["ok"]
+    assert run(p.get_status(False))["addons"][0]["enabled"] is False
+    assert not os.path.exists(os.path.join(addons, "Bagnon"))
+    assert run(p.set_any_addon_enabled("Bagnon", True))["ok"]
+    assert os.path.isdir(os.path.join(addons, "Bagnon"))

@@ -55,6 +55,10 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install pytest
+      - name: Steam Input template is up to date
+        run: |
+          python3 tools/make_steam_template.py /tmp/template.vdf
+          diff -u decky/defaults/deckhand_wow_forever_neptune.vdf /tmp/template.vdf
       - name: Tests
         working-directory: decky
         run: python -m pytest -v tests

@@ -172,36 +172,109 @@ def _label_for(addons_dir: str) -> str:
     return f"{flavor_name} · {where}"
 
 
-def disabled_path(addons_dir: str) -> str:
-    """Where a turned-off copy lives: next to AddOns, so WoW never loads it."""
-    return os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), f"{ADDON_NAME}.disabled")
+def disabled_dir(addons_dir: str) -> str:
+    """Turned-off add-ons live in Interface/AddOns.disabled, where WoW never
+    looks, so they're off for every character."""
+    return os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), "AddOns.disabled")
 
 
-def addon_state(addons_dir: str) -> str:
+def disabled_path(addons_dir: str, name: str = ADDON_NAME) -> str:
+    _migrate_legacy_disabled(addons_dir)
+    return os.path.join(disabled_dir(addons_dir), name)
+
+
+def _migrate_legacy_disabled(addons_dir: str) -> None:
+    # v0.2 kept a turned-off DeckHand at Interface/DeckHand.disabled.
+    legacy = os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), f"{ADDON_NAME}.disabled")
+    if os.path.isdir(legacy):
+        target = os.path.join(disabled_dir(addons_dir), ADDON_NAME)
+        os.makedirs(disabled_dir(addons_dir), exist_ok=True)
+        if not os.path.exists(target):
+            os.rename(legacy, target)
+
+
+def addon_state(addons_dir: str, name: str = ADDON_NAME) -> str:
     """'enabled', 'disabled' or 'missing'."""
-    if os.path.isdir(os.path.join(addons_dir, ADDON_NAME)):
+    if os.path.isdir(os.path.join(addons_dir, name)):
         return "enabled"
-    if os.path.isdir(disabled_path(addons_dir)):
+    if os.path.isdir(disabled_path(addons_dir, name)):
         return "disabled"
     return "missing"
 
 
-def set_addon_enabled(addons_dir: str, enabled: bool) -> str:
-    """Move DeckHand into or out of AddOns. Returns the new state."""
-    state = addon_state(addons_dir)
-    live = os.path.join(addons_dir, ADDON_NAME)
-    off = disabled_path(addons_dir)
+def _valid_addon_name(name: str) -> bool:
+    return bool(name) and "/" not in name and name not in (".", "..") and not name.startswith(".")
+
+
+def set_addon_enabled(addons_dir: str, enabled: bool, name: str = ADDON_NAME) -> str:
+    """Move an add-on into or out of AddOns. Returns the new state."""
+    if not _valid_addon_name(name):
+        raise ValueError(f"bad add-on name: {name!r}")
+    state = addon_state(addons_dir, name)
+    live = os.path.join(addons_dir, name)
+    off = disabled_path(addons_dir, name)
     if enabled and state == "disabled":
+        os.makedirs(addons_dir, exist_ok=True)
         os.rename(off, live)
     elif not enabled and state == "enabled":
+        os.makedirs(disabled_dir(addons_dir), exist_ok=True)
         if os.path.exists(off):
             shutil.rmtree(off)
         os.rename(live, off)
-    return addon_state(addons_dir)
+    return addon_state(addons_dir, name)
+
+
+def _read_toc(folder: str, name: str) -> dict | None:
+    """Read the add-on's TOC (Name.toc or a flavor variant like Name_Mainline.toc)."""
+    candidates = [os.path.join(folder, f"{name}.toc")]
+    candidates += sorted(glob.glob(os.path.join(glob.escape(folder), f"{glob.escape(name)}[_-]*.toc")))
+    for toc in candidates:
+        try:
+            with open(toc, "r", encoding="utf-8-sig", errors="replace") as f:
+                meta = {}
+                for line in f:
+                    m = re.match(r"##\s*([\w-]+)\s*:\s*(.*?)\s*$", line)
+                    if m:
+                        meta.setdefault(m.group(1).lower(), m.group(2))
+                return meta
+        except OSError:
+            continue
+    return None
+
+
+def _clean_title(title: str) -> str:
+    # Strip WoW colour codes and texture escapes from TOC titles.
+    title = re.sub(r"\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t", "", title)
+    return title.strip()
+
+
+def list_addons(addons_dir: str) -> list:
+    """All add-ons in AddOns and AddOns.disabled, sorted by name."""
+    found = {}
+    for folder_root, enabled in ((addons_dir, True), (disabled_dir(addons_dir), False)):
+        try:
+            names = os.listdir(folder_root)
+        except OSError:
+            continue
+        for name in names:
+            folder = os.path.join(folder_root, name)
+            if not os.path.isdir(folder) or not _valid_addon_name(name):
+                continue
+            meta = _read_toc(folder, name)
+            if meta is None:
+                continue
+            found[name] = {
+                "name": name,
+                "title": _clean_title(meta.get("title", name)) or name,
+                "version": meta.get("version"),
+                "enabled": enabled,
+            }
+    return sorted(found.values(), key=lambda a: a["name"].lower())
 
 
 def installed_version(addons_dir: str) -> str | None:
     folder = os.path.join(addons_dir, ADDON_NAME)
+    _migrate_legacy_disabled(addons_dir)
     if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir)):
         folder = disabled_path(addons_dir)
     toc = os.path.join(folder, f"{ADDON_NAME}.toc")
@@ -367,3 +440,58 @@ def download_and_install(release: dict, addons_dirs: list, tmp_root: str,
             except OSError as e:
                 results.append({"path": d, "ok": False, "error": str(e)})
     return results
+
+
+# --------------------------------------------------------------------------
+# Steam Input template
+# --------------------------------------------------------------------------
+
+TEMPLATE_FILE = "deckhand_wow_forever_neptune.vdf"
+
+
+def steam_template_dirs(home: str) -> list:
+    """controller_base/templates in the Steam install(s) we can find."""
+    dirs, seen = [], set()
+    for steam in (f"{home}/.steam/steam", f"{home}/.local/share/Steam"):
+        base = os.path.join(steam, "controller_base")
+        if os.path.isdir(base):
+            real = os.path.realpath(base)
+            if real not in seen:
+                seen.add(real)
+                dirs.append(os.path.join(base, "templates"))
+    return dirs
+
+
+def template_status(home: str, source: str) -> str:
+    """'installed', 'outdated', 'missing' or 'no-steam'."""
+    dirs = steam_template_dirs(home)
+    if not dirs:
+        return "no-steam"
+    try:
+        with open(source, "rb") as f:
+            wanted = f.read()
+    except OSError:
+        return "missing"
+    states = []
+    for d in dirs:
+        try:
+            with open(os.path.join(d, TEMPLATE_FILE), "rb") as f:
+                states.append("installed" if f.read() == wanted else "outdated")
+        except OSError:
+            states.append("missing")
+    if all(s == "installed" for s in states):
+        return "installed"
+    return "outdated" if "outdated" in states else "missing"
+
+
+def install_template(home: str, source: str) -> list:
+    """Copy the template into Steam's template folder(s). Returns paths."""
+    written = []
+    for d in steam_template_dirs(home):
+        os.makedirs(d, exist_ok=True)
+        dest = os.path.join(d, TEMPLATE_FILE)
+        tmp = dest + ".tmp"
+        shutil.copyfile(source, tmp)
+        os.replace(tmp, dest)
+        written.append(dest)
+    return written

@@ -1,19 +1,22 @@
 # DeckHand
 
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
-the gamepad UI. Built for WoW Forever's crossbar (1.60.1).
+the gamepad UI. Built for WoW Forever's gamepad UI (1.60.1) on the Steam Deck.
 
-## Features (v0.2, experimental)
+## Features
 
-- **Grip bars.** Forever's crossbar has bars for no trigger, L2, R2 and
-  L2+R2. DeckHand adds one more 8-slot bar per back grip (L4, R4, L5, R5).
-  Hold a grip and its bar appears; the D-pad and A/B/X/Y then use it, laid
-  out like a crossbar bar. Steam Input maps the grips to keyboard modifiers;
-  see [docs/steam-input.md](docs/steam-input.md).
-- **Settings page.** Everything is under **Options → AddOns → DeckHand**,
-  navigable with the gamepad. No typing needed.
-- **Modifier indicator.** A small bar showing which of Shift, Ctrl and Alt
-  are held, to check the Steam Input mapping.
+- **Back grip buttons.** L4, R4, L5 and R5 become four extra buttons beside
+  the crossbar, each with four layers (alone, LT, RT, LT+RT): 16 more slots
+  that work in combat. Set up with drag and drop.
+- **Steam Input template.** The Decky plugin installs a ready-made layout
+  with the grips sending F13-F16.
+- **Grip tester.** Shows which grips WoW receives, to check the setup.
+- **Add-on switches in Decky.** Turn any WoW add-on on or off without
+  opening WoW.
+- **Settings page.** Everything in game is under **Options → AddOns →
+  DeckHand**, navigable with the gamepad.
+
+Setup guide: [docs/steam-input.md](docs/steam-input.md).
 
 ## Install
 
@@ -28,9 +31,12 @@ The DeckHand Decky plugin installs the add-on for you and keeps it updated.
 4. Open DeckHand in the Decky menu, check your WoW folder is listed, and
    press **Install**.
 
-**DeckHand enabled in WoW** turns the add-on on or off for every character
-without opening WoW (it moves the folder out of AddOns); `/reload` in WoW to
-apply. Updates still reach a turned-off copy.
+**WoW add-ons** lists every add-on with an on/off switch. Turning one off
+moves it to `Interface/AddOns.disabled`, so it's off for every character;
+`/reload` in WoW to apply. Updates still reach a turned-off DeckHand.
+
+**Back grips** installs DeckHand's Steam Input template into Steam's
+template list.
 
 With **Update automatically** on, the plugin updates installed copies of
 the add-on whenever the Deck starts and a newer release exists, and offers
@@ -57,18 +63,17 @@ Everything is also on the settings page. `/dh` on its own opens it.
 | Command | What it does |
 |---|---|
 | `/dh` | Open the settings page |
-| `/dh setup` | Show or hide all grip bars to set them up |
-| `/dh status` | Show grip bar setup |
-| `/dh show` / `/dh hide` | Toggle the modifier indicator |
-| `/dh unlock` / `/dh lock` | Move or lock the indicator |
-| `/dh reset` | Reset the indicator position |
+| `/dh setup` | Show or hide the grip setup grid |
+| `/dh show` / `/dh hide` | Toggle the grip tester |
+| `/dh unlock` / `/dh lock` | Move or lock the grip tester |
+| `/dh reset` | Reset the grip tester position |
 
 `/deckhand` works too.
 
 ## Roadmap
 
-- Cooldowns, range and usability on grip bar buttons
-- Set up grip bars with the gamepad instead of drag and drop
+- Cooldowns, range and usability on grip buttons
+- Set up grips with the gamepad instead of drag and drop
 - Submit the Decky plugin to the Decky Plugin Store
 
 ## Releasing

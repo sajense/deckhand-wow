@@ -212,3 +212,29 @@ def test_enable_when_missing_does_nothing(tmp_path):
     make_wow(tmp_path)
     target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
     assert core.set_addon_enabled(target, True) == "missing"
+
+
+def test_legacy_disabled_location_is_migrated(tmp_path):
+    make_wow(tmp_path)
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    legacy = os.path.join(os.path.dirname(target), "DeckHand.disabled")
+    os.makedirs(legacy)
+    with open(os.path.join(legacy, "DeckHand.toc"), "w") as f:
+        f.write("## Version: 0.2.0\n")
+    assert core.addon_state(target) == "disabled"
+    assert core.installed_version(target) == "0.2.0"
+    assert core.set_addon_enabled(target, True) == "enabled"
+
+
+def test_rejects_bad_addon_names(tmp_path):
+    with pytest.raises(ValueError):
+        core.set_addon_enabled(str(tmp_path), True, "../evil")
+
+
+def test_template_is_valid_keyvalues():
+    path = os.path.join(os.path.dirname(__file__), "..", "defaults", core.TEMPLATE_FILE)
+    text = open(path).read()
+    assert text.count("{") == text.count("}")
+    for key in ("F13", "F14", "F15", "F16"):
+        assert f"key_press {key}," in text
+    assert '"controller_type"\t\t"controller_neptune"' in text

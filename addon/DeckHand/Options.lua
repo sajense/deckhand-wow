@@ -10,10 +10,10 @@ local VAR_PREFIX = "DECKHAND_"
 local function var(name) return VAR_PREFIX .. name end
 
 function O.Refresh()
-    Settings.NotifyUpdate(var("SETUP"))
-    for b = 1, #DH.GripBars.BARS do
-        Settings.NotifyUpdate(var("BAR" .. b))
-    end
+    Settings.NotifyUpdate(var("GRIPS_ENABLED"))
+    Settings.NotifyUpdate(var("GRIPS_SETUP"))
+    Settings.NotifyUpdate(var("TESTER_SHOWN"))
+    Settings.NotifyUpdate(var("TESTER_LOCKED"))
 end
 
 local function checkbox(category, key, label, default, get, set, tooltip)
@@ -27,76 +27,68 @@ function O:Build()
     if self.category or not Settings or not Settings.RegisterVerticalLayoutCategory then
         return
     end
-    local G = DH.GripBars
+    local T = DH.GripTester
+    local G = DH.Grips
     local category = Settings.RegisterVerticalLayoutCategory("DeckHand")
     self.category = category
 
-    -- Grip bars -------------------------------------------------------------
+    -- Grips -----------------------------------------------------------------
 
-    checkbox(category, "SETUP", "Show grip bars to set them up", false,
-        function() return G:IsSetupShown() end,
-        function(value) G:SetSetupShown(value) end,
-        "Shows all grip bars so you can drag spells, items or macros onto them "
-        .. "(touchscreen or trackpad). Drag a spell off to remove it. "
-        .. "Turn this off again to play.")
+    checkbox(category, "GRIPS_ENABLED", "Use back grips", true,
+        function() return DH.db.grips.enabled end,
+        function(value) G:SetEnabled(value) end,
+        "L4, R4, L5 and R5 cast the spells you put on them. Hold LT, RT or "
+        .. "both while pressing a grip for its other layers. Needs DeckHand's "
+        .. "Steam Input template (installed from the DeckHand Decky plugin).")
 
-    for b, info in ipairs(G.BARS) do
-        checkbox(category, "BAR" .. b,
-            string.format("%s bar (%s)", info.grip, info.mods), true,
-            function() return DH.db.gripBars.bars[b] == nil or DH.db.gripBars.bars[b].enabled end,
-            function(value) G:SetBarEnabled(b, value) end,
-            string.format("Hold %s to show this bar; the D-pad and face buttons "
-                .. "then use its slots. Steam Input must map %s to %s.",
-                info.grip, info.grip, info.mods))
+    checkbox(category, "GRIPS_SETUP", "Show grip setup", false,
+        function() return DH.GripSetup:IsShown() end,
+        function(value) DH.GripSetup:SetShown(value) end,
+        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT). "
+        .. "Drag spells, items or macros onto it with the touchscreen or trackpad.")
+
+    local function slider(key, label, default, min, max, step, field, fmt, tooltip)
+        local setting = Settings.RegisterProxySetting(category, var(key),
+            Settings.VarType.Number, label, default,
+            function() return DH.db.grips[field] end,
+            function(value)
+                DH.db.grips[field] = value
+                G:Refresh()
+            end)
+        local options = Settings.CreateSliderOptions(min, max, step)
+        options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, fmt)
+        Settings.CreateSlider(category, setting, options, tooltip)
     end
-
-    local scale = Settings.RegisterProxySetting(category, var("BAR_SCALE"),
-        Settings.VarType.Number, "Grip bar size", 1,
-        function() return DH.db.gripBars.scale or 1 end,
-        function(value)
-            DH.db.gripBars.scale = value
-            G:Refresh()
-        end)
-    local scaleOptions = Settings.CreateSliderOptions(0.6, 1.6, 0.1)
-    scaleOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+    slider("GRIPS_SPREAD", "Grip distance from crossbar", 300, 150, 600, 10, "spread", nil,
+        "How far left and right of the crossbar's centre the grip buttons sit.")
+    slider("GRIPS_HEIGHT", "Grip height", 70, 0, 400, 10, "height", nil,
+        "How high above the bottom of the crossbar the grip buttons sit.")
+    slider("GRIPS_SCALE", "Grip button size", 1, 0.6, 1.6, 0.1, "scale", function(value)
         return string.format("%d%%", math.floor(value * 100 + 0.5))
     end)
-    Settings.CreateSlider(category, scale, scaleOptions)
 
-    local height = Settings.RegisterProxySetting(category, var("BAR_HEIGHT"),
-        Settings.VarType.Number, "Grip bar height", 220,
-        function() return DH.db.gripBars.position[5] end,
+    -- Grip tester -------------------------------------------------------------
+
+    checkbox(category, "TESTER_SHOWN", "Show grip tester", true,
+        function() return DH.db.tester.shown end,
         function(value)
-            DH.db.gripBars.position[5] = value
-            G:Refresh()
-        end)
-    local heightOptions = Settings.CreateSliderOptions(0, 600, 10)
-    heightOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
-    Settings.CreateSlider(category, height, heightOptions,
-        "Distance of the grip bars from the bottom of the screen.")
-
-    -- Indicator ---------------------------------------------------------------
-
-    checkbox(category, "INDICATOR_SHOWN", "Show modifier indicator", true,
-        function() return DH.db.indicator.shown end,
-        function(value)
-            DH.db.indicator.shown = value
-            DH.Indicator:ApplySettings()
+            DH.db.tester.shown = value
+            T:ApplySettings()
         end,
-        "Lights up SHIFT, CTRL and ALT while held. Handy for checking that "
-        .. "Steam Input sends the right keys for each grip.")
+        "Lights up L4, R4, L5 and R5 while held (keys F13-F16 from DeckHand's "
+        .. "Steam Input template) and shows the last key WoW received.")
 
-    checkbox(category, "INDICATOR_LOCKED", "Lock indicator position", false,
-        function() return DH.db.indicator.locked end,
+    checkbox(category, "TESTER_LOCKED", "Lock grip tester position", false,
+        function() return DH.db.tester.locked end,
         function(value)
-            DH.db.indicator.locked = value
-            DH.Indicator:ApplySettings()
+            DH.db.tester.locked = value
+            T:ApplySettings()
         end,
-        "Unlock to drag the indicator with the touchscreen or trackpad.")
+        "Unlock to drag the tester with the touchscreen or trackpad.")
 
-    local reset = CreateSettingsButtonInitializer("", "Reset indicator position",
-        function() DH.Indicator:ResetPosition() end,
-        "Move the indicator back to its default spot.", true)
+    local reset = CreateSettingsButtonInitializer("", "Reset tester position",
+        function() T:ResetPosition() end,
+        "Move the grip tester back to its default spot.", true)
     SettingsPanel:GetLayout(category):AddInitializer(reset)
 
     Settings.RegisterAddOnCategory(category)
