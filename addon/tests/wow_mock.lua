@@ -356,6 +356,8 @@ function M.install(env)
         FrameControlsManager = {
             FrameShown = function(_, frame) M.navFrames[frame] = true end,
             FrameHidden = function(_, frame) M.navFrames[frame] = nil end,
+            HandlePopupShown = function(_, frame) M.navFrames[frame] = "popup" end,
+            HandlePopupHide = function(_, frame) M.navFrames[frame] = nil end,
         },
     }
 
