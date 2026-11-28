@@ -175,11 +175,15 @@ function S:Build()
     f:Hide()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
     if f.SetTitle then f:SetTitle("DeckHand grips") end
-    f:HookScript("OnHide", function() S:OnClosed() end)
+    f:HookScript("OnShow", function(frame) S:GamepadFocus(frame, true) end)
+    f:HookScript("OnHide", function(frame)
+        S:GamepadFocus(frame, false)
+        S:OnClosed()
+    end)
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.title:SetPoint("TOPLEFT", 16, -34)
-    f.title:SetText("Tap a slot, then tap a spell")
+    f.title:SetText("Pick a slot, then a spell (D-pad + A, or tap)")
 
     f.close = button(f, "Done", 80, function() S:SetShown(false) end)
     f.close:SetPoint("BOTTOMRIGHT", -10, 6)
@@ -326,6 +330,20 @@ function S:SetShown(shown)
     -- The grip tester would sit on top of the panel; hide it meanwhile.
     if DH.GripTester then DH.GripTester:SetSuppressed(shown) end
     if DH.Options and DH.Options.category then DH.Options.Refresh() end
+end
+
+-- Hand the panel to Forever's gamepad navigation, like Blizzard's own
+-- windows: the D-pad moves between slots and spells, A presses, B closes.
+-- Blizzard wraps FrameShown/FrameHidden in a taint barrier for callers
+-- like this.
+function S:GamepadFocus(frame, shown)
+    local manager = GamepadMode and GamepadMode.FrameControlsManager -- dh:forever-only
+    if not manager then return end
+    if shown then
+        manager:FrameShown(frame) -- dh:forever-only
+    else
+        manager:FrameHidden(frame) -- dh:forever-only
+    end
 end
 
 -- Closing with the window's X button.

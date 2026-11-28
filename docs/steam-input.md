@@ -38,10 +38,12 @@ isn't active or the grips aren't sending F6-F9.
 ## 3. Put spells on the grips
 
 1. Options → AddOns → DeckHand → tick **Show grip setup** (or `/dh setup`).
-2. Tap a slot in the grid. Rows are the grips, columns the layers: alone,
-   LT, RT, LT+RT. The selected slot has a blue border.
-3. Tap a spell in **Your spells** on the right (use `<` `>` for more pages).
-   The selection moves to the next slot, so you can fill a row quickly.
+2. Pick a slot in the grid: move with the **D-pad** and press **A**, or tap
+   it. Rows are the grips, columns the layers: alone, LT, RT, LT+RT. The
+   selected slot gets a highlighted border.
+3. Pick a spell in **Your spells** on the right the same way (`<` `>` for
+   more pages). The selection moves to the next slot, so you can fill a
+   row quickly. **B** closes the panel.
 4. **Clear slot** empties the selected slot. **Done** closes the panel.
 
 **Spell ranks.** WoW Forever doesn't move new ranks onto bars for mana
@@ -49,9 +51,8 @@ users, but grips do: each grip spell follows the highest rank you know, and
 switches when you train a new one (you'll see a chat message). To keep a
 lower rank on purpose (downranking), select the slot and press **Pin rank**.
 
-Forever's gamepad spellbook can't drag spells onto other add-ons, which is
-why setup works by tapping. Dragging still works for anything that is on
-the cursor.
+The panel uses Forever's own gamepad window navigation, like Blizzard's
+windows. Dragging still works for anything that is on the cursor.
 
 With the grip tester on, it shows what each press did, e.g.
 `L4 (LT): Fireball (Rank 3)` or `R5: empty`. Turn it off again once
@@ -60,7 +61,7 @@ everything works.
 ## Playing
 
 The four grip buttons are attached to the crossbar (L4/L5 on its left,
-R4/R5 on its right) in the same round style, so they show, hide, move and
+R4/R5 on its right) in the same square style as the D-pad buttons, so they show, hide, move and
 scale with it, compact mode included. They show the spell for the triggers
 you're holding. Press a grip alone, or while holding LT, RT or both,
 to use that layer. It works in combat. Grip slots can only be changed out of
