@@ -519,18 +519,7 @@ tests["settings control the grips"] = function()
     assert(setting("GRIPS_SETUP").get() == true)
     setting("GRIPS_GAP").set(40)
     assert(DeckHandDB.grips.gap == 40)
-    assert(setting("GRIPS_SCALE").kind == "dropdown", "dropdowns, not sliders")
-    local labels = {}
-    for _, o in ipairs(setting("GRIPS_SCALE").options()) do labels[o.value] = o.label end
-    assert(labels[1.2] == "120%", tostring(labels[1.2]))
-    local heights = {}
-    for _, o in ipairs(setting("GRIPS_HEIGHT").options()) do heights[o.value] = o.label end
-    assert(heights[-20] == "-20" and heights[40] == "+40" and heights[0] == "0")
-    -- A value from an earlier version (slider) stays selectable.
-    DeckHandDB.grips.gap = 28
-    local found = false
-    for _, o in ipairs(setting("GRIPS_GAP").options()) do found = found or o.value == 28 end
-    assert(found, "old value listed")
+    assert(setting("GRIPS_SCALE").options.formatter(1.2) == "120%")
 end
 
 tests["settings control the tester"] = function()

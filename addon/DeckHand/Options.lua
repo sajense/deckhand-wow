@@ -47,9 +47,7 @@ function O:Build()
         "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT) next "
         .. "to a list of your spells. Tap a slot, then tap a spell.")
 
-    -- Dropdowns rather than sliders: the settings list reuses slider frames
-    -- and doesn't always draw their handle until you move onto them.
-    local function choice(key, label, default, field, values, fmt, tooltip)
+    local function slider(key, label, default, min, max, step, field, fmt, tooltip)
         local setting = Settings.RegisterProxySetting(category, var(key),
             Settings.VarType.Number, label, default,
             function() return DH.db.grips[field] end,
@@ -57,30 +55,17 @@ function O:Build()
                 DH.db.grips[field] = value
                 G:Refresh()
             end)
-        local function options()
-            local container = Settings.CreateControlTextContainer()
-            local current, listed = DH.db.grips[field], false
-            for _, v in ipairs(values) do
-                container:Add(v, fmt(v))
-                if v == current then listed = true end
-            end
-            -- Keep a value from an earlier version selectable.
-            if current and not listed then container:Add(current, fmt(current)) end
-            return container:GetData()
-        end
-        Settings.CreateDropdown(category, setting, options, tooltip)
+        local options = Settings.CreateSliderOptions(min, max, step)
+        options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, fmt)
+        Settings.CreateSlider(category, setting, options, tooltip)
     end
-    local function px(v) return v == 0 and "0" or string.format("%+d", v) end
-    choice("GRIPS_GAP", "Grip distance from crossbar", 12, "gap",
-        { -40, -20, 0, 12, 24, 40, 60, 80, 120 }, px,
+    slider("GRIPS_GAP", "Grip distance from crossbar", 12, -60, 300, 4, "gap", nil,
         "Space between the crossbar and the grip buttons on each side.")
-    choice("GRIPS_HEIGHT", "Grip height", 0, "height",
-        { -80, -60, -40, -20, 0, 20, 40, 60, 80 }, px,
+    slider("GRIPS_HEIGHT", "Grip height", 0, -200, 200, 4, "height", nil,
         "Move the grip buttons up or down relative to the crossbar.")
-    choice("GRIPS_SCALE", "Grip button size", 1, "scale",
-        { 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4 },
-        function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
-        "Size of the grip buttons.")
+    slider("GRIPS_SCALE", "Grip button size", 1, 0.6, 1.6, 0.1, "scale", function(value)
+        return string.format("%d%%", math.floor(value * 100 + 0.5))
+    end)
 
     -- Grip tester -------------------------------------------------------------
 
