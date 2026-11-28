@@ -63,9 +63,20 @@ function O:Build()
         "Space between the crossbar and the grip buttons on each side.")
     slider("GRIPS_HEIGHT", "Grip height", 0, -200, 200, 4, "height", nil,
         "Move the grip buttons up or down relative to the crossbar.")
-    slider("GRIPS_SCALE", "Grip button size", 1, 0.6, 1.6, 0.1, "scale", function(value)
-        return string.format("%d%%", math.floor(value * 100 + 0.5))
+    -- Size in whole percent steps (60-160) so the slider never lands between
+    -- steps; stored as a scale factor.
+    local size = Settings.RegisterProxySetting(category, var("GRIPS_SCALE"),
+        Settings.VarType.Number, "Grip button size", 100,
+        function() return math.floor((DH.db.grips.scale or 1) * 100 + 0.5) end,
+        function(value)
+            DH.db.grips.scale = value / 100
+            G:Refresh()
+        end)
+    local sizeOptions = Settings.CreateSliderOptions(60, 160, 10)
+    sizeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+        return string.format("%d%%", value)
     end)
+    Settings.CreateSlider(category, size, sizeOptions, "Size of the grip buttons.")
 
     -- Grip tester -------------------------------------------------------------
 

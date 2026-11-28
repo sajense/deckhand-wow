@@ -519,7 +519,9 @@ tests["settings control the grips"] = function()
     assert(setting("GRIPS_SETUP").get() == true)
     setting("GRIPS_GAP").set(40)
     assert(DeckHandDB.grips.gap == 40)
-    assert(setting("GRIPS_SCALE").options.formatter(1.2) == "120%")
+    assert(setting("GRIPS_SCALE").options.formatter(120) == "120%")
+    setting("GRIPS_SCALE").set(120)
+    assert(DeckHandDB.grips.scale == 1.2 and setting("GRIPS_SCALE").get() == 120)
 end
 
 tests["settings control the tester"] = function()
