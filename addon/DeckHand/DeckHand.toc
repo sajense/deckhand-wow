@@ -8,6 +8,7 @@
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 
 Core.lua
+CastAnim.lua
 Grips.lua
 GripSetup.lua
 GripTester.lua

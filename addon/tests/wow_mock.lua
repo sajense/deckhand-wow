@@ -20,6 +20,9 @@ local function newRegion(kind)
     function methods:SetScript(name, fn) self.scripts[name] = fn end
     function methods:GetScript(name) return self.scripts[name] end
     function methods:RegisterEvent(e) self.events[e] = true end
+    function methods:RegisterUnitEvent(e) self.events[e] = true end
+    function methods:GetWidth() return self.width or 40 end
+    function methods:GetHeight() return self.height or 40 end
     function methods:UnregisterEvent(e) self.events[e] = nil end
     local function fire(self, name)
         local hooks = rawget(self, "hooks")
@@ -86,8 +89,12 @@ local function newRegion(kind)
     end
 
     return setmetatable(r, {
+        -- Unknown methods (Capitalised) are no-ops; unknown fields are nil,
+        -- as on real frames.
         __index = function(_, key)
-            return methods[key] or noop
+            if methods[key] then return methods[key] end
+            if type(key) == "string" and key:match("^%u") then return noop end
+            return nil
         end,
     })
 end
@@ -95,11 +102,34 @@ end
 function M.install(env)
     env.UIParent = newRegion("Frame")
 
+    local function animGroup()
+        local g = { playing = false }
+        function g:Play() self.playing = true end
+        function g:Stop() self.playing = false end
+        function g:IsPlaying() return self.playing end
+        return g
+    end
+
     env.CreateFrame = function(kind, name, parent, template)
         local f = newRegion(kind)
         f.name = name
         f.parent = parent
         f.template = template
+        if template == "ActionButtonCastingAnimFrameTemplate" then
+            f.Fill = newRegion("Frame")
+            f.Fill.InnerGlowTexture = newRegion("Texture")
+            f.Fill.CastFill = newRegion("Texture")
+            f.Fill.FillMask = newRegion("MaskTexture")
+            f.Fill.CastingAnim = animGroup()
+            f.Fill.CastingAnim.CastFillTranslation = {
+                SetDuration = function(t, d) t.duration = d end,
+                SetOffset = function(t, x, y) t.x, t.y = x, y end,
+            }
+            f.EndBurst = newRegion("Frame")
+            f.EndBurst.GlowRing = newRegion("Texture")
+            f.EndBurst.EndMask = newRegion("MaskTexture")
+            f.EndBurst.FinishCastAnim = animGroup()
+        end
         M.frames[#M.frames + 1] = f
         if name then env[name] = f end
         return f
@@ -256,6 +286,7 @@ function M.install(env)
             return ""
         end,
         GetSpellTexture = function(id) return "spell-icon-" .. id end,
+        GetSpellInfo = function(id) return { spellID = id, castTime = 1500 } end,
         PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
     }
     env.C_Item = {
@@ -288,6 +319,15 @@ function M.install(env)
             FrameHidden = function(_, frame) M.navFrames[frame] = nil end,
         },
     }
+
+    -- Casting: M.cast = { startMs, endMs } or nil
+    M.cast = nil
+    env.UnitCastingInfo = function()
+        if M.cast and not M.cast.channel then return "x", "x", 0, M.cast[1], M.cast[2] end
+    end
+    env.UnitChannelInfo = function()
+        if M.cast and M.cast.channel then return "x", "x", 0, M.cast[1], M.cast[2] end
+    end
 
     env.InCombatLockdown = function() return M.combat end
     env.IsShiftKeyDown = function() return M.mods.shift end
