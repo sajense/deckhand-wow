@@ -1,13 +1,13 @@
 ## Interface: 16001, 120105
 ## Title: DeckHand
-## Notes: Steam Deck quality-of-life for gamepad play. Back-grip modifiers, modifier indicator.
+## Notes: Steam Deck quality-of-life for gamepad play. Extra crossbar-style bars on the back grips.
 ## Author: sajense
 ## Version: 0.1.0
 ## SavedVariables: DeckHandDB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 
 Core.lua
-Modifiers.lua
+GripBars.lua
 Indicator.lua
 Options.lua
 Commands.lua

@@ -6,163 +6,93 @@ local _, DH = ...
 local O = DH:RegisterModule("Options", {})
 DH.Options = O
 
--- Gamepad buttons offered for each modifier, with Deck-friendly names.
-local BUTTON_CHOICES = {
-    { "NONE",         "None" },
-    { "PADLTRIGGER",  "L2 (left trigger)" },
-    { "PADRTRIGGER",  "R2 (right trigger)" },
-    { "PADLSHOULDER", "L1 (left bumper)" },
-    { "PADRSHOULDER", "R1 (right bumper)" },
-    { "PADLSTICK",    "L3 (left stick click)" },
-    { "PADRSTICK",    "R3 (right stick click)" },
-    { "PADBACK",      "View / Select" },
-    { "PADPADDLE1",   "Paddle 1" },
-    { "PADPADDLE2",   "Paddle 2" },
-    { "PADPADDLE3",   "Paddle 3" },
-    { "PADPADDLE4",   "Paddle 4" },
-}
-
-local PRESET_ORDER = { "triggers", "grips", "blizzard" }
-local PRESET_LABELS = {
-    triggers = "L2/R2 + grips",
-    grips    = "Grips only",
-    blizzard = "WoW default",
-    custom   = "Custom",
-}
-
 local VAR_PREFIX = "DECKHAND_"
 local function var(name) return VAR_PREFIX .. name end
 
-local function currentPreset()
-    local mods = DH.db.modifiers
-    if not mods then return "custom" end
-    for _, name in ipairs(PRESET_ORDER) do
-        local p = DH.Modifiers.PRESETS[name]
-        if mods.Shift == p.Shift and mods.Ctrl == p.Ctrl and mods.Alt == p.Alt then
-            return name
-        end
-    end
-    return "custom"
-end
-
-local function refreshModifierControls()
-    Settings.NotifyUpdate(var("PRESET"))
-    for _, key in ipairs(DH.Modifiers.KEYS) do
-        Settings.NotifyUpdate(var("MOD_" .. key:upper()))
-    end
-end
-O.Refresh = refreshModifierControls
-
-local function buttonOptions(key)
-    return function()
-        local container = Settings.CreateControlTextContainer()
-        local current = DH.db.modifiers and DH.db.modifiers[key]
-        local listed = false
-        for _, choice in ipairs(BUTTON_CHOICES) do
-            container:Add(choice[1], choice[2])
-            if choice[1] == current then listed = true end
-        end
-        -- Keep a value set some other way (e.g. /dh set) selectable.
-        if current and not listed then
-            container:Add(current, current)
-        end
-        return container:GetData()
+function O.Refresh()
+    Settings.NotifyUpdate(var("SETUP"))
+    for b = 1, #DH.GripBars.BARS do
+        Settings.NotifyUpdate(var("BAR" .. b))
     end
 end
 
-local function presetOptions()
-    local container = Settings.CreateControlTextContainer()
-    for _, name in ipairs(PRESET_ORDER) do
-        container:Add(name, PRESET_LABELS[name], DH.Modifiers.PRESET_HELP[name])
-    end
-    container:Add("custom", PRESET_LABELS.custom, "Pick each modifier yourself below.")
-    return container:GetData()
+local function checkbox(category, key, label, default, get, set, tooltip)
+    local setting = Settings.RegisterProxySetting(category, var(key),
+        Settings.VarType.Boolean, label, default, get, set)
+    Settings.CreateCheckbox(category, setting, tooltip)
+    return setting
 end
 
 function O:Build()
     if self.category or not Settings or not Settings.RegisterVerticalLayoutCategory then
         return
     end
-
+    local G = DH.GripBars
     local category = Settings.RegisterVerticalLayoutCategory("DeckHand")
     self.category = category
 
-    -- Modifiers ------------------------------------------------------------
+    -- Grip bars -------------------------------------------------------------
 
-    local preset = Settings.RegisterProxySetting(category, var("PRESET"),
-        -- Defaults (the panel's "Defaults" button) = WoW's own layout.
-        Settings.VarType.String, "Modifier layout", "blizzard",
-        currentPreset,
-        function(value)
-            if value ~= "custom" then
-                DH.Modifiers:ApplyPreset(value)
-            end
-            refreshModifierControls()
-        end)
-    Settings.CreateDropdown(category, preset, presetOptions,
-        "Which gamepad buttons act as Shift, Ctrl and Alt. Map the back grips to "
-        .. "keyboard modifiers in Steam Input; they work alongside these.")
+    checkbox(category, "SETUP", "Show grip bars to set them up", false,
+        function() return G:IsSetupShown() end,
+        function(value) G:SetSetupShown(value) end,
+        "Shows all grip bars so you can drag spells, items or macros onto them "
+        .. "(touchscreen or trackpad). Drag a spell off to remove it. "
+        .. "Turn this off again to play.")
 
-    for _, key in ipairs(DH.Modifiers.KEYS) do
-        local setting = Settings.RegisterProxySetting(category, var("MOD_" .. key:upper()),
-            Settings.VarType.String, key .. " button", DH.Modifiers.PRESETS.blizzard[key],
-            function()
-                return DH.db.modifiers and DH.db.modifiers[key] or "NONE"
-            end,
-            function(value)
-                DH.db.manageModifiers = true
-                DH.Modifiers:Set(key, value)
-                Settings.NotifyUpdate(var("PRESET"))
-            end)
-        Settings.CreateDropdown(category, setting, buttonOptions(key),
-            "Gamepad button that acts as " .. key .. ".")
+    for b, info in ipairs(G.BARS) do
+        checkbox(category, "BAR" .. b,
+            string.format("%s bar (%s)", info.grip, info.mods), true,
+            function() return DH.db.gripBars.bars[b] == nil or DH.db.gripBars.bars[b].enabled end,
+            function(value) G:SetBarEnabled(b, value) end,
+            string.format("Hold %s to show this bar; the D-pad and face buttons "
+                .. "then use its slots. Steam Input must map %s to %s.",
+                info.grip, info.grip, info.mods))
     end
 
-    local manage = Settings.RegisterProxySetting(category, var("MANAGE"),
-        Settings.VarType.Boolean, "Re-apply at login", true,
-        function() return DH.db.manageModifiers end,
+    local scale = Settings.RegisterProxySetting(category, var("BAR_SCALE"),
+        Settings.VarType.Number, "Grip bar size", 1,
+        function() return DH.db.gripBars.scale or 1 end,
         function(value)
-            DH.db.manageModifiers = value
-            if value then DH.Modifiers:Apply() end
+            DH.db.gripBars.scale = value
+            G:Refresh()
         end)
-    Settings.CreateCheckbox(category, manage,
-        "Set the modifier buttons above every time you log in, in case "
-        .. "something else changed them.")
+    local scaleOptions = Settings.CreateSliderOptions(0.6, 1.6, 0.1)
+    scaleOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+        return string.format("%d%%", math.floor(value * 100 + 0.5))
+    end)
+    Settings.CreateSlider(category, scale, scaleOptions)
 
-    -- Indicator ------------------------------------------------------------
+    local height = Settings.RegisterProxySetting(category, var("BAR_HEIGHT"),
+        Settings.VarType.Number, "Grip bar height", 220,
+        function() return DH.db.gripBars.position[5] end,
+        function(value)
+            DH.db.gripBars.position[5] = value
+            G:Refresh()
+        end)
+    local heightOptions = Settings.CreateSliderOptions(0, 600, 10)
+    heightOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+    Settings.CreateSlider(category, height, heightOptions,
+        "Distance of the grip bars from the bottom of the screen.")
 
-    local shown = Settings.RegisterProxySetting(category, var("INDICATOR_SHOWN"),
-        Settings.VarType.Boolean, "Show modifier indicator", true,
+    -- Indicator ---------------------------------------------------------------
+
+    checkbox(category, "INDICATOR_SHOWN", "Show modifier indicator", true,
         function() return DH.db.indicator.shown end,
         function(value)
             DH.db.indicator.shown = value
             DH.Indicator:ApplySettings()
-        end)
-    Settings.CreateCheckbox(category, shown,
-        "A small bar that lights up SHIFT, CTRL and ALT while held.")
+        end,
+        "Lights up SHIFT, CTRL and ALT while held. Handy for checking that "
+        .. "Steam Input sends the right keys for each grip.")
 
-    local locked = Settings.RegisterProxySetting(category, var("INDICATOR_LOCKED"),
-        Settings.VarType.Boolean, "Lock indicator position", false,
+    checkbox(category, "INDICATOR_LOCKED", "Lock indicator position", false,
         function() return DH.db.indicator.locked end,
         function(value)
             DH.db.indicator.locked = value
             DH.Indicator:ApplySettings()
-        end)
-    Settings.CreateCheckbox(category, locked,
+        end,
         "Unlock to drag the indicator with the touchscreen or trackpad.")
-
-    local scale = Settings.RegisterProxySetting(category, var("INDICATOR_SCALE"),
-        Settings.VarType.Number, "Indicator size", 1,
-        function() return DH.db.indicator.scale or 1 end,
-        function(value)
-            DH.db.indicator.scale = value
-            DH.Indicator:ApplySettings()
-        end)
-    local sliderOptions = Settings.CreateSliderOptions(0.5, 2, 0.1)
-    sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
-        return string.format("%d%%", math.floor(value * 100 + 0.5))
-    end)
-    Settings.CreateSlider(category, scale, sliderOptions)
 
     local reset = CreateSettingsButtonInitializer("", "Reset indicator position",
         function() DH.Indicator:ResetPosition() end,
@@ -173,11 +103,12 @@ function O:Build()
 end
 
 function O:Open()
-    if self.category then
-        Settings.OpenToCategory(self.category:GetID())
-        return true
+    -- Opening the settings panel from add-on code is restricted in combat.
+    if not self.category or InCombatLockdown() then
+        return false
     end
-    return false
+    Settings.OpenToCategory(self.category:GetID())
+    return true
 end
 
 function O:OnLogin()

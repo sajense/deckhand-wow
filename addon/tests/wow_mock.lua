@@ -39,6 +39,19 @@ local function newRegion(kind)
     function methods:CreateFontString()
         return newRegion("FontString")
     end
+    function methods:CreateTexture()
+        return newRegion("Texture")
+    end
+    function methods:SetTexture(t) self.texture = t end
+    function methods:SetAlpha(a) self.alpha = a end
+    function methods:GetName() return self.name end
+    function methods:SetAttribute(k, v)
+        self.attributes = self.attributes or {}
+        self.attributes[k] = v
+    end
+    function methods:GetAttribute(k)
+        return self.attributes and self.attributes[k]
+    end
 
     return setmetatable(r, {
         __index = function(_, key)
@@ -50,9 +63,11 @@ end
 function M.install(env)
     env.UIParent = newRegion("Frame")
 
-    env.CreateFrame = function(kind, name)
+    env.CreateFrame = function(kind, name, parent, template)
         local f = newRegion(kind)
         f.name = name
+        f.parent = parent
+        f.template = template
         M.frames[#M.frames + 1] = f
         if name then env[name] = f end
         return f
@@ -125,6 +140,40 @@ function M.install(env)
     env.SettingsPanel = {
         GetLayout = function() return { AddInitializer = noop } end,
     }
+
+    -- Secure bars: state drivers and override bindings
+    M.stateDrivers = {}      -- frame name -> visibility rule
+    M.bindings = {}          -- key -> button name (override bindings)
+    env.RegisterStateDriver = function(frame, state, rule)
+        assert(not M.combat, "RegisterStateDriver in combat")
+        if state == "visibility" then M.stateDrivers[frame:GetName()] = rule end
+    end
+    env.UnregisterStateDriver = function(frame) M.stateDrivers[frame:GetName()] = nil end
+    env.SetOverrideBindingClick = function(_, _, key, buttonName)
+        assert(not M.combat, "SetOverrideBindingClick in combat")
+        M.bindings[key] = buttonName
+    end
+    env.ClearOverrideBindings = function()
+        assert(not M.combat, "ClearOverrideBindings in combat")
+        M.bindings = {}
+    end
+
+    -- Cursor, spells, items, macros
+    M.cursor = nil           -- { kind, a, b, c } as GetCursorInfo returns
+    env.GetCursorInfo = function()
+        if M.cursor then return unpack(M.cursor) end
+    end
+    env.ClearCursor = function() M.cursor = nil end
+    env.C_Spell = {
+        GetSpellTexture = function(id) return "spell-icon-" .. id end,
+        PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
+    }
+    env.C_Item = {
+        GetItemIconByID = function(id) return "item-icon-" .. id end,
+        PickupItem = function(id) M.cursor = { "item", id } end,
+    }
+    env.GetMacroInfo = function(i) return "macro" .. i, "macro-icon-" .. i end
+    env.PickupMacro = function(i) M.cursor = { "macro", i } end
 
     env.InCombatLockdown = function() return M.combat end
     env.IsShiftKeyDown = function() return M.mods.shift end
