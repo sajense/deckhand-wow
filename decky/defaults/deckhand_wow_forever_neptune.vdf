@@ -2,8 +2,8 @@
 {
 	"version"		"3"
 	"revision"		"1"
-	"title"		"DeckHand: WoW Forever (back grips F13-F16)"
-	"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F13-F16 (L4, R4, L5, R5) for the DeckHand add-on."
+	"title"		"DeckHand: WoW Forever (back grips F6-F9)"
+	"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 (L4, R4, L5, R5) for the DeckHand add-on."
 	"creator"		""
 	"progenitor"		""
 	"url"		""
@@ -26,8 +26,8 @@
 	{
 		"english"
 		{
-			"title"		"DeckHand: WoW Forever (back grips F13-F16)"
-			"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F13-F16 (L4, R4, L5, R5) for the DeckHand add-on."
+			"title"		"DeckHand: WoW Forever (back grips F6-F9)"
+			"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 (L4, R4, L5, R5) for the DeckHand add-on."
 		}
 	}
 	"group"
@@ -470,7 +470,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F13, DeckHand F13, , "
+							"binding"		"key_press F6, DeckHand F6, , "
 						}
 					}
 				}
@@ -486,7 +486,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F14, DeckHand F14, , "
+							"binding"		"key_press F7, DeckHand F7, , "
 						}
 					}
 				}
@@ -502,7 +502,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F15, DeckHand F15, , "
+							"binding"		"key_press F8, DeckHand F8, , "
 						}
 					}
 				}
@@ -518,7 +518,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F16, DeckHand F16, , "
+							"binding"		"key_press F9, DeckHand F9, , "
 						}
 					}
 				}

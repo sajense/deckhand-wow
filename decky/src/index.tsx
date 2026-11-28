@@ -252,7 +252,7 @@ function Content() {
         <PanelSectionRow>
           <Field
             label="Steam Input template"
-            description="Grips send F13–F16 for DeckHand's grip buttons"
+            description="Grips send F6–F9 for DeckHand's grip buttons"
           >
             {TEMPLATE_TEXT[status.template]}
           </Field>

@@ -235,6 +235,6 @@ def test_template_is_valid_keyvalues():
     path = os.path.join(os.path.dirname(__file__), "..", "defaults", core.TEMPLATE_FILE)
     text = open(path).read()
     assert text.count("{") == text.count("}")
-    for key in ("F13", "F14", "F15", "F16"):
+    for key in ("F6", "F7", "F8", "F9"):
         assert f"key_press {key}," in text
     assert '"controller_type"\t\t"controller_neptune"' in text

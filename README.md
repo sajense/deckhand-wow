@@ -9,7 +9,7 @@ the gamepad UI. Built for WoW Forever's gamepad UI (1.60.1) on the Steam Deck.
   the crossbar, each with four layers (alone, LT, RT, LT+RT): 16 more slots
   that work in combat. Set up with drag and drop.
 - **Steam Input template.** The Decky plugin installs a ready-made layout
-  with the grips sending F13-F16.
+  with the grips sending F6-F9.
 - **Grip tester.** Shows which grips WoW receives, to check the setup.
 - **Add-on switches in Decky.** Turn any WoW add-on on or off without
   opening WoW.

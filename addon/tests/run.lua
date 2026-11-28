@@ -58,15 +58,15 @@ tests["grip tester is shown and listens without eating keys"] = function()
     assert(tester().catcher.propagate == true, "keys passed on to WoW")
 end
 
-tests["F13-F16 light up L4, R4, L5, R5 while held"] = function()
+tests["F6-F9 light up L4, R4, L5, R5 while held"] = function()
     boot(DEFAULT_CVARS)
-    key("F13", true)
+    key("F6", true)
     assert(lit(1) and not lit(2))
-    key("F16", true)
+    key("F9", true)
     assert(lit(4))
-    key("F13", false)
+    key("F6", false)
     assert(not lit(1) and lit(4))
-    assert(tester().last.text == "Last key: F16")
+    assert(tester().last.text == "Last key: F9")
 end
 
 tests["other keys only show as last key"] = function()
@@ -92,9 +92,14 @@ tests["hide, show, lock and reset"] = function()
     assert(tester().mouse == false)
     slash("unlock")
     assert(tester().mouse == true)
-    DeckHandDB.tester.point = { "TOP", "UIParent", "TOP", 1, 2 }
+    DeckHandDB.tester.point = { "LEFT", "UIParent", "LEFT", 1, 2 }
     slash("reset")
-    assert(DeckHandDB.tester.point[1] == "CENTER")
+    assert(DeckHandDB.tester.point[1] == "TOP")
+end
+
+tests["the old tester position is moved off the crossbar"] = function()
+    boot(DEFAULT_CVARS, { tester = { shown = true, point = { "CENTER", "UIParent", "CENTER", 0, -180 } } })
+    assert(DeckHandDB.tester.point[1] == "TOP")
 end
 
 tests["help prints without errors"] = function()
@@ -129,10 +134,10 @@ local function drop(g, layer, cursor)
     slot.scripts.OnReceiveDrag(slot)
 end
 
-tests["grips bind F13-F16 to secure buttons"] = function()
+tests["grips bind F6-F9 to secure buttons"] = function()
     boot(DEFAULT_CVARS)
-    assert(wow.bindings.F13 == "DeckHandGrip1" and wow.bindings.F14 == "DeckHandGrip2")
-    assert(wow.bindings.F15 == "DeckHandGrip3" and wow.bindings.F16 == "DeckHandGrip4")
+    assert(wow.bindings.F6 == "DeckHandGrip1" and wow.bindings.F7 == "DeckHandGrip2")
+    assert(wow.bindings.F8 == "DeckHandGrip3" and wow.bindings.F9 == "DeckHandGrip4")
     assert(grip(1).template == "SecureActionButtonTemplate")
     assert(grip(1):GetAttribute("dh-lt") == 7 and grip(1):GetAttribute("dh-rt") == 8)
 end
@@ -201,10 +206,10 @@ tests["turning grips off removes bindings, after combat if needed"] = function()
     boot(DEFAULT_CVARS)
     wow.combat = true
     DeckHand.Grips:SetEnabled(false)
-    assert(wow.bindings.F13 ~= nil)
+    assert(wow.bindings.F6 ~= nil)
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
-    assert(wow.bindings.F13 == nil)
+    assert(wow.bindings.F6 == nil)
     assert(not grip(1):IsShown())
 end
 
@@ -221,17 +226,14 @@ tests["grips attach to the crossbar, left and right of it"] = function()
     boot(DEFAULT_CVARS)
     assert(grip(1):GetParent() == UIParent, "no crossbar yet: UIParent")
     local bar = CreateFrame("Frame", "GamepadMainActionBarFrame", UIParent)
+    bar.PageUnit = CreateFrame("Frame", nil, bar)
     wow.fire("ADDON_LOADED", "Blizzard_GamepadActionBars")
     for g = 1, 4 do assert(grip(g):GetParent() == bar, "grip " .. g .. " on the crossbar") end
-    local p = grip(1).points[1]            -- L4: right edge to the crossbar's left
-    local function show(t)
-        local out = {}
-        for i = 1, 5 do out[i] = tostring(t[i]) end
-        return table.concat(out, ",") .. " (" .. #grip(1).points .. " points)"
-    end
-    assert(p[1] == "RIGHT" and p[2] == bar and p[3] == "LEFT" and p[4] == -24, show(p))
-    local q = grip(2).points[1]            -- R4: left edge to the crossbar's right
-    assert(q[1] == "LEFT" and q[3] == "RIGHT" and q[4] == 24)
+    local p = grip(1).points[1]            -- L4: left of the button area's centre
+    assert(p[1] == "CENTER" and p[2] == bar.PageUnit and p[3] == "CENTER", tostring(p[1]))
+    assert(p[4] == -(190 + 24), tostring(p[4]))
+    local q = grip(2).points[1]            -- R4: right of it
+    assert(q[4] == 190 + 24, tostring(q[4]))
     assert(grip(1).points[1][5] > grip(3).points[1][5], "L4 above L5")
 end
 
@@ -271,7 +273,7 @@ end
 tests["settings control the grips"] = function()
     boot(DEFAULT_CVARS)
     setting("GRIPS_ENABLED").set(false)
-    assert(wow.bindings.F13 == nil and setting("GRIPS_ENABLED").get() == false)
+    assert(wow.bindings.F6 == nil and setting("GRIPS_ENABLED").get() == false)
     setting("GRIPS_SETUP").set(true)
     assert(setting("GRIPS_SETUP").get() == true)
     setting("GRIPS_GAP").set(40)
@@ -285,8 +287,9 @@ tests["settings control the tester"] = function()
     assert(not tester():IsShown() and setting("TESTER_SHOWN").get() == false)
     setting("TESTER_LOCKED").set(true)
     assert(tester().mouse == false)
+    DeckHandDB.tester.point = { "LEFT", "UIParent", "LEFT", 1, 2 }
     wow.buttons[1].click()
-    assert(DeckHandDB.tester.point[1] == "CENTER")
+    assert(DeckHandDB.tester.point[1] == "TOP")
 end
 
 tests["/dh opens the settings page, but not in combat"] = function()

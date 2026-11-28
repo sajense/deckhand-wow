@@ -75,7 +75,7 @@ function O:Build()
             DH.db.tester.shown = value
             T:ApplySettings()
         end,
-        "Lights up L4, R4, L5 and R5 while held (keys F13-F16 from DeckHand's "
+        "Lights up L4, R4, L5 and R5 while held (keys F6-F9 from DeckHand's "
         .. "Steam Input template) and shows the last key WoW received.")
 
     checkbox(category, "TESTER_LOCKED", "Lock grip tester position", false,
