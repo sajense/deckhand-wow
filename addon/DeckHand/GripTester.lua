@@ -109,7 +109,7 @@ function T:ApplySettings()
 end
 
 function T:ResetPosition()
-    DH.db.tester.point = { "CENTER", "UIParent", "CENTER", 0, -180 }
+    DH.db.tester.point = { "TOP", "UIParent", "TOP", 0, -140 }
     self:ApplySettings()
 end
 

@@ -16,7 +16,7 @@ local DEFAULTS = {
     tester = {
         shown = true,
         locked = false,
-        point = { "CENTER", "UIParent", "CENTER", 0, -180 },
+        point = { "TOP", "UIParent", "TOP", 0, -140 },
     },
 }
 
@@ -67,6 +67,11 @@ DH:On("ADDON_LOADED", function(_, name)
     -- Data from earlier versions (modifier CVars, grip bars, indicator).
     DeckHandDB.modifiers, DeckHandDB.manageModifiers = nil, nil
     DeckHandDB.gripBars, DeckHandDB.indicator = nil, nil
+    -- v0.3.0's tester default sat on top of the crossbar; move it if unchanged.
+    local t = DeckHandDB.tester
+    if t and t.point and t.point[1] == "CENTER" and t.point[4] == 0 and t.point[5] == -180 then
+        t.point = nil
+    end
     copyDefaults(DEFAULTS, DeckHandDB)
     DH.db = DeckHandDB
     for _, module in pairs(DH.modules) do

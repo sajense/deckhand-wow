@@ -214,26 +214,28 @@ local function crossbar()
 end
 
 -- Grips are children of the crossbar, so they show, hide, move and scale
--- together with it (compact mode included). L4/L5 sit left of it and R4/R5
--- right of it, top row first. Without the crossbar they sit above the
--- bottom of the screen.
+-- together with it (compact mode included). The crossbar frame itself is
+-- much wider than its buttons (656 px), so the grips are placed from the
+-- centre of its button area (PageUnit), like Blizzard's own class action
+-- buttons: L4/L5 left of the D-pad, R4/R5 right of the face buttons.
+local BAR_HALF_WIDTH = 190
+
 local function position(button, g)
     local grip = G.GRIPS[g]
     local p = DH.db.grips
-    local parent = crossbar() or UIParent
+    local bar = crossbar()
+    local parent = bar or UIParent
     if button:GetParent() ~= parent then
         button:SetParent(parent)
     end
     button:SetScale(p.scale or 1)
+    local x = (grip.side == "left" and -1 or 1) * (BAR_HALF_WIDTH + p.gap)
     local y = p.height + (grip.row == 1 and 1 or -1) * (BUTTON_SIZE + ROW_GAP) / 2
     button:ClearAllPoints()
-    if parent == UIParent then
-        local x = (grip.side == "left" and -1 or 1) * 300
-        button:SetPoint("CENTER", UIParent, "BOTTOM", x, 160 + y)
-    elseif grip.side == "left" then
-        button:SetPoint("RIGHT", parent, "LEFT", -p.gap, y)
+    if bar then
+        button:SetPoint("CENTER", bar.PageUnit or bar, "CENTER", x, y)
     else
-        button:SetPoint("LEFT", parent, "RIGHT", p.gap, y)
+        button:SetPoint("CENTER", UIParent, "BOTTOM", x, 160 + y)
     end
 end
 
