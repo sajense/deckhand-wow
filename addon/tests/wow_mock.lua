@@ -157,7 +157,7 @@ function M.install(env)
     env.UnregisterStateDriver = function(frame) M.stateDrivers[frame:GetName()] = nil end
     env.SecureHandlerWrapScript = function(frame, script, header, pre)
         assert(header, "header required")
-        frame.wrapped = frame.wrapped or {}
+        frame.wrapped = rawget(frame, "wrapped") or {}
         frame.wrapped[script] = pre
     end
     env.SetOverrideBindingClick = function(_, _, key, buttonName)

@@ -34,5 +34,5 @@ files["addon/DeckHand"] = {
 
 files["addon/tests"] = {
     globals = { "DeckHand", "DeckHandDB", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
-    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "setfenv", "loadstring" },
+    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "C_GamePad" },
 }
