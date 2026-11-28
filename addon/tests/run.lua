@@ -64,7 +64,8 @@ tests["grips preset frees the triggers"] = function()
     slash("preset grips")
     assert(wow.cvars.GamePadEmulateShift == "NONE")
     assert(wow.cvars.GamePadEmulateCtrl == "NONE")
-    assert(wow.cvars.GamePadEmulateAlt == "NONE")
+    -- Alt was already "none"; DeckHand treats that as NONE and skips the write.
+    assert(wow.cvars.GamePadEmulateAlt:upper() == "NONE")
 end
 
 tests["blizzard preset"] = function()
