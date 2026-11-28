@@ -57,7 +57,7 @@ jobs:
         run: |
           P=out/decky/deckhand
           mkdir -p "$P"
-          cp -r decky/dist decky/py_modules decky/main.py decky/plugin.json \
+          cp -r decky/dist decky/py_modules decky/defaults decky/main.py decky/plugin.json \
                 decky/package.json decky/LICENSE "$P"/
           cp README.md "$P"/
           find "$P" -name __pycache__ -prune -exec rm -rf {} +

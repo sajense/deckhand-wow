@@ -42,163 +42,212 @@ end
 
 local DEFAULT_CVARS = {}
 
-local function bar(b) return _G["DeckHandGripBar" .. b] end
-local function button(b, i) return _G[string.format("DeckHandGrip%dButton%d", b, i)] end
-
--- Simulate a click going through the secure template: PreClick, the
--- secure action (recorded as a "cast" of whatever type/spell is set),
--- then PostClick.
-local casts
-local function click(btn)
-    if btn.scripts.PreClick then btn.scripts.PreClick(btn, "LeftButton", true) end
-    local t = btn:GetAttribute("type")
-    if t then casts[#casts + 1] = t .. ":" .. tostring(btn:GetAttribute(t)) end
-    if btn.scripts.PostClick then btn.scripts.PostClick(btn, "LeftButton", true) end
+local function tester() return _G.DeckHandGripTester end
+local function key(k, down)
+    local c = tester().catcher
+    c.scripts[down and "OnKeyDown" or "OnKeyUp"](c, k)
 end
+local function lit(i) return tester().slots[i].color[4] == 1 end
 
 local tests = {}
 
-tests["four grip bars, hidden until their grip is held"] = function()
+tests["grip tester is shown and listens without eating keys"] = function()
     boot(DEFAULT_CVARS)
-    for b = 1, 4 do assert(bar(b), "bar " .. b) end
-    assert(wow.stateDrivers.DeckHandGripBar1 == "[mod:shift,nomod:ctrl,nomod:alt] show; hide",
-        wow.stateDrivers.DeckHandGripBar1)
-    assert(wow.stateDrivers.DeckHandGripBar4:find("mod:shift,mod:ctrl", 1, true))
+    assert(tester() and tester():IsShown())
+    assert(tester().catcher.keyboard == true, "keyboard enabled")
+    assert(tester().catcher.propagate == true, "keys passed on to WoW")
 end
 
-tests["D-pad and face buttons are bound per grip, crossbar layout"] = function()
+tests["F13-F16 light up L4, R4, L5, R5 while held"] = function()
     boot(DEFAULT_CVARS)
-    local n = 0
-    for _ in pairs(wow.bindings) do n = n + 1 end
-    assert(n == 32, "expected 32 bindings, got " .. n)
-    assert(wow.bindings["SHIFT-PADDLEFT"] == "DeckHandGrip1Button1")
-    assert(wow.bindings["SHIFT-PAD1"] == "DeckHandGrip1Button8", "A = bottom of right diamond")
-    assert(wow.bindings["CTRL-PAD4"] == "DeckHandGrip2Button6", "Y = top of right diamond")
-    assert(wow.bindings["ALT-PADDUP"] == "DeckHandGrip3Button2")
-    assert(wow.bindings["CTRL-SHIFT-PAD2"] == "DeckHandGrip4Button7")
+    key("F13", true)
+    assert(lit(1) and not lit(2))
+    key("F16", true)
+    assert(lit(4))
+    key("F13", false)
+    assert(not lit(1) and lit(4))
+    assert(tester().last.text == "Last key: F16")
 end
 
-tests["old v0.1 modifier settings are removed and no CVars written"] = function()
-    boot(DEFAULT_CVARS, { modifiers = { Shift = "NONE" }, manageModifiers = true })
-    assert(DeckHandDB.modifiers == nil and DeckHandDB.manageModifiers == nil)
+tests["other keys only show as last key"] = function()
+    boot(DEFAULT_CVARS)
+    key("SHIFT", true)
+    for i = 1, 4 do assert(not lit(i)) end
+    assert(tester().last.text == "Last key: SHIFT")
+end
+
+tests["data from older versions is removed"] = function()
+    boot(DEFAULT_CVARS, { modifiers = {}, manageModifiers = true, gripBars = {}, indicator = {} })
+    assert(DeckHandDB.modifiers == nil and DeckHandDB.gripBars == nil and DeckHandDB.indicator == nil)
     assert(#wow.setCVarCalls == 0)
 end
 
-tests["drop a spell on a slot while setting up"] = function()
+tests["hide, show, lock and reset"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripBars:SetSetupShown(true)
-    assert(wow.stateDrivers.DeckHandGripBar2 == "show")
-    wow.cursor = { "spell", 12, "spell", 133 }
-    local btn = button(1, 8)
-    btn.scripts.OnReceiveDrag(btn)
-    assert(btn:GetAttribute("type") == "spell" and btn:GetAttribute("spell") == 133)
-    assert(btn.icon.texture == "spell-icon-133")
-    assert(wow.cursor == nil, "cursor cleared")
-    assert(DeckHandDB.gripBars.bars[1].slots[8].id == 133)
+    slash("hide")
+    assert(not tester():IsShown())
+    slash("show")
+    assert(tester():IsShown())
+    slash("lock")
+    assert(tester().mouse == false)
+    slash("unlock")
+    assert(tester().mouse == true)
+    DeckHandDB.tester.point = { "TOP", "UIParent", "TOP", 1, 2 }
+    slash("reset")
+    assert(DeckHandDB.tester.point[1] == "CENTER")
 end
 
-tests["click while carrying places instead of casting"] = function()
-    boot(DEFAULT_CVARS)
-    casts = {}
-    DeckHand.GripBars:SetSetupShown(true)
-    wow.cursor = { "item", 6948 }
-    local btn = button(2, 1)
-    click(btn)
-    assert(#casts == 0, "should not cast while placing")
-    assert(btn:GetAttribute("type") == "item" and btn:GetAttribute("item") == "item:6948")
-    click(btn)
-    assert(casts[1] == "item:item:6948", "second click uses it")
-end
-
-tests["dropping on a filled slot swaps"] = function()
-    boot(DEFAULT_CVARS)
-    DeckHand.GripBars:SetSetupShown(true)
-    local btn = button(1, 1)
-    wow.cursor = { "spell", 1, "spell", 100 }
-    btn.scripts.OnReceiveDrag(btn)
-    wow.cursor = { "macro", 3 }
-    btn.scripts.OnReceiveDrag(btn)
-    assert(btn:GetAttribute("type") == "macro" and btn:GetAttribute("macro") == 3)
-    assert(wow.cursor[1] == "spell" and wow.cursor[4] == 100, "old spell on cursor")
-end
-
-tests["dragging a spell off clears the slot"] = function()
-    boot(DEFAULT_CVARS)
-    DeckHand.GripBars:SetSetupShown(true)
-    local btn = button(3, 5)
-    wow.cursor = { "spell", 1, "spell", 55 }
-    btn.scripts.OnReceiveDrag(btn)
-    btn.scripts.OnDragStart(btn)
-    assert(btn:GetAttribute("type") == nil)
-    assert(DeckHandDB.gripBars.bars[3].slots[5] == nil)
-    assert(wow.cursor[4] == 55)
-end
-
-tests["nothing changes outside setup mode"] = function()
-    boot(DEFAULT_CVARS)
-    local btn = button(1, 1)
-    wow.cursor = { "spell", 1, "spell", 100 }
-    btn.scripts.OnReceiveDrag(btn)
-    btn.scripts.OnDragStart(btn)
-    assert(btn:GetAttribute("type") == nil)
-    assert(wow.cursor ~= nil, "cursor untouched")
-end
-
-tests["slots are restored at login"] = function()
-    boot(DEFAULT_CVARS, { gripBars = { bars = {
-        [2] = { enabled = true, slots = { [4] = { kind = "spell", id = 77 } } },
-    } } })
-    assert(button(2, 4):GetAttribute("spell") == 77)
-    assert(button(2, 4).icon.texture == "spell-icon-77")
-    assert(DeckHandDB.gripBars.setup == false, "never starts in setup mode")
-end
-
-tests["a disabled bar has no bindings and stays hidden"] = function()
-    boot(DEFAULT_CVARS)
-    DeckHand.GripBars:SetBarEnabled(2, false)
-    assert(wow.stateDrivers.DeckHandGripBar2 == "hide")
-    assert(wow.bindings["CTRL-PAD1"] == nil)
-    assert(wow.bindings["SHIFT-PAD1"] ~= nil)
-end
-
-tests["changes in combat wait until combat ends"] = function()
-    boot(DEFAULT_CVARS)
-    wow.combat = true
-    assert(DeckHand.GripBars:SetSetupShown(true) == false, "setup refused in combat")
-    DeckHand.GripBars:SetBarEnabled(1, false)   -- would assert in the mock if applied now
-    assert(wow.bindings["SHIFT-PAD1"] ~= nil)
-    wow.combat = false
-    wow.fire("PLAYER_REGEN_ENABLED")
-    assert(wow.bindings["SHIFT-PAD1"] == nil)
-end
-
-tests["indicator lights up held modifiers"] = function()
-    boot(DEFAULT_CVARS)
-    local f = _G.DeckHandIndicator
-    assert(f and f:IsShown())
-    wow.mods.shift = true
-    wow.tick(0.1)
-    assert(f.slots[1].color[4] == 1, "shift lit")
-    assert(f.slots[2].color[4] < 1, "ctrl dim")
-    wow.mods.shift = false
-    wow.fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-    assert(f.slots[1].color[4] < 1)
-end
-
-tests["help and status print without errors"] = function()
+tests["help prints without errors"] = function()
     boot(DEFAULT_CVARS)
     slash("help")
-    slash("status")
     slash("whatever")
-    assert(#wow.output > 5)
+    assert(#wow.output >= 8)
 end
 
-tests["/dh setup toggles setup mode"] = function()
+-- Grips ---------------------------------------------------------------------------
+
+local function grip(g) return _G["DeckHandGrip" .. g] end
+local function setupSlot(g, layer)
+    return _G[string.format("DeckHandGripSetupSlot%d_%d", g, layer)]
+end
+
+-- Run the grip's secure pre-click snippet the way the restricted
+-- environment would, with self = the button and the mock gamepad state.
+local casts
+local function press(g)
+    local b = grip(g)
+    local fn = assert(loadstring(b.wrapped.OnClick))
+    setfenv(fn, { self = b, GetGamePadState = C_GamePad.GetDeviceMappedState })
+    fn()
+    local t = b:GetAttribute("type")
+    casts[#casts + 1] = t and (t .. ":" .. tostring(b:GetAttribute(t))) or "nothing"
+end
+
+local function drop(g, layer, cursor)
+    wow.cursor = cursor
+    local slot = setupSlot(g, layer)
+    slot.scripts.OnReceiveDrag(slot)
+end
+
+tests["grips bind F13-F16 to secure buttons"] = function()
+    boot(DEFAULT_CVARS)
+    assert(wow.bindings.F13 == "DeckHandGrip1" and wow.bindings.F14 == "DeckHandGrip2")
+    assert(wow.bindings.F15 == "DeckHandGrip3" and wow.bindings.F16 == "DeckHandGrip4")
+    assert(grip(1).template == "SecureActionButtonTemplate")
+    assert(grip(1):GetAttribute("dh-lt") == 7 and grip(1):GetAttribute("dh-rt") == 8)
+end
+
+tests["the triggers pick the layer when a grip is pressed"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    drop(1, 1, { "spell", 1, "spell", 100 })
+    drop(1, 2, { "spell", 1, "spell", 200 })
+    drop(1, 3, { "item", 6948 })
+    drop(1, 4, { "macro", 5 })
+    casts = {}
+    press(1)
+    wow.pad.lt = true;  press(1)
+    wow.pad.lt, wow.pad.rt = false, true; press(1)
+    wow.pad.lt = true;  press(1)
+    assert(casts[1] == "spell:100", casts[1])
+    assert(casts[2] == "spell:200", casts[2])
+    assert(casts[3] == "item:item:6948", casts[3])
+    assert(casts[4] == "macro:5", casts[4])
+end
+
+tests["an empty layer does nothing"] = function()
+    boot(DEFAULT_CVARS)
+    casts = {}
+    press(2)
+    assert(casts[1] == "nothing")
+end
+
+tests["grip icons follow the triggers"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    drop(3, 1, { "spell", 1, "spell", 11 })
+    drop(3, 2, { "spell", 1, "spell", 22 })
+    assert(grip(3).icon.texture == "spell-icon-11")
+    wow.pad.lt = true
+    wow.tick(0.1)
+    assert(grip(3).icon.texture == "spell-icon-22")
+end
+
+tests["setup: swap, drag off, and the grid shows icons"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    drop(2, 1, { "spell", 1, "spell", 100 })
+    assert(setupSlot(2, 1).icon.texture == "spell-icon-100")
+    drop(2, 1, { "macro", 3 })
+    assert(wow.cursor[4] == 100, "old spell back on the cursor")
+    wow.cursor = nil
+    local slot = setupSlot(2, 1)
+    slot.scripts.OnDragStart(slot)
+    assert(wow.cursor[1] == "macro" and wow.cursor[2] == 3)
+    assert(DeckHandDB.grips.slots[2][1] == nil)
+    assert(grip(2):GetAttribute("dh-type1") == nil)
+end
+
+tests["grip slots can't change in combat"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    wow.combat = true
+    drop(1, 1, { "spell", 1, "spell", 100 })
+    assert(DeckHandDB.grips.slots[1][1] == nil)
+    assert(wow.cursor ~= nil, "cursor kept")
+end
+
+tests["turning grips off removes bindings, after combat if needed"] = function()
+    boot(DEFAULT_CVARS)
+    wow.combat = true
+    DeckHand.Grips:SetEnabled(false)
+    assert(wow.bindings.F13 ~= nil)
+    wow.combat = false
+    wow.fire("PLAYER_REGEN_ENABLED")
+    assert(wow.bindings.F13 == nil)
+    assert(not grip(1):IsShown())
+end
+
+tests["grip slots are restored at login"] = function()
+    boot(DEFAULT_CVARS, { grips = { slots = { [4] = { [3] = { kind = "spell", id = 77 } } } } })
+    assert(grip(4):GetAttribute("dh-type3") == "spell" and grip(4):GetAttribute("dh-value3") == 77)
+    wow.pad.rt = true
+    casts = {}
+    press(4)
+    assert(casts[1] == "spell:77")
+end
+
+tests["grips attach to the crossbar, left and right of it"] = function()
+    boot(DEFAULT_CVARS)
+    assert(grip(1):GetParent() == UIParent, "no crossbar yet: UIParent")
+    local bar = CreateFrame("Frame", "GamepadMainActionBarFrame", UIParent)
+    wow.fire("ADDON_LOADED", "Blizzard_GamepadActionBars")
+    for g = 1, 4 do assert(grip(g):GetParent() == bar, "grip " .. g .. " on the crossbar") end
+    local p = grip(1).points[1]            -- L4: right edge to the crossbar's left
+    local function show(t)
+        local out = {}
+        for i = 1, 5 do out[i] = tostring(t[i]) end
+        return table.concat(out, ",") .. " (" .. #grip(1).points .. " points)"
+    end
+    assert(p[1] == "RIGHT" and p[2] == bar and p[3] == "LEFT" and p[4] == -24, show(p))
+    local q = grip(2).points[1]            -- R4: left edge to the crossbar's right
+    assert(q[1] == "LEFT" and q[3] == "RIGHT" and q[4] == 24)
+    assert(grip(1).points[1][5] > grip(3).points[1][5], "L4 above L5")
+end
+
+tests["grips use the crossbar's round art"] = function()
+    boot(DEFAULT_CVARS)
+    assert(grip(1).shadow.atlas == "gamepad-actionbar-circleslot-dropshadow")
+    assert(grip(1).border.atlas == "gamepad-actionbar-circleslot-iconframe-border")
+    assert(grip(1).empty:IsShown(), "empty slot art when nothing is set")
+end
+
+tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
-    assert(DeckHand.GripBars:IsSetupShown())
+    assert(DeckHandGripSetup:IsShown())
     slash("setup")
-    assert(not DeckHand.GripBars:IsSetupShown())
+    assert(not DeckHandGripSetup:IsShown())
 end
 
 -- Settings page ---------------------------------------------------------------
@@ -212,24 +261,32 @@ end
 tests["settings page is registered under AddOns"] = function()
     boot(DEFAULT_CVARS)
     assert(wow.addonCategory and wow.addonCategory.name == "DeckHand")
-    for _, name in ipairs({ "SETUP", "BAR1", "BAR2", "BAR3", "BAR4", "BAR_SCALE",
-                            "BAR_HEIGHT", "INDICATOR_SHOWN", "INDICATOR_LOCKED" }) do
+    for _, name in ipairs({ "GRIPS_ENABLED", "GRIPS_SETUP", "GRIPS_GAP", "GRIPS_HEIGHT",
+                            "GRIPS_SCALE", "TESTER_SHOWN", "TESTER_LOCKED" }) do
         assert(setting(name).kind, name .. " has no control")
     end
+    assert(#wow.buttons == 1)
 end
 
-tests["settings control the grip bars"] = function()
+tests["settings control the grips"] = function()
     boot(DEFAULT_CVARS)
-    setting("SETUP").set(true)
-    assert(setting("SETUP").get() == true)
-    assert(wow.stateDrivers.DeckHandGripBar1 == "show")
-    setting("BAR3").set(false)
-    assert(setting("BAR3").get() == false)
-    assert(wow.bindings["ALT-PAD1"] == nil)
-    setting("BAR_HEIGHT").set(300)
-    assert(DeckHandDB.gripBars.position[5] == 300)
-    setting("BAR_SCALE").set(1.2)
-    assert(setting("BAR_SCALE").options.formatter(1.2) == "120%")
+    setting("GRIPS_ENABLED").set(false)
+    assert(wow.bindings.F13 == nil and setting("GRIPS_ENABLED").get() == false)
+    setting("GRIPS_SETUP").set(true)
+    assert(setting("GRIPS_SETUP").get() == true)
+    setting("GRIPS_GAP").set(40)
+    assert(DeckHandDB.grips.gap == 40)
+    assert(setting("GRIPS_SCALE").options.formatter(1.2) == "120%")
+end
+
+tests["settings control the tester"] = function()
+    boot(DEFAULT_CVARS)
+    setting("TESTER_SHOWN").set(false)
+    assert(not tester():IsShown() and setting("TESTER_SHOWN").get() == false)
+    setting("TESTER_LOCKED").set(true)
+    assert(tester().mouse == false)
+    wow.buttons[1].click()
+    assert(DeckHandDB.tester.point[1] == "CENTER")
 end
 
 tests["/dh opens the settings page, but not in combat"] = function()

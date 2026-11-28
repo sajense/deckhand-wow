@@ -33,6 +33,12 @@ local function newRegion(kind)
         return p[1], p[2], p[3], p[4], p[5]
     end
     function methods:SetScale(s) self.scale = s end
+    function methods:EnableKeyboard(v) self.keyboard = v end
+
+    function methods:SetPropagateKeyboardInput(v)
+        assert(not M.combat, "SetPropagateKeyboardInput in combat")
+        self.propagate = v
+    end
     function methods:EnableMouse(v) self.mouse = v end
     function methods:SetText(t) self.text = t end
     function methods:SetTextColor(red, green, blue, alpha) self.color = { red, green, blue, alpha } end
@@ -42,6 +48,12 @@ local function newRegion(kind)
     function methods:CreateTexture()
         return newRegion("Texture")
     end
+    function methods:CreateMaskTexture()
+        return newRegion("MaskTexture")
+    end
+    function methods:SetAtlas(a) self.atlas = a end
+    function methods:SetParent(p) self.parent = p end
+    function methods:GetParent() return self.parent end
     function methods:SetTexture(t) self.texture = t end
     function methods:SetAlpha(a) self.alpha = a end
     function methods:GetName() return self.name end
@@ -149,6 +161,11 @@ function M.install(env)
         if state == "visibility" then M.stateDrivers[frame:GetName()] = rule end
     end
     env.UnregisterStateDriver = function(frame) M.stateDrivers[frame:GetName()] = nil end
+    env.SecureHandlerWrapScript = function(frame, script, header, pre)
+        assert(header, "header required")
+        frame.wrapped = rawget(frame, "wrapped") or {}
+        frame.wrapped[script] = pre
+    end
     env.SetOverrideBindingClick = function(_, _, key, buttonName)
         assert(not M.combat, "SetOverrideBindingClick in combat")
         M.bindings[key] = buttonName
@@ -174,6 +191,20 @@ function M.install(env)
     }
     env.GetMacroInfo = function(i) return "macro" .. i, "macro-icon-" .. i end
     env.PickupMacro = function(i) M.cursor = { "macro", i } end
+
+    -- Gamepad state: triggers are mapped buttons 7 and 8 (0-based 6 and 7)
+    M.pad = { lt = false, rt = false }
+    env.C_GamePad = {
+        ButtonBindingToIndex = function(binding)
+            return ({ PADLTRIGGER = 6, PADRTRIGGER = 7 })[binding]
+        end,
+        GetDeviceMappedState = function()
+            local buttons = {}
+            for i = 1, 16 do buttons[i] = false end
+            buttons[7], buttons[8] = M.pad.lt, M.pad.rt
+            return { buttons = buttons }
+        end,
+    }
 
     env.InCombatLockdown = function() return M.combat end
     env.IsShiftKeyDown = function() return M.mods.shift end

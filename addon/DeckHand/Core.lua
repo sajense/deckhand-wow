@@ -6,16 +6,16 @@ _G.DeckHand = DH
 DH.version = (C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")) or "dev"
 
 local DEFAULTS = {
-    gripBars = {
-        bars = {},        -- [1..4] = { enabled = bool, slots = { [1..8] = action } }
-        setup = false,
+    grips = {
+        enabled = true,
+        slots = {},       -- [grip][layer] = { kind = "spell"|"item"|"macro", id = n }
+        gap = 24,         -- distance from the crossbar's left/right edge
+        height = 0,       -- up/down from the crossbar's middle
         scale = 1,
-        position = { "BOTTOM", "UIParent", "BOTTOM", 0, 220 },
     },
-    indicator = {
+    tester = {
         shown = true,
         locked = false,
-        scale = 1,
         point = { "CENTER", "UIParent", "CENTER", 0, -180 },
     },
 }
@@ -64,9 +64,9 @@ end)
 DH:On("ADDON_LOADED", function(_, name)
     if name ~= ADDON_NAME then return end
     DeckHandDB = DeckHandDB or {}
-    -- v0.1 managed WoW's GamePadEmulate* modifier CVars. Forever's crossbar
-    -- doesn't use them, so that feature is gone; drop its saved data.
+    -- Data from earlier versions (modifier CVars, grip bars, indicator).
     DeckHandDB.modifiers, DeckHandDB.manageModifiers = nil, nil
+    DeckHandDB.gripBars, DeckHandDB.indicator = nil, nil
     copyDefaults(DEFAULTS, DeckHandDB)
     DH.db = DeckHandDB
     for _, module in pairs(DH.modules) do

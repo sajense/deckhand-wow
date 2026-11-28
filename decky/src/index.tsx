@@ -45,6 +45,8 @@ interface Status {
   pluginVersion: string;
   pluginUpdate: boolean;
   justUpdated: string | null;
+  template: "installed" | "outdated" | "missing" | "no-steam";
+  addons: { name: string; title: string; version: string | null; enabled: boolean }[];
 }
 
 interface InstallResult {
@@ -56,7 +58,17 @@ interface InstallResult {
 
 const getStatus = callable<[refresh: boolean], Status>("get_status");
 const install = callable<[], InstallResult>("install");
-const setAddonEnabled = callable<[enabled: boolean], { ok: boolean }>("set_addon_enabled");
+const setAnyAddonEnabled = callable<[name: string, enabled: boolean], { ok: boolean }>(
+  "set_any_addon_enabled"
+);
+const installTemplate = callable<[], { ok: boolean; error: string | null }>("install_template");
+
+const TEMPLATE_TEXT: Record<Status["template"], string> = {
+  installed: "Installed",
+  outdated: "Update available",
+  missing: "Not installed",
+  "no-steam": "Steam folder not found",
+};
 const setAutoUpdate = callable<[enabled: boolean], boolean>("set_auto_update");
 const setTargetEnabled = callable<[path: string, enabled: boolean], boolean>(
   "set_target_enabled"
@@ -213,30 +225,6 @@ function Content() {
             {busy ? "Working…" : actionLabel}
           </ButtonItem>
         </PanelSectionRow>
-        {status.targets.some((t) => t.addonState !== "missing") && (
-          <PanelSectionRow>
-            <ToggleField
-              label="DeckHand enabled in WoW"
-              description="Takes effect after /reload or restarting WoW"
-              checked={status.targets.some((t) => t.addonState === "enabled")}
-              disabled={busy}
-              onChange={async (v: boolean) => {
-                setBusy(true);
-                try {
-                  const r = await setAddonEnabled(v);
-                  if (!r.ok) setMessage("Could not change some WoW folders");
-                  toaster.toast({
-                    title: "DeckHand",
-                    body: `Add-on ${v ? "enabled" : "disabled"}. /reload in WoW to apply.`,
-                  });
-                } finally {
-                  setBusy(false);
-                }
-                await refresh(false);
-              }}
-            />
-          </PanelSectionRow>
-        )}
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy} onClick={() => refresh(true)}>
             Check for updates
@@ -259,6 +247,79 @@ function Content() {
           </PanelSectionRow>
         )}
       </PanelSection>
+
+      <PanelSection title="Back grips">
+        <PanelSectionRow>
+          <Field
+            label="Steam Input template"
+            description="Grips send F13–F16 for DeckHand's grip buttons"
+          >
+            {TEMPLATE_TEXT[status.template]}
+          </Field>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            disabled={busy || status.template === "no-steam"}
+            description={
+              status.template === "installed"
+                ? "In WoW's controller settings: Edit Layout → Templates → DeckHand"
+                : undefined
+            }
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await installTemplate();
+                if (r.ok) {
+                  toaster.toast({
+                    title: "DeckHand",
+                    body: "Template installed. Pick it under Templates in WoW's controller layout.",
+                  });
+                } else {
+                  setMessage(r.error ?? "Could not install the template");
+                }
+              } finally {
+                setBusy(false);
+              }
+              await refresh(false);
+            }}
+          >
+            {status.template === "installed"
+              ? "Reinstall template"
+              : status.template === "outdated"
+                ? "Update template"
+                : "Install template"}
+          </ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
+
+      {status.addons.length > 0 && (
+        <PanelSection title="WoW add-ons">
+          {status.addons.map((a) => (
+            <PanelSectionRow key={`addon-${a.name}`}>
+              <ToggleField
+                label={a.title}
+                description={a.version ? `v${a.version}` : undefined}
+                checked={a.enabled}
+                disabled={busy}
+                onChange={async (v: boolean) => {
+                  setBusy(true);
+                  try {
+                    const r = await setAnyAddonEnabled(a.name, v);
+                    if (!r.ok) setMessage(`Could not change ${a.title}`);
+                  } finally {
+                    setBusy(false);
+                  }
+                  await refresh(false);
+                }}
+              />
+            </PanelSectionRow>
+          ))}
+          <PanelSectionRow>
+            <Field description="Changes apply after /reload or restarting WoW" />
+          </PanelSectionRow>
+        </PanelSection>
+      )}
 
       <PanelSection title="WoW folders">
         {status.targets.length === 0 && (

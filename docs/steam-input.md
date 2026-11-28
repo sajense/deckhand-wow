@@ -1,50 +1,58 @@
 # Setting up the back grips
 
-WoW can't see the Steam Deck's back grips (L4, L5, R4, R5) directly. Steam
-Input turns each grip into a keyboard modifier, and DeckHand shows a grip bar
-while that modifier is held.
+WoW can't see the Steam Deck's back grips (L4, R4, L5, R5). Steam Input turns
+them into keyboard keys, and the DeckHand add-on turns those keys into four
+extra buttons with trigger layers:
 
-Forever's own crossbar doesn't use Shift, Ctrl or Alt, so these don't clash
-with L2/R2.
+| Grip | Key | Alone | + LT | + RT | + LT + RT |
+|------|-----|-------|------|------|-----------|
+| L4   | F13 | slot  | slot | slot | slot      |
+| R4   | F14 | slot  | slot | slot | slot      |
+| L5   | F15 | slot  | slot | slot | slot      |
+| R5   | F16 | slot  | slot | slot | slot      |
 
-## Steam Input
+That's 16 extra slots next to the crossbar. L2/R2 keep working as usual.
 
-1. In Game Mode, open WoW's page in your library (or the Battle.net shortcut
-   you launch it from).
-2. Press the controller icon → **Edit Layout** → **Back Grip Buttons**.
-3. Set each grip to **Keyboard** and the key(s) below. For R5, open its
-   settings (gear icon) → **Add extra command** to send both keys.
-4. Save the layout, e.g. as "DeckHand".
+## 1. Install the Steam Input template (Decky)
 
-| Grip | Sends        | Grip bar |
-|------|--------------|----------|
-| L4   | Left Shift   | L4 bar   |
-| R4   | Left Ctrl    | R4 bar   |
-| L5   | Left Alt     | L5 bar   |
-| R5   | Shift + Ctrl | R5 bar   |
+1. Open the DeckHand panel in the Decky menu.
+2. Under **Back grips**, press **Install template**.
+3. Open WoW's controller settings (the controller icon on the Battle.net
+   shortcut) → **Edit Layout** → browse layouts → **Templates** →
+   **DeckHand: WoW Forever**.
 
-To check it worked: DeckHand's modifier indicator lights up SHIFT, CTRL or
-ALT while you hold a grip.
+The template is a normal gamepad (left trackpad = D-pad, right trackpad =
+mouse) with the grips sending F13-F16. You can change anything else in it
+afterwards; just keep the grips on F13-F16.
 
-## Filling the bars
+Without Decky: in your existing layout, set each grip to **Keyboard** and the
+key from the table above.
 
-1. Open **Options → AddOns → DeckHand** and tick **Show grip bars to set
-   them up**. All four bars appear.
-2. Open your spellbook and drag spells onto the slots with the touchscreen
-   or trackpad. Items and macros work too. Drag a spell off a slot to remove it.
-3. Untick **Show grip bars to set them up** to play.
+## 2. Check the grips reach WoW
+
+DeckHand's **grip tester** (on by default) lights up L4, R4, L5 and R5 while
+held and shows the last key WoW received. If nothing lights up, the layout
+isn't active or the grips aren't sending F13-F16.
+
+## 3. Put spells on the grips
+
+1. Options → AddOns → DeckHand → tick **Show grip setup** (or `/dh setup`).
+2. Open your spellbook and drag spells, items or macros onto the grid with
+   the touchscreen or trackpad. Columns are the layers: alone, LT, RT, LT+RT.
+3. Drag a spell off a slot to clear it.
+4. Untick **Show grip setup**.
 
 ## Playing
 
-Hold a grip: its bar appears, laid out like a crossbar bar. The D-pad uses
-the left diamond and A/B/X/Y the right one. Let go and the bar hides again.
+The four grip buttons are attached to the crossbar (L4/L5 on its left,
+R4/R5 on its right) in the same round style, so they show, hide, move and
+scale with it, compact mode included. They show the spell for the triggers
+you're holding. Press a grip alone, or while holding LT, RT or both,
+to use that layer. It works in combat. Grip slots can only be changed out of
+combat.
 
-## If something's off
+## Settings
 
-- **The indicator doesn't light up:** the Steam Input layout isn't sending
-  the key. Check the grip mapping and that the layout is active.
-- **The indicator lights up, the bar shows, but buttons still use the
-  crossbar:** WoW is giving the crossbar's bindings priority. Please report
-  it; that's the first thing to check on a new setup.
-- Changes to the grip bars can't be made in combat. They're applied when
-  combat ends.
+Options → AddOns → DeckHand: turn the grips on or off, change the space
+between them and the crossbar, move them up or down, or resize them. You can also hide the
+grip tester once everything works.
