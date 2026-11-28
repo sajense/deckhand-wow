@@ -81,5 +81,11 @@ stamps that version into the add-on and attaches `DeckHand-addon.zip` and
   `py_modules/`, React panel in `src/`; tests: `cd decky && pytest`)
 - `docs/` – setup guides
 
-CI runs luacheck, the Lua tests, the Python tests and a full plugin build
-on every push.
+CI runs on every push:
+
+- luacheck and the headless Lua tests
+- an API check (`tools/check_api.py`) that every WoW function, method and
+  event DeckHand uses exists in Blizzard's API docs for both Forever and
+  retail (from the [wow-ui-source](https://github.com/Gethe/wow-ui-source)
+  mirror)
+- the Python tests and a full Decky plugin build
