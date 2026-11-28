@@ -519,6 +519,16 @@ tests["spells with several ranks pop out their ranks, highest first"] = function
     assert(DeckHandCharDB.slots[1][1].id == 50)
 end
 
+tests["the rank row takes gamepad focus, and gives it back"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(findSpell("Frostbolt"))
+    assert(wow.navFrames[DeckHandGripRankPicker] == "popup", "row is a gamepad popup")
+    tap(rankButton(1))
+    assert(wow.navFrames[DeckHandGripRankPicker] == nil, "focus handed back")
+    assert(wow.navFrames[DeckHandGripSetup], "setup still navigable")
+end
+
 tests["tapping the spell again closes its ranks"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)

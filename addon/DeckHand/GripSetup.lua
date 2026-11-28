@@ -347,13 +347,18 @@ function S:BuildRankPicker()
         b:Hide()
         p.buttons[i] = b
     end
-    p:HookScript("OnHide", function() S.pickerSpell = nil end)
+    p:HookScript("OnHide", function(frame)
+        S.pickerSpell = nil
+        S:GamepadPopup(frame, false)
+    end)
     f.rankPicker = p
 end
 
 function S:ShowRankPicker(spell, anchor)
     if not self.frame.rankPicker then self:BuildRankPicker() end
     local p = self.frame.rankPicker
+    -- Re-open from scratch so gamepad focus moves to the new row.
+    if p:IsShown() then p:Hide() end
     self.pickerSpell = spell
     local shown = 0
     for i, b in ipairs(p.buttons) do
@@ -376,6 +381,7 @@ function S:ShowRankPicker(spell, anchor)
     p:ClearAllPoints()
     p:SetPoint("LEFT", anchor or self.frame, "RIGHT", 4, 0)
     p:Show()
+    self:GamepadPopup(p, true)
 end
 
 function S:HideRankPicker()
@@ -468,6 +474,19 @@ function S:GamepadFocus(frame, shown)
         manager:FrameShown(frame) -- dh:forever-only
     else
         manager:FrameHidden(frame) -- dh:forever-only
+    end
+end
+
+-- The rank row is a popup to gamepad navigation, like Blizzard's menus:
+-- the D-pad stays inside it while it's open, and closing it hands focus
+-- back to the spell you came from.
+function S:GamepadPopup(frame, shown)
+    local manager = GamepadMode and GamepadMode.FrameControlsManager -- dh:forever-only
+    if not manager then return end
+    if shown then
+        manager:HandlePopupShown(frame) -- dh:forever-only
+    else
+        manager:HandlePopupHide(frame) -- dh:forever-only
     end
 end
 
