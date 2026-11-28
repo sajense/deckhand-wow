@@ -1,4 +1,4 @@
-## Interface: 16001, 120107
+## Interface: 16001, 120105
 ## Title: DeckHand
 ## Notes: Steam Deck quality-of-life for gamepad play. Back-grip modifiers, modifier indicator.
 ## Author: sajense
