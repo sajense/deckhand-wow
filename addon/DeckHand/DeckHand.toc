@@ -9,4 +9,5 @@
 Core.lua
 Modifiers.lua
 Indicator.lua
+Options.lua
 Commands.lua

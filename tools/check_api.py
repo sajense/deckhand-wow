@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """Check that every WoW API DeckHand uses exists in a given game client.
 
-Reads Blizzard's generated API documentation (Blizzard_APIDocumentationGenerated,
-mirrored per game flavor in github.com/Gethe/wow-ui-source) and checks:
+Sources, both from github.com/Gethe/wow-ui-source (one branch per flavor):
+  * Blizzard_APIDocumentationGenerated - the C API: global and namespaced
+    functions, widget methods and events
+  * Blizzard's own UI code (--ui-dir) - Lua-side API such as the Settings
+    panel, mixins and named frames, which the generated docs don't cover
 
+Checks:
   * globals listed in .luacheckrc's read_globals for the add-on. luacheck
     already fails if the code uses a global that isn't listed, so together
-    the two guarantee every global call exists in the client.
-  * namespaced calls in the code, e.g. C_CVar.GetCVar
-  * method calls, e.g. frame:SetPoint
+    the two guarantee every global exists in the client.
+  * dotted calls on those globals, e.g. C_CVar.GetCVar or Settings.CreateSlider
+  * method calls, e.g. frame:SetPoint or container:GetData
   * event names passed to RegisterEvent / DH:On
-
-Some globals (e.g. InCombatLockdown) are documented only under a namespace
-(C_RestrictedActions.InCombatLockdown) but are also exposed as plain globals.
-Pass --ui-dir to accept a global that Blizzard's own UI code calls bare.
+  * optionally, that the TOC lists the client's interface number
 
 Usage:
-  python3 tools/check_api.py <api-docs-dir> [--ui-dir <Interface/AddOns>] [--flavor NAME]
+  python3 tools/check_api.py <api-docs-dir> [--ui-dir <Interface/AddOns>]
+                             [--flavor NAME] [--client-version 1.60.1]
 """
 
 import argparse
@@ -28,40 +30,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDON_DIR = os.path.join(ROOT, "addon", "DeckHand")
 LUACHECKRC = os.path.join(ROOT, ".luacheckrc")
 
-# Engine and FrameXML globals that exist in every client but aren't part of
-# the generated C API docs.
+# Engine globals that exist in every client but appear in neither source.
 CORE_GLOBALS = {"CreateFrame", "UIParent", "SlashCmdList"}
 
-# Methods that come from Lua mixins/templates rather than the C widget API.
-MIXIN_METHODS = {
-    "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",  # BackdropTemplate
-}
-
-# Method calls on DeckHand's own tables, not WoW widgets.
-OWN_METHOD_RECEIVERS = {"DH", "M", "I", "module", "self"}
+# Method calls on DeckHand's own tables, not WoW objects.
+OWN_METHOD_RECEIVERS = {"DH", "M", "I", "O", "module", "self"}
 
 # Lua string methods ("abc"):lower() etc.
 STRING_METHODS = {"byte", "find", "format", "gmatch", "gsub", "len", "lower",
                   "match", "rep", "reverse", "sub", "upper"}
 
 
-def used_bare_in_ui(ui_dir, names):
-    """Return the subset of names that Blizzard's UI code calls as globals."""
-    if not ui_dir:
-        return set()
-    pattern = re.compile(r"(?<![\w.:])(" + "|".join(map(re.escape, names)) + r")\s*\(")
-    found = set()
-    for dirpath, _, files in os.walk(ui_dir):
-        if "APIDocumentation" in dirpath:
-            continue
-        for fname in files:
-            if fname.endswith(".lua"):
-                with open(os.path.join(dirpath, fname), encoding="utf-8", errors="replace") as f:
-                    found.update(pattern.findall(f.read()))
-        if found >= set(names):
-            break
-    return found
-
+# --------------------------------------------------------------------------
+# Reading Blizzard's sources
+# --------------------------------------------------------------------------
 
 def parse_docs(docs_dir):
     globals_, namespaced, methods, events = set(), set(), set(), set()
@@ -80,8 +62,38 @@ def parse_docs(docs_dir):
             else:
                 globals_.add(fn)
         events.update(re.findall(r'Type\s*=\s*"Event",\s*LiteralName\s*=\s*"(\w+)"', text))
-    namespaces = {n.split(".")[0] for n in namespaced}
-    return globals_, namespaced, namespaces, methods, events
+    return globals_, namespaced, methods, events
+
+
+def parse_ui(ui_dir):
+    """Collect what Blizzard's Lua/XML UI code defines or calls."""
+    ui = {"globals": set(), "dotted": set(), "methods": set()}
+    if not ui_dir:
+        return ui
+    for dirpath, _, files in os.walk(ui_dir):
+        if "APIDocumentationGenerated" in dirpath:
+            continue
+        for fname in files:
+            path = os.path.join(dirpath, fname)
+            if fname.endswith(".lua"):
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                # top-level definitions: Foo = ..., function Foo(...)
+                ui["globals"].update(re.findall(r"^(?:function\s+)?([A-Za-z_]\w*)\s*[=(]", text, re.M))
+                # globals Blizzard calls bare (some C API is documented only
+                # under a namespace but also exposed as a plain global)
+                ui["globals"].update(re.findall(r"(?<![\w.:])([A-Z]\w*)\s*\(", text))
+                # Foo.Bar = ..., function Foo.Bar(
+                for a, b in re.findall(r"^\s*(?:function\s+)?([A-Za-z_]\w*)\.(\w+)\s*[=(]", text, re.M):
+                    ui["dotted"].add(f"{a}.{b}")
+                # mixin methods: function Mixin:Method(
+                ui["methods"].update(re.findall(r"function\s+[\w.]+:(\w+)\s*\(", text))
+                # methods added as fields: Foo.Bar = function(self
+                ui["methods"].update(re.findall(r"\.(\w+)\s*=\s*function\s*\(\s*self\b", text))
+            elif fname.endswith(".xml"):
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    ui["globals"].update(re.findall(r'\bname="([A-Za-z_]\w*)"', f.read()))
+    return ui
 
 
 def read_globals_from_luacheckrc():
@@ -94,36 +106,42 @@ def read_globals_from_luacheckrc():
     return re.findall(r'"(\w+)"', rg.group(1)) if rg else []
 
 
-def strip_lua(src):
-    """Remove comments and string contents so they can't cause false hits,
-    but keep string literals intact for event-name extraction separately."""
+# --------------------------------------------------------------------------
+# Reading DeckHand
+# --------------------------------------------------------------------------
+
+def strip_lua_comments(src):
     src = re.sub(r"--\[\[.*?\]\]", "", src, flags=re.S)
-    src = re.sub(r"--[^\n]*", "", src)
-    return src
+    return re.sub(r"--[^\n]*", "", src)
 
 
-def scan_addon():
-    calls_ns, calls_methods, events = [], [], []
+def scan_addon(api_globals):
+    dotted, methods, events, own_methods = [], [], [], set()
     for name in sorted(os.listdir(ADDON_DIR)):
         if not name.endswith(".lua"):
             continue
-        path = os.path.join(ADDON_DIR, name)
-        with open(path, encoding="utf-8") as f:
-            code = strip_lua(f.read())
+        with open(os.path.join(ADDON_DIR, name), encoding="utf-8") as f:
+            raw = f.read()
+        own_methods.update(re.findall(r"function\s+[\w.]+:(\w+)", raw))
+        code = strip_lua_comments(raw)
         no_strings = re.sub(r'"(?:\\.|[^"\\])*"', '""', code)
         for lineno, line in enumerate(no_strings.splitlines(), 1):
-            for ns, fn in re.findall(r"\b(C_\w+)\.(\w+)\s*\(", line):
-                calls_ns.append((f"{ns}.{fn}", name, lineno))
-            for recv, meth in re.findall(r"([\w.\[\]]+)\s*:\s*(\w+)\s*\(", line):
-                base = recv.split(".")[0].split("[")[0]
-                if base in OWN_METHOD_RECEIVERS and recv == base:
+            for g, fn in re.findall(r"(?<![\w.:])([A-Za-z_]\w*)\.(\w+)\s*\(", line):
+                if g in api_globals:
+                    dotted.append((f"{g}.{fn}", name, lineno))
+            for recv, meth in re.findall(r"([\w.\]\)]+)\s*:\s*(\w+)\s*\(", line):
+                if recv in OWN_METHOD_RECEIVERS:
                     continue
-                calls_methods.append((meth, recv, name, lineno))
+                methods.append((meth, recv, name, lineno))
         for lineno, line in enumerate(code.splitlines(), 1):
             for ev in re.findall(r'(?:RegisterEvent|:On)\(\s*"([A-Z0-9_]+)"', line):
                 events.append((ev, name, lineno))
-    return calls_ns, calls_methods, events
+    return dotted, methods, events, own_methods
 
+
+# --------------------------------------------------------------------------
+# TOC interface number
+# --------------------------------------------------------------------------
 
 def interface_number(version):
     """1.60.1 -> 16001, 12.1.7 -> 120107 (WoW's TOC numbering)."""
@@ -148,6 +166,8 @@ def check_toc_interface(version, flavor):
     return None
 
 
+# --------------------------------------------------------------------------
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("docs_dir")
@@ -157,56 +177,46 @@ def main():
                     help="Game version like 1.60.1; checks the TOC lists its interface number")
     args = ap.parse_args()
 
-    globals_, namespaced, namespaces, methods, events = parse_docs(args.docs_dir)
+    doc_globals, namespaced, doc_methods, events = parse_docs(args.docs_dir)
     if not namespaced:
         sys.exit(f"No API docs found in {args.docs_dir}")
+    namespaces = {n.split(".")[0] for n in namespaced}
+    ui = parse_ui(args.ui_dir)
 
     problems = []
+    flavor = args.flavor
 
-    wanted = [g for g in read_globals_from_luacheckrc()
-              if g not in CORE_GLOBALS and g not in globals_ and g not in namespaces]
-    in_ui = used_bare_in_ui(args.ui_dir, wanted) if wanted else set()
-    for g in wanted:
-        if g not in in_ui:
-            problems.append(f".luacheckrc read_global '{g}' not found in {args.flavor} API")
+    read_globals = read_globals_from_luacheckrc()
+    for g in read_globals:
+        if not (g in CORE_GLOBALS or g in doc_globals or g in namespaces or g in ui["globals"]):
+            problems.append(f".luacheckrc read_global '{g}' not found in {flavor}")
 
-    calls_ns, calls_methods, used_events = scan_addon()
-    for full, file, line in calls_ns:
-        if full not in namespaced:
-            problems.append(f"{file}:{line}: {full} not found in {args.flavor} API")
+    dotted, methods, used_events, own_methods = scan_addon(set(read_globals))
+    for full, file, line in dotted:
+        if full not in namespaced and full not in ui["dotted"]:
+            problems.append(f"{file}:{line}: {full}() not found in {flavor}")
 
-    # Methods on our own module tables are filtered out above; anything left
-    # is called on a widget and must exist as a widget method or mixin method.
-    own_methods = set()
-    for name in os.listdir(ADDON_DIR):
-        if name.endswith(".lua"):
-            with open(os.path.join(ADDON_DIR, name), encoding="utf-8") as f:
-                own_methods.update(re.findall(r"function\s+[\w.]+:(\w+)", f.read()))
-    for meth, recv, file, line in calls_methods:
-        if (meth in methods or meth in MIXIN_METHODS or meth in own_methods
-                or meth in STRING_METHODS):
-            continue
-        problems.append(f"{file}:{line}: method {recv}:{meth}() not found in {args.flavor} widget API")
+    known_methods = doc_methods | ui["methods"] | own_methods | STRING_METHODS
+    for meth, recv, file, line in methods:
+        if meth not in known_methods:
+            problems.append(f"{file}:{line}: method {recv}:{meth}() not found in {flavor}")
 
     for ev, file, line in used_events:
         if ev not in events:
-            problems.append(f"{file}:{line}: event {ev} not found in {args.flavor} API")
+            problems.append(f"{file}:{line}: event {ev} not found in {flavor}")
 
     if args.client_version:
-        problem = check_toc_interface(args.client_version, args.flavor)
+        problem = check_toc_interface(args.client_version, flavor)
         if problem:
             problems.append(problem)
 
-    checked = (len(read_globals_from_luacheckrc()) + len(calls_ns)
-               + len(calls_methods) + len(used_events))
+    checked = len(read_globals) + len(dotted) + len(methods) + len(used_events)
     if problems:
-        print(f"{args.flavor}: {len(problems)} problem(s)")
+        print(f"{flavor}: {len(problems)} problem(s)")
         for p in problems:
             print("  " + p)
         sys.exit(1)
-    print(f"{args.flavor}: all {checked} API uses found "
-          f"({len(globals_)} globals, {len(namespaced)} namespaced, "
-          f"{len(methods)} methods, {len(events)} events in docs)")
+    print(f"{flavor}: all {checked} API uses found")
 
 
 if __name__ == "__main__":

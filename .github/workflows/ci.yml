@@ -41,7 +41,8 @@ jobs:
           git sparse-checkout set --no-cone \
             'Interface/AddOns/Blizzard_APIDocumentationGenerated/' \
             'Interface/AddOns/Blizzard_SharedXML*/' \
-            'Interface/AddOns/Blizzard_FrameXML*/'
+            'Interface/AddOns/Blizzard_FrameXML*/' \
+            'Interface/AddOns/Blizzard_Settings*/'
       - name: Check DeckHand's API use
         run: |
           python3 tools/check_api.py wus/Interface/AddOns/Blizzard_APIDocumentationGenerated \

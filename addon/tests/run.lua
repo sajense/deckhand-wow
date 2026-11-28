@@ -152,10 +152,91 @@ end
 
 tests["help and status print without errors"] = function()
     boot(DEFAULT_CVARS)
-    slash("")
+    slash("help")
     slash("status")
     slash("whatever")
     assert(#wow.output > 5)
+end
+
+-- Settings page ---------------------------------------------------------------
+
+local function setting(name)
+    local s = wow.settings["DECKHAND_" .. name]
+    assert(s, "missing setting DECKHAND_" .. name)
+    return s
+end
+
+local function optionValues(s)
+    local values = {}
+    local opts = type(s.options) == "function" and s.options() or s.options
+    for _, o in ipairs(opts) do values[o.value] = o.label end
+    return values
+end
+
+tests["settings page is registered under AddOns"] = function()
+    boot(DEFAULT_CVARS)
+    assert(wow.addonCategory and wow.addonCategory.name == "DeckHand")
+    for _, name in ipairs({ "PRESET", "MOD_SHIFT", "MOD_CTRL", "MOD_ALT", "MANAGE",
+                            "INDICATOR_SHOWN", "INDICATOR_LOCKED", "INDICATOR_SCALE" }) do
+        assert(setting(name).kind, name .. " has no control")
+    end
+    assert(#wow.buttons == 1, "reset button")
+end
+
+tests["/dh with no arguments opens the settings page"] = function()
+    boot(DEFAULT_CVARS)
+    slash("")
+    assert(wow.opened == 42)
+end
+
+tests["preset dropdown applies presets and shows custom"] = function()
+    boot(DEFAULT_CVARS)
+    -- L2 = Shift, R2 = Ctrl matches the triggers preset
+    assert(setting("PRESET").get() == "triggers", setting("PRESET").get())
+    setting("PRESET").set("grips")
+    assert(wow.cvars.GamePadEmulateShift == "NONE")
+    assert(setting("PRESET").get() == "grips")
+    assert(setting("MOD_SHIFT").get() == "NONE")
+    setting("MOD_ALT").set("PADRSHOULDER")
+    assert(wow.cvars.GamePadEmulateAlt == "PADRSHOULDER")
+    assert(setting("PRESET").get() == "custom")
+    -- choosing "custom" itself changes nothing
+    local calls = #wow.setCVarCalls
+    setting("PRESET").set("custom")
+    assert(#wow.setCVarCalls == calls)
+end
+
+tests["modifier dropdown keeps an unlisted current value"] = function()
+    boot(DEFAULT_CVARS)
+    slash("set alt PAD1")
+    local values = optionValues(setting("MOD_ALT"))
+    assert(values.PAD1, "PAD1 should be offered because it is the current value")
+    assert(values.PADLTRIGGER and values.NONE)
+end
+
+tests["slash changes refresh the settings page"] = function()
+    boot(DEFAULT_CVARS)
+    wow.notified = {}
+    slash("preset grips")
+    assert(#wow.notified >= 4)
+end
+
+tests["indicator settings"] = function()
+    boot(DEFAULT_CVARS)
+    setting("INDICATOR_SHOWN").set(false)
+    assert(not DeckHandIndicator:IsShown())
+    setting("INDICATOR_LOCKED").set(true)
+    assert(DeckHandIndicator.mouse == false)
+    setting("INDICATOR_SCALE").set(1.3)
+    assert(DeckHandIndicator.scale == 1.3)
+    assert(setting("INDICATOR_SCALE").options.formatter(1.3) == "130%")
+    wow.buttons[1].click()
+end
+
+tests["defaults are WoW's own layout"] = function()
+    boot(DEFAULT_CVARS)
+    assert(setting("PRESET").default == "blizzard")
+    assert(setting("MOD_CTRL").default == "PADLSHOULDER")
 end
 
 -- ---------------------------------------------------------------------------
