@@ -33,21 +33,29 @@ S.page = 1
 -- Spell list: castable (non-passive) spells from the player's spellbook
 -- --------------------------------------------------------------------------
 
--- One entry per spell: its highest known rank (grips follow new ranks).
+-- One entry per spell (its highest known rank), with all known ranks
+-- kept for the rank picker.
 function S:CollectSpells()
-    local G = DH.Grips
     local byName, order = {}, {}
-    for _, sp in ipairs(G:ScanSpellbook()) do
-        local best = byName[sp.name]
-        if not best then
+    for _, sp in ipairs(DH.Grips:ScanSpellbook()) do
+        local entry = byName[sp.name]
+        if not entry then
+            entry = { id = sp.id, name = sp.name, icon = sp.icon, rank = sp.rank, ranks = {} }
+            byName[sp.name] = entry
             order[#order + 1] = sp.name
-            byName[sp.name] = sp
-        elseif sp.rank > best.rank then
-            byName[sp.name] = sp
+        elseif sp.rank > entry.rank then
+            entry.id, entry.icon, entry.rank = sp.id, sp.icon, sp.rank
         end
+        local dup = false
+        for _, r in ipairs(entry.ranks) do dup = dup or r.id == sp.id end
+        if not dup then entry.ranks[#entry.ranks + 1] = { id = sp.id, rank = sp.rank } end
     end
     local spells = {}
-    for i, name in ipairs(order) do spells[i] = byName[name] end
+    for i, name in ipairs(order) do
+        local entry = byName[name]
+        table.sort(entry.ranks, function(a, b) return a.rank < b.rank end)
+        spells[i] = entry
+    end
     return spells
 end
 
@@ -60,13 +68,27 @@ function S:Select(grip, layer)
     self:Refresh()
 end
 
-function S:AssignSpell(spell)
+-- Tapping a spell: one rank -> assign it; several -> open the rank picker.
+function S:PickSpell(spell, anchor)
+    if #(spell.ranks or {}) > 1 then
+        self:ShowRankPicker(spell, anchor)
+    else
+        self:AssignSpell(spell)
+    end
+end
+
+-- rankID: a specific rank (pinned if it isn't the highest), or nil for
+-- "highest, follow new ranks".
+function S:AssignSpell(spell, rankID)
     if InCombatLockdown() then
         DH:Print("can't change grips in combat")
         return
     end
+    self:HideRankPicker()
     local g, layer = self.selected[1], self.selected[2]
-    DH.Grips:SetAction(g, layer, { kind = "spell", id = spell.id, name = spell.name })
+    local id = rankID or spell.id
+    local pinned = (rankID ~= nil and rankID ~= spell.id) or nil
+    DH.Grips:SetAction(g, layer, { kind = "spell", id = id, name = spell.name, pinned = pinned })
     -- Move on to the next slot so filling a row is quick.
     if layer < DH.Grips.NUM_LAYERS then
         self.selected = { g, layer + 1 }
@@ -241,7 +263,7 @@ function S:Build()
         styleSlot(b, LIST_ICON)
         b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), gridTop - row * (LIST_ICON + 4))
         b:SetScript("OnClick", function(btn)
-            if btn.spell then S:AssignSpell(btn.spell) end
+            if btn.spell then S:PickSpell(btn.spell, btn) end
         end)
 
         f.list[i] = b
@@ -258,6 +280,74 @@ function S:Build()
 
     self.frame = f
     G.OnSlotsChanged = function() S:Refresh() end
+end
+
+-- --------------------------------------------------------------------------
+-- Rank picker: "Highest" plus one button per known rank
+-- --------------------------------------------------------------------------
+
+local MAX_RANKS = 16
+
+function S:BuildRankPicker()
+    local f = self.frame
+    local p = CreateFrame("Frame", "DeckHandGripRankPicker", f, "BackdropTemplate")
+    p:SetFrameStrata("FULLSCREEN_DIALOG")
+    p:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+    p:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
+    p:SetBackdropBorderColor(0.31, 0.76, 0.97, 0.9)
+    p:EnableMouse(true)
+    p:Hide()
+    p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    p.title:SetPoint("TOP", 0, -8)
+    p.buttons = {}
+    for i = 1, MAX_RANKS + 2 do
+        local b = CreateFrame("Button", "DeckHandGripRankPickerButton" .. i, p, "UIPanelButtonTemplate")
+        b:SetSize(170, 24)
+        b:SetPoint("TOP", 0, -28 - (i - 1) * 26)
+        b:Hide()
+        p.buttons[i] = b
+    end
+    p:HookScript("OnHide", function() S.pickerSpell = nil end)
+    f.rankPicker = p
+end
+
+function S:ShowRankPicker(spell, anchor)
+    if not self.frame.rankPicker then self:BuildRankPicker() end
+    local p = self.frame.rankPicker
+    self.pickerSpell = spell
+    p.title:SetText(spell.name)
+    local entries = { { label = "Highest - follows new ranks", id = nil } }
+    for i = #spell.ranks, 1, -1 do
+        local r = spell.ranks[i]
+        local label = r.rank > 0 and ("Rank " .. r.rank) or "Rank ?"
+        if r.id ~= spell.id then label = label .. " (pinned)" end
+        entries[#entries + 1] = { label = label, id = r.id }
+    end
+    entries[#entries + 1] = { label = "Cancel", cancel = true }
+    for i, b in ipairs(p.buttons) do
+        local e = entries[i]
+        if e then
+            b:SetText(e.label)
+            b:SetScript("OnClick", function()
+                if e.cancel then S:HideRankPicker() else S:AssignSpell(spell, e.id) end
+            end)
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+    p:SetSize(190, 36 + #entries * 26)
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", anchor or self.frame, "TOPRIGHT", 4, 0)
+    p:Show()
+end
+
+function S:HideRankPicker()
+    if self.frame and self.frame.rankPicker then self.frame.rankPicker:Hide() end
 end
 
 function S:SetPage(page)

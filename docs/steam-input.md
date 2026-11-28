@@ -48,8 +48,14 @@ isn't active or the grips aren't sending F6-F9.
 
 **Spell ranks.** WoW Forever doesn't move new ranks onto bars for mana
 users, but grips do: each grip spell follows the highest rank you know, and
-switches when you train a new one (you'll see a chat message). To keep a
-lower rank on purpose (downranking), select the slot and press **Pin rank**.
+switches when you train a new one (you'll see a chat message).
+
+Spells with several ranks open a **rank picker**: **Highest** follows new
+ranks; picking a lower rank pins it there (downranking). **Pin rank** /
+**Unpin rank** on the selected slot switches between the two later.
+
+Spells that pop out in the spellbook (flyouts, e.g. portals) are listed one
+by one.
 
 The panel uses Forever's own gamepad window navigation, like Blizzard's
 windows. Dragging still works for anything that is on the cursor.

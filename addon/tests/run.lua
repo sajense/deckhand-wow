@@ -26,6 +26,7 @@ local function boot(cvars, savedDB, charDB)
     _G.DeckHandDB = savedDB
     _G.DeckHandCharDB = charDB
     _G.DeckHand = nil
+    _G.GamepadMainActionBarFrame = nil
     _G.SLASH_DECKHAND1, _G.SLASH_DECKHAND2 = nil, nil
     local ns = {}
     for _, file in ipairs(tocFiles()) do
@@ -255,7 +256,7 @@ tests["setup lists castable spells only"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     local spells = DeckHand.GripSetup.spells
-    assert(#spells == 43, "2 general + Frostbolt (one entry) + 40 class, got " .. #spells)
+    assert(#spells == 44, "2 general + Frostbolt (one entry) + flyout portal + 40 class, got " .. #spells)
     for _, sp in ipairs(spells) do
         assert(sp.id ~= 2 and sp.id ~= 900 and sp.id ~= 901, "skipped passive/hidden/off-spec")
     end
@@ -290,10 +291,10 @@ tests["spell list pages"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     DeckHand.GripSetup:SetPage(2)
-    assert(spellButton(1).spell.id == 128, "page 2 starts at the 31st spell")
+    assert(spellButton(1).spell.id == 127, "page 2 starts at the 31st spell")
     DeckHand.GripSetup:SetPage(9)
     assert(DeckHand.GripSetup.page == 2, "clamped to the last page")
-    assert(not spellButton(14):IsShown(), "only 13 spells on page 2")
+    assert(not spellButton(15):IsShown(), "only 14 spells on page 2")
 end
 
 tests["tapping a spell in combat changes nothing"] = function()
@@ -309,7 +310,7 @@ tests["the tester shows what a grip press did"] = function()
     slash("show")
     DeckHand.GripSetup:SetShown(true)
     tap(setupSlot(1, 2))
-    tap(spellButton(4))                          -- Class Spell 1 (id 101)
+    tap(spellButton(5))                          -- Class Spell 1 (id 101)
     wow.pad.lt = true
     grip(1).hooks.PostClick(grip(1), "LeftButton", true)
     assert(tester().press.text == "L4 (LT): Class Spell 1", tester().press.text)
@@ -483,6 +484,125 @@ tests["secret cast times fall back to the spell's cast time"] = function()
     UnitCastingInfo = function() error("secret value") end
     castEvent("UNIT_SPELLCAST_START", 51)
     assert(grip(1).castAnim.Fill.CastingAnim.CastFillTranslation.duration == 1.5)
+end
+
+local function findSpell(name)
+    for i = 1, 30 do
+        local b = spellButton(i)
+        if b and b.spell and b.spell.name == name then return b end
+    end
+end
+local function pickerButton(label)
+    for i = 1, 18 do
+        local b = _G["DeckHandGripRankPickerButton" .. i]
+        if b and b:IsShown() and b.text == label then return b end
+    end
+end
+
+tests["spells with several ranks open a rank picker"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(1, 1))
+    tap(findSpell("Frostbolt"))
+    assert(DeckHandGripRankPicker:IsShown(), "picker open")
+    assert(pickerButton("Highest - follows new ranks") and pickerButton("Rank 2") and pickerButton("Rank 1 (pinned)"))
+    assert(DeckHandCharDB.slots[1][1] == nil, "nothing assigned yet")
+    tap(pickerButton("Rank 1 (pinned)"))
+    local a = DeckHandCharDB.slots[1][1]
+    assert(a.id == 50 and a.pinned, "rank 1, pinned")
+    assert(not DeckHandGripRankPicker:IsShown(), "picker closes")
+    -- a pinned lower rank survives learning a new rank
+    local items = wow.spellbook[1].items
+    items[#items + 1] = { 52, "Frostbolt", rank = 3 }
+    wow.fire("SPELLS_CHANGED")
+    assert(DeckHandCharDB.slots[1][1].id == 50)
+end
+
+tests["picking Highest follows new ranks"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(2, 1))
+    tap(findSpell("Frostbolt"))
+    tap(pickerButton("Highest - follows new ranks"))
+    local a = DeckHandCharDB.slots[2][1]
+    assert(a.id == 51 and not a.pinned)
+end
+
+tests["the highest rank picked explicitly isn't pinned"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(2, 2))
+    tap(findSpell("Frostbolt"))
+    tap(pickerButton("Rank 2"))
+    assert(DeckHandCharDB.slots[2][2].id == 51 and not DeckHandCharDB.slots[2][2].pinned)
+end
+
+tests["single-rank spells assign straight away"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(3, 1))
+    tap(findSpell("Hearth"))
+    assert(DeckHandCharDB.slots[3][1].id == 3)
+    assert(not (DeckHandGripRankPicker and DeckHandGripRankPicker:IsShown()))
+end
+
+tests["known flyout spells are listed, unknown ones aren't"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    assert(findSpell("Portal: Home"), "known portal listed")
+    assert(not findSpell("Portal: Far"), "unknown portal hidden")
+    assert(not findSpell("Portals"), "the flyout itself isn't a spell")
+end
+
+tests["grip badges follow the crossbar's button prompts option"] = function()
+    boot(DEFAULT_CVARS)
+    assert(grip(1).badge.text.text == "L4" and grip(4).badge.text.text == "R5")
+    assert(grip(1).badge:IsShown(), "shown by default")
+    local bar = CreateFrame("Frame", "GamepadMainActionBarFrame", UIParent)
+    bar.showButtonIcons = false
+    wow.tick(0.1)
+    assert(not grip(1).badge:IsShown(), "hidden with prompts off")
+    bar.showButtonIcons = true
+    wow.tick(0.1)
+    assert(grip(1).badge:IsShown(), "back on")
+end
+
+tests["blocked actions are reported with the function name"] = function()
+    boot(DEFAULT_CVARS)
+    wow.combat = true
+    wow.fire("ADDON_ACTION_FORBIDDEN", "DeckHand", "SomeProtectedThing()")
+    wow.fire("ADDON_ACTION_BLOCKED", "OtherAddon", "Nope()")
+    assert(#DeckHandDB.blocked == 1)
+    assert(DeckHandDB.blocked[1].func == "SomeProtectedThing()" and DeckHandDB.blocked[1].combat)
+    assert(wow.output[#wow.output]:find("SomeProtectedThing", 1, true))
+end
+
+tests["cast animation is anchored to itself, not the secure grip button"] = function()
+    boot(DEFAULT_CVARS)
+    local anim = grip(1).castAnim
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    wow.cast = { 0, 1000 }
+    local f = DeckHand.CastAnim.eventFrame
+    f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
+    local regions = { anim.Fill.InnerGlowTexture, anim.Fill.CastFill, anim.Fill.FillMask, anim.EndBurst.EndMask }
+    for _, region in ipairs(regions) do
+        for _, pt in ipairs(region.points) do
+            assert(pt[2] ~= grip(1), "anchored to the protected grip button")
+        end
+    end
+end
+
+tests["the cast animation finishes with DeckHand's own handlers"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    local anim = grip(1).castAnim
+    wow.cast = { 0, 1000 }
+    local f = DeckHand.CastAnim.eventFrame
+    f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
+    anim.Fill.CastingAnim:Finish()          -- the fill runs out on its own
+    assert(anim.EndBurst:IsShown() and anim.EndBurst.FinishCastAnim:IsPlaying())
+    anim.EndBurst.FinishCastAnim:Finish()   -- Blizzard's would call grip:StopSpellCastAnim()
+    assert(not anim:IsShown(), "hidden after the burst")
 end
 
 tests["/dh setup toggles the grid"] = function()

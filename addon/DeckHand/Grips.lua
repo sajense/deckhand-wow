@@ -95,25 +95,49 @@ end
 -- know, unless a slot is pinned to a rank (for downranking).
 -- --------------------------------------------------------------------------
 
--- All castable spells in the spellbook: { id, name, icon, rank }.
+local function rankOf(id, subName)
+    local text = subName
+    if not text or text == "" then
+        text = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id) or ""
+    end
+    return tonumber((text or ""):match("%d+")) or 0
+end
+
+-- All castable spells in the spellbook, every known rank, with flyouts
+-- (spells that pop out, e.g. portals) expanded: { id, name, icon, rank }.
+-- The spellbook API lists lower ranks too; Blizzard's spellbook only hides
+-- them for display.
 function G:ScanSpellbook()
     local spells = {}
     local book = C_SpellBook
     if not book or not book.GetNumSpellBookSkillLines then return spells end
     local bank = Enum.SpellBookSpellBank.Player
+    local types = Enum.SpellBookItemType
     for line = 1, book.GetNumSpellBookSkillLines() do
         local info = book.GetSpellBookSkillLineInfo(line)
         if info and not info.shouldHide and not info.offSpecID then
             for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
                 local item = book.GetSpellBookItemInfo(i, bank)
-                if item and item.itemType == Enum.SpellBookItemType.Spell
-                    and not item.isPassive and not item.isOffSpec then
+                if item and item.itemType == types.Spell and not item.isPassive and not item.isOffSpec then
+                    local id = item.spellID or item.actionID
                     spells[#spells + 1] = {
-                        id = item.spellID or item.actionID,
-                        name = item.name,
-                        icon = item.iconID,
-                        rank = tonumber((item.subName or ""):match("%d+")) or 0,
+                        id = id, name = item.name, icon = item.iconID, rank = rankOf(id, item.subName),
                     }
+                elseif item and item.itemType == types.Flyout and C_Flyout and not item.isOffSpec then
+                    local flyout = C_Flyout.GetFlyoutInfo(item.actionID)
+                    for slot = 1, (flyout and flyout.numSlots or 0) do
+                        local si = C_Flyout.GetFlyoutSlotInfo(item.actionID, slot)
+                        if si and si.isKnown then
+                            local id = si.spellID
+                            if si.overrideSpellID and si.overrideSpellID ~= 0 then id = si.overrideSpellID end
+                            spells[#spells + 1] = {
+                                id = id,
+                                name = si.name or C_Spell.GetSpellName(id),
+                                icon = C_Spell.GetSpellTexture(id),
+                                rank = rankOf(id),
+                            }
+                        end
+                    end
                 end
             end
         end
@@ -255,8 +279,28 @@ local function createButton(g)
     button.border:SetSize(BUTTON_SIZE * 1.1, BUTTON_SIZE * 1.1)
     button:SetPushedAtlas(ART.pushed)
 
-    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
-    button.label:SetText(grip.label)
+    -- Button prompt badge (like the Y/B/A glyphs on the crossbar): a dark
+    -- circle with a round rim and the grip's name. Blizzard has no glyph art
+    -- for back grips, so it's built from its circle mask and slot rim.
+    local badge = CreateFrame("Frame", nil, button)
+    badge:SetSize(20, 20)
+    badge:SetPoint("CENTER", button, "TOPRIGHT", -3, -3)
+    badge:SetFrameLevel(button:GetFrameLevel() + 5)
+    badge.bg = badge:CreateTexture(nil, "BACKGROUND")
+    badge.bg:SetColorTexture(0.12, 0.12, 0.14, 0.95)
+    badge.bg:SetAllPoints()
+    local badgeMask = badge:CreateMaskTexture()
+    badgeMask:SetAtlas("CircleMask")
+    badgeMask:SetAllPoints(badge.bg)
+    badge.bg:AddMaskTexture(badgeMask)
+    badge.rim = badge:CreateTexture(nil, "ARTWORK")
+    badge.rim:SetAtlas("gamepad-actionbar-circleslot-border-normal")
+    badge.rim:SetPoint("CENTER")
+    badge.rim:SetSize(24, 24)
+    badge.text = badge:CreateFontString(nil, "OVERLAY", "SystemFont_Tiny")
+    badge.text:SetPoint("CENTER", 0, 0)
+    badge.text:SetText(grip.label)
+    button.badge = badge
 
     SecureHandlerWrapScript(button, "OnClick", G.header, PRE_CLICK)
     if DH.CastAnim then DH.CastAnim:Attach(button) end
@@ -284,6 +328,24 @@ function G:CurrentLayer()
     return (lt and rt) and 4 or (lt and 2) or (rt and 3) or 1
 end
 
+-- Follow the crossbar's "show button prompts" option (Edit Mode). It lives
+-- on the crossbar frame; DeckHand only reads it.
+function G:PromptsShown()
+    local bar = _G.GamepadMainActionBarFrame
+    if bar and bar.showButtonIcons ~= nil then
+        return bar.showButtonIcons and true or false
+    end
+    return true
+end
+
+function G:UpdatePrompts()
+    local shown = self:PromptsShown()
+    self.promptsShown = shown
+    for _, button in ipairs(self.buttons or {}) do
+        button.badge:SetShown(shown)
+    end
+end
+
 function G:UpdateIcons()
     if not self.buttons then return end
     local layer = self:CurrentLayer()
@@ -294,13 +356,7 @@ function G:UpdateIcons()
         button.icon:SetTexture(icon)
         button.icon:SetShown(icon ~= nil)
         button.empty:SetShown(icon == nil)
-        -- Name in the middle when empty, small tag underneath when filled.
-        button.label:ClearAllPoints()
-        if icon then
-            button.label:SetPoint("BOTTOM", button, "BOTTOM", 0, -4)
-        else
-            button.label:SetPoint("CENTER")
-        end
+
     end
 end
 
@@ -356,6 +412,7 @@ function G:Refresh()
         end
     end
     self:UpdateIcons()
+    self:UpdatePrompts()
 end
 
 function G:SetEnabled(enabled)
@@ -379,6 +436,7 @@ function G:OnLogin()
         if elapsed < 0.05 then return end
         elapsed = 0
         if G:CurrentLayer() ~= G.shownLayer then G:UpdateIcons() end
+        if G:PromptsShown() ~= G.promptsShown then G:UpdatePrompts() end
     end)
 
     self:Refresh()
