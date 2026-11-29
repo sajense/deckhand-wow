@@ -138,6 +138,16 @@ function S:Select(grip, layer)
     self:Refresh()
 end
 
+-- After picking a slot the D-pad moves to the list, and back to the slots
+-- once something is put there.
+function S:SlotChosen()
+    if self.frame then self:FocusPanel(self.frame.listPanel) end
+end
+
+function S:Placed()
+    if self.frame then self:FocusPanel(self.frame.gridPanel) end
+end
+
 -- Tapping a spell: one rank -> assign it; several -> pop out its ranks
 -- (tapping it again closes them).
 function S:PickSpell(spell, anchor)
@@ -173,6 +183,7 @@ function S:AssignSpell(spell, rankID)
     -- The slot stays selected, so "Selected:" shows what you just set.
     DH.Grips:SetAction(g, layer, { kind = "spell", id = id, name = spell.name, rank = rank, pinned = pinned })
     self:Refresh()
+    self:Placed()
 end
 
 -- Macros and bag items. An item stays bound when you run out; the grip
@@ -185,6 +196,7 @@ function S:AssignOther(entry)
     local g, layer = self.selected[1], self.selected[2]
     DH.Grips:SetAction(g, layer, { kind = entry.kind, id = entry.id, name = entry.name, icon = entry.icon })
     self:Refresh()
+    self:Placed()
 end
 
 -- Pin the selected spell to its current rank (downranking), or let it
@@ -232,6 +244,7 @@ local function onSlotClick(slot)
     end
     if not onReceive(slot) then
         S:Select(slot.grip, slot.layer)
+        S:SlotChosen()
     end
 end
 
@@ -297,9 +310,8 @@ function S:Build()
     f:Hide()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
     if f.SetTitle then f:SetTitle("DeckHand") end
-    f:HookScript("OnShow", function(frame) S:GamepadFocus(frame, true) end)
-    f:HookScript("OnHide", function(frame)
-        S:GamepadFocus(frame, false)
+    f:HookScript("OnHide", function()
+        S:SetNavPanels({})
         S:OnClosed()
     end)
 
@@ -419,11 +431,37 @@ function S:Build()
     f.next = button(pane, ">", 40, function() S:SetPage(S.page + 1) end)
     f.prev:SetSize(26, 22)
     f.next:SetSize(26, 22)
-    f.prev:SetPoint("TOPLEFT", listLeft + 124, gridTop + 36)
-    f.next:SetPoint("TOPLEFT", listLeft + 172, gridTop + 36)
+    f.prev:SetPoint("TOPLEFT", listLeft + 122, gridTop + 36)
+    f.next:SetPoint("TOPLEFT", listLeft + 188, gridTop + 36)
     f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 0, 0)
     f.pageText:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
     f.pageText:SetJustifyH("CENTER")
+    f.pageText:SetWordWrap(false)
+
+    -- Two gamepad panels, like bags and the bank: LT / RT switch between
+    -- the grip slots and the list (Forever's frame manager does that for
+    -- any two windows it knows about).
+    local function panel(name, left, right)
+        local pn = CreateFrame("Frame", name, pane)
+        pn:SetPoint("TOPLEFT", pane, "TOPLEFT", left, 0)
+        if right then
+            pn:SetPoint("BOTTOMRIGHT", pane, "BOTTOMLEFT", right, 0)
+        else
+            pn:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT")
+        end
+        pn.SmartNavigationCloseHandler = function()
+            S:SetShown(false)
+            return true
+        end
+        return pn
+    end
+    f.gridPanel = panel("DeckHandGripsGridPanel", 0, listLeft - 12)
+    f.listPanel = panel("DeckHandGripsListPanel", listLeft - 12)
+    for _, slot in ipairs(f.slots) do slot:SetParent(f.gridPanel) end
+    f.clear:SetParent(f.gridPanel)
+    f.pin:SetParent(f.gridPanel)
+    for _, w in ipairs({ f.category, f.prev, f.next }) do w:SetParent(f.listPanel) end
+    for _, b in ipairs(f.list) do b:SetParent(f.listPanel) end
 
     self.frame = f
     G.OnSlotsChanged = function() S:Refresh() end
@@ -447,11 +485,11 @@ function S:BuildRankPicker()
     p.bg = p:CreateTexture(nil, "BACKGROUND")
     p.bg:SetColorTexture(0, 0, 0, 0.75)
     p.bg:SetAllPoints()
-    -- B closes the row (gamepad navigation clicks a popup's CloseButton).
-    p.CloseButton = CreateFrame("Button", "DeckHandGripRankPickerClose", p, "UIPanelCloseButton")
-    p.CloseButton:SetPoint("TOPRIGHT", p, "TOPRIGHT", 10, 10)
-    p.CloseButton:SetScale(0.6)
-    p.CloseButton:SetScript("OnClick", function() S:HideRankPicker() end)
+    -- B closes the row (gamepad navigation's close handler).
+    p.SmartNavigationCloseHandler = function()
+        S:HideRankPicker()
+        return true
+    end
     p.buttons = {}
     for i = 1, MAX_RANKS do
         local b = CreateFrame("Button", "DeckHandGripRankPickerButton" .. i, p)
@@ -581,7 +619,7 @@ function S:Refresh()
         b:SetShown(spell ~= nil)
     end
     local pages = math.max(1, math.ceil(#spells / perPage))
-    f.pageText:SetText(string.format("%d / %d", self.page, pages))
+    f.pageText:SetText(string.format("%d/%d", self.page, pages))
 end
 
 function S:IsShown()
@@ -619,6 +657,48 @@ function S:GamepadFocus(frame, shown)
         manager:FrameShown(frame) -- dh:forever-only
     else
         manager:FrameHidden(frame) -- dh:forever-only
+    end
+end
+
+-- Panels registered with the frame manager: { [frame] = true }.
+S.navPanels = {}
+
+-- list: { { frame, focus }, ... } for the tab that's showing; {} to clear.
+function S:SetNavPanels(list)
+    local manager = GamepadMode and GamepadMode.FrameControlsManager -- dh:forever-only
+    if not manager then return end
+    local want = {}
+    for _, entry in ipairs(list) do want[entry[1]] = true end
+    for frame in pairs(self.navPanels) do
+        if not want[frame] then
+            manager:FrameHidden(frame) -- dh:forever-only
+            self.navPanels[frame] = nil
+        end
+    end
+    for _, entry in ipairs(list) do
+        if not self.navPanels[entry[1]] then
+            manager:FrameShown(entry[1], false, entry[2]) -- dh:forever-only
+            self.navPanels[entry[1]] = true
+        end
+    end
+end
+
+-- Move gamepad focus to one of the registered panels.
+function S:FocusPanel(frame)
+    local manager = GamepadMode and GamepadMode.FrameControlsManager -- dh:forever-only
+    if not manager or not self.navPanels[frame] then return end
+    manager:FrameHidden(frame) -- dh:forever-only
+    manager:FrameShown(frame, false, true) -- dh:forever-only
+end
+
+function S:UpdateNav()
+    local f = self.frame
+    if not f or not f:IsShown() then return self:SetNavPanels({}) end
+    if self.tab == 2 and DH.MacroEditor.frame then
+        local e = DH.MacroEditor.frame
+        self:SetNavPanels({ { e.left, true }, { e.right, false } })
+    else
+        self:SetNavPanels({ { f.gridPanel, true }, { f.listPanel, false } })
     end
 end
 
@@ -670,10 +750,18 @@ function S:SelectTab(id)
     self:HideRankPicker()
     DH.Choice:Close()
     if f.picker then f.picker:Hide() end
-    f.gripsPane:SetShown(id == 1)
     if id == 2 then DH.MacroEditor:Build(f) end
+    -- Tabs go with the left panel and Done with the right one, so the D-pad
+    -- reaches them in either tab.
+    local left = id == 2 and DH.MacroEditor.frame.left or f.gridPanel
+    local right = id == 2 and DH.MacroEditor.frame.right or f.listPanel
+    for _, tab in ipairs(f.Tabs) do tab:SetParent(left) end
+    f.close:SetParent(right)
+    self:SetNavPanels({})
+    f.gripsPane:SetShown(id == 1)
     DH.MacroEditor:SetShown(id == 2)
     if id == 1 then self:Refresh() end
+    self:UpdateNav()
 end
 
 -- Open the window on a tab (from the settings page or /dh macros).
@@ -710,9 +798,10 @@ function S:BuildPicker()
         end
     end)
     p.category:SetPoint("TOPLEFT", 12, -28)
-    p.CloseButton = CreateFrame("Button", "DeckHandPickerClose", p, "UIPanelCloseButton")
-    p.CloseButton:SetPoint("TOPRIGHT", 2, 2)
-    p.CloseButton:SetScript("OnClick", function() p:Hide() end)
+    p.SmartNavigationCloseHandler = function()
+        p:Hide()
+        return true
+    end
     p.buttons = {}
     for i = 1, PICK_COLS * PICK_ROWS do
         local col, row = (i - 1) % PICK_COLS, math.floor((i - 1) / PICK_COLS)
@@ -728,13 +817,14 @@ function S:BuildPicker()
         p.buttons[i] = b
     end
     p.prev = button(p, "<", 26, function() S:PickerPage(-1) end)
-    p.prev:SetPoint("TOPLEFT", 14 + 124, -30)
+    p.prev:SetPoint("TOPLEFT", 14 + 122, -30)
     p.next = button(p, ">", 26, function() S:PickerPage(1) end)
-    p.next:SetPoint("TOPLEFT", 14 + 172, -30)
+    p.next:SetPoint("TOPLEFT", 14 + 188, -30)
     p.pageText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     p.pageText:SetPoint("LEFT", p.prev, "RIGHT", 0, 0)
     p.pageText:SetPoint("RIGHT", p.next, "LEFT", 0, 0)
     p.pageText:SetJustifyH("CENTER")
+    p.pageText:SetWordWrap(false)
     p.cancel = button(p, "Cancel", 80, function() p:Hide() end)
     p.cancel:SetPoint("BOTTOMRIGHT", -12, 10)
     p:HookScript("OnShow", function(frame) S:GamepadPopup(frame, true) end)
@@ -774,7 +864,7 @@ function S:PickerPage(delta)
         setSlotIcon(b, entry and entry.icon or nil)
         b:SetShown(entry ~= nil)
     end
-    p.pageText:SetText(string.format("%d / %d", p.page, pages))
+    p.pageText:SetText(string.format("%d/%d", p.page, pages))
 end
 
 function S:PickerChoose(btn)

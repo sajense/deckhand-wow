@@ -617,9 +617,10 @@ function E:BuildIconPicker()
     p.page:SetPoint("LEFT", p.next, "RIGHT", 8, 0)
     p.cancel = button(p, "Cancel", 80, function() p:Hide() end)
     p.cancel:SetPoint("BOTTOMRIGHT", -12, 10)
-    p.CloseButton = CreateFrame("Button", "DeckHandMacroIconClose", p, "UIPanelCloseButton")
-    p.CloseButton:SetPoint("TOPRIGHT", 2, 2)
-    p.CloseButton:SetScript("OnClick", function() p:Hide() end)
+    p.SmartNavigationCloseHandler = function()
+        p:Hide()
+        return true
+    end
     p:HookScript("OnShow", function(frame) DH.GripSetup:GamepadPopup(frame, true) end)
     p:HookScript("OnHide", function(frame) DH.GripSetup:GamepadPopup(frame, false) end)
     f.iconPicker = p
@@ -861,6 +862,34 @@ function E:Build(parent)
     f.save:SetPoint("BOTTOMLEFT", 16, 10)
     f.toGrip = button(f, "Put on a grip", 110, function() E:PutOnGrip() end, "DeckHandMacroToGrip")
     f.toGrip:SetPoint("LEFT", f.save, "RIGHT", 6, 0)
+
+    -- Two gamepad panels (LT / RT switch): the macro and its lines on the
+    -- left, the line editor on the right.
+    local function panel(name, left, right)
+        local pn = CreateFrame("Frame", name, f)
+        pn:SetPoint("TOPLEFT", f, "TOPLEFT", left, 0)
+        if right then
+            pn:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", right, 0)
+        else
+            pn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT")
+        end
+        pn.SmartNavigationCloseHandler = function()
+            DH.GripSetup:SetShown(false)
+            return true
+        end
+        return pn
+    end
+    f.left = panel("DeckHandMacroLeftPanel", 0, 226)
+    f.right = panel("DeckHandMacroRightPanel", 226)
+    for _, w in ipairs({ f.macro, f.delete, f.icon, f.name, f.scope, f.show, f.showArg,
+        f.linePrev, f.lineNext, f.addLine, f.up, f.down, f.remove, f.save, f.toGrip }) do
+        w:SetParent(f.left)
+    end
+    for _, b in ipairs(f.lines) do b:SetParent(f.left) end
+    for _, w in ipairs({ f.cmd, f.choice, f.set, f.unit, f.conds, f.condText, f.pick, f.arg,
+        f.listRemove, f.reset }) do
+        w:SetParent(f.right)
+    end
 
     if not self.state then self:NewMacro() end
     return f
