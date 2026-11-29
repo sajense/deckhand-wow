@@ -87,7 +87,15 @@ local function buildList()
         r:SetHeight(ROW_H)
         r:SetPoint("TOPLEFT", 4, -6 - (i - 1) * ROW_H)
         r:SetPoint("TOPRIGHT", -4, -6 - (i - 1) * ROW_H)
-        r:SetHighlightAtlas("common-dropdown-customize-mouseover")
+        -- Blizzard's menu row highlight: an additive glow behind the text,
+        -- shown while the row is hovered or selected with the D-pad.
+        r.hl = r:CreateTexture(nil, "BACKGROUND")
+        r.hl:SetAllPoints()
+        r.hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        r.hl:SetBlendMode("ADD")
+        r.hl:Hide()
+        r:SetScript("OnEnter", function(row) row.hl:SetShown(row:IsEnabled()) end)
+        r:SetScript("OnLeave", function(row) row.hl:Hide() end)
         r.radio = r:CreateTexture(nil, "ARTWORK")
         r.radio:SetAtlas("common-dropdown-tickradial", true)
         r.radio:SetPoint("LEFT", 0, 0)
@@ -136,6 +144,7 @@ function C:Draw()
     for i, r in ipairs(p.rows) do
         local item = rows[i]
         r.item = item
+        r.hl:Hide()
         r:SetShown(item ~= nil)
         if item then
             local isRadio = item.kind == "radio"
@@ -234,7 +243,14 @@ function Chooser:GenerateMenu()
     local root = newDesc()
     if self.menuGen then self.menuGen(self, root) end
     self.override = nil
-    self.Text:SetText(selectedText(root) or self.defaultText or "")
+    local custom = self.selectionText and self.selectionText()
+    self.Text:SetText(custom or selectedText(root) or self.defaultText or "")
+end
+
+-- fn() returns the text to show, or nil for the selected entry's text.
+function Chooser:SetSelectionText(fn)
+    self.selectionText = fn
+    self:GenerateMenu()
 end
 
 function Chooser:SetDefaultText(text)
@@ -247,7 +263,8 @@ function Chooser:OverrideText(text)
     self.Text:SetText(text)
 end
 
-function C.Create(parent, name, width, generator)
+-- tooltip: optional help shown when the chooser is hovered or selected.
+function C.Create(parent, name, width, generator, tooltip)
     local b = CreateFrame("Button", name, parent)
     b:SetSize(width, 25)
     b.Background = b:CreateTexture(nil, "BACKGROUND")
@@ -263,8 +280,20 @@ function C.Create(parent, name, width, generator)
     b.Text:SetJustifyH("LEFT")
     b.Text:SetWordWrap(false)
     for k, fn in pairs(Chooser) do b[k] = fn end
-    b:SetScript("OnEnter", function(btn) btn.Arrow:SetAtlas("common-dropdown-a-button-hover", true) end)
-    b:SetScript("OnLeave", function(btn) btn.Arrow:SetAtlas("common-dropdown-a-button", true) end)
+    b.tooltip = tooltip
+    b:SetScript("OnEnter", function(btn)
+        btn.Arrow:SetAtlas("common-dropdown-a-button-hover", true)
+        if btn.tooltip then
+            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+            GameTooltip:SetText(btn.tooltip[1])
+            GameTooltip:AddLine(btn.tooltip[2], 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(btn)
+        btn.Arrow:SetAtlas("common-dropdown-a-button", true)
+        if btn.tooltip then GameTooltip:Hide() end
+    end)
     b:SetScript("OnClick", function(btn) C:Open(btn) end)
     b:SetupMenu(generator)
     return b

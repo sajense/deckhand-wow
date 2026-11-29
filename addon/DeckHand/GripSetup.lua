@@ -290,7 +290,7 @@ function S:Build()
     local gridW = LABEL_W + G.NUM_LAYERS * (SLOT + GAP)
     local listW = LIST_COLS * (LIST_ICON + 4)
     local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "ButtonFrameTemplate")
-    f:SetSize(gridW + listW + 56, math.max(HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120, 490))
+    f:SetSize(gridW + listW + 56, math.max(HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120, 500))
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -377,7 +377,9 @@ function S:Build()
     local listLeft = gridW + 36
     -- Blizzard's own dropdown (gamepad-friendly, like the options menus).
     -- A chooser that looks like Blizzard's dropdown (see Choice.lua).
-    f.category = DH.Choice.Create(pane, "DeckHandGripSetupCategory", listW, function(_, root)
+    -- Top row: category, then the page arrows, so the D-pad reaches one of
+    -- them going up from any column (it only moves within 45 degrees).
+    f.category = DH.Choice.Create(pane, "DeckHandGripSetupCategory", 116, function(_, root)
         for _, c in ipairs(S.CATEGORIES) do
             root:CreateRadio(c.label,
                 function(key) return S.category == key end,
@@ -385,7 +387,7 @@ function S:Build()
                 c.key)
         end
     end)
-    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 32)
+    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 38)
 
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
@@ -415,10 +417,12 @@ function S:Build()
     f.pageText = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.prev = button(pane, "<", 40, function() S:SetPage(S.page - 1) end)
     f.next = button(pane, ">", 40, function() S:SetPage(S.page + 1) end)
-    f.prev:SetPoint("TOPLEFT", listLeft, gridTop - LIST_ROWS * (LIST_ICON + 4) - 6)
-    f.next:SetPoint("LEFT", f.prev, "RIGHT", 70, 0)
-    f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 6, 0)
-    f.pageText:SetWidth(58)
+    f.prev:SetSize(26, 22)
+    f.next:SetSize(26, 22)
+    f.prev:SetPoint("TOPLEFT", listLeft + 124, gridTop + 36)
+    f.next:SetPoint("TOPLEFT", listLeft + 172, gridTop + 36)
+    f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 0, 0)
+    f.pageText:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
     f.pageText:SetJustifyH("CENTER")
 
     self.frame = f
@@ -694,13 +698,13 @@ local PICK_COLS, PICK_ROWS = 6, 4
 function S:BuildPicker()
     local f = self.frame
     local p = CreateFrame("Frame", "DeckHandPicker", f, "DefaultPanelFlatTemplate")
-    p:SetSize(PICK_COLS * (LIST_ICON + 4) + 28, PICK_ROWS * (LIST_ICON + 4) + 100)
+    p:SetSize(PICK_COLS * (LIST_ICON + 4) + 28, PICK_ROWS * (LIST_ICON + 4) + 84)
     p:SetPoint("CENTER", f, "CENTER", 0, 20)
     p:SetFrameStrata("FULLSCREEN")
     p:EnableMouse(true)
     p:Hide()
     p:SetTitle("Choose")
-    p.category = DH.Choice.Create(p, "DeckHandPickerCategory", PICK_COLS * (LIST_ICON + 4), function(_, root)
+    p.category = DH.Choice.Create(p, "DeckHandPickerCategory", 116, function(_, root)
         for _, c in ipairs({ { key = "spell", label = "Spells" }, { key = "item", label = "Bag items" } }) do
             root:CreateRadio(c.label, function(k) return p.kind == k end, function(k) S:PickerList(k) end, c.key)
         end
@@ -714,7 +718,7 @@ function S:BuildPicker()
         local col, row = (i - 1) % PICK_COLS, math.floor((i - 1) / PICK_COLS)
         local b = CreateFrame("Button", "DeckHandPickerEntry" .. i, p)
         styleSlot(b, LIST_ICON)
-        b:SetPoint("TOPLEFT", 14 + col * (LIST_ICON + 4), -60 - row * (LIST_ICON + 4))
+        b:SetPoint("TOPLEFT", 14 + col * (LIST_ICON + 4), -72 - row * (LIST_ICON + 4))
         b:SetScript("OnClick", function(btn) S:PickerChoose(btn) end)
         b:SetScript("OnEnter", function(btn)
             if btn.entry then DH.Grips.ShowTooltip(btn, btn.entry.kind == "item" and btn.entry
@@ -723,12 +727,14 @@ function S:BuildPicker()
         b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
         p.buttons[i] = b
     end
-    p.prev = button(p, "<", 40, function() S:PickerPage(-1) end)
-    p.prev:SetPoint("BOTTOMLEFT", 12, 10)
-    p.next = button(p, ">", 40, function() S:PickerPage(1) end)
-    p.next:SetPoint("LEFT", p.prev, "RIGHT", 6, 0)
+    p.prev = button(p, "<", 26, function() S:PickerPage(-1) end)
+    p.prev:SetPoint("TOPLEFT", 14 + 124, -30)
+    p.next = button(p, ">", 26, function() S:PickerPage(1) end)
+    p.next:SetPoint("TOPLEFT", 14 + 172, -30)
     p.pageText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    p.pageText:SetPoint("LEFT", p.next, "RIGHT", 8, 0)
+    p.pageText:SetPoint("LEFT", p.prev, "RIGHT", 0, 0)
+    p.pageText:SetPoint("RIGHT", p.next, "LEFT", 0, 0)
+    p.pageText:SetJustifyH("CENTER")
     p.cancel = button(p, "Cancel", 80, function() p:Hide() end)
     p.cancel:SetPoint("BOTTOMRIGHT", -12, 10)
     p:HookScript("OnShow", function(frame) S:GamepadPopup(frame, true) end)
