@@ -451,6 +451,12 @@ function S:IsShown()
 end
 
 function S:SetShown(shown)
+    -- Gamepad navigation only takes add-on windows out of combat (Blizzard's
+    -- guard blocks it in combat), and grips can't change in combat anyway.
+    if InCombatLockdown() then
+        if shown then DH:Print("grip setup isn't available in combat") end
+        return
+    end
     self:Build()
     if shown then
         self.spells = self:CollectSpells()
@@ -495,6 +501,12 @@ function S:OnClosed()
     if DH.GripTester then DH.GripTester:SetSuppressed(false) end
     if DH.Options and DH.Options.category then DH.Options.Refresh() end
 end
+
+-- Close the window just before combat locks things down, so it hands
+-- gamepad focus back while that's still allowed.
+DH:On("PLAYER_REGEN_DISABLED", function()
+    if S:IsShown() then S:SetShown(false) end
+end)
 
 DH:On("SPELLS_CHANGED", function()
     if S:IsShown() then

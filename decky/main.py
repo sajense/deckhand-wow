@@ -1,5 +1,6 @@
 import asyncio
 import os
+import time
 
 import decky  # provided by Decky Loader at runtime
 
@@ -14,15 +15,25 @@ class Plugin:
         self.latest = None
         self.last_error = None
         self.just_updated = None
+        self._roots = None
+        self._roots_at = 0.0
 
     # ---- helpers ---------------------------------------------------------
 
     def _settings(self) -> core.Settings:
         return core.Settings.load(SETTINGS_FILE)
 
-    def _targets(self, settings=None):
+    # Searching the disks for WoW (SD card included) is the slow part, so
+    # the result is reused for a minute; "check for updates" searches again.
+    ROOTS_TTL = 60
+
+    def _targets(self, settings=None, rescan=False):
         settings = settings or self._settings()
-        return core.list_targets(decky.DECKY_USER_HOME, settings)
+        now = time.monotonic()
+        if rescan or self._roots is None or now - self._roots_at > self.ROOTS_TTL:
+            self._roots = core.find_wow_roots(decky.DECKY_USER_HOME)
+            self._roots_at = now
+        return core.list_targets(decky.DECKY_USER_HOME, settings, self._roots)
 
     async def _refresh_latest(self):
         settings = self._settings()
@@ -59,26 +70,31 @@ class Plugin:
     async def get_status(self, refresh: bool = False):
         if refresh or self.latest is None:
             await self._refresh_latest()
+        # Disk work runs off the event loop so other Decky plugins stay snappy.
+        return await asyncio.to_thread(self._status, refresh)
+
+    def _status(self, rescan: bool):
         settings = self._settings()
+        targets = self._targets(settings, rescan=rescan)
         return {
             "repo": settings.repo,
             "autoUpdate": settings.auto_update,
             "latest": self.latest,
             "error": self.last_error,
-            "targets": self._targets(settings),
+            "targets": targets,
             "pluginVersion": decky.DECKY_PLUGIN_VERSION,
             "pluginUpdate": bool(
                 self.latest and self.latest.get("pluginUrl")
                 and core.is_newer(self.latest["version"], decky.DECKY_PLUGIN_VERSION)),
             "justUpdated": self.just_updated,
             "template": core.template_status(decky.DECKY_USER_HOME, TEMPLATE_SOURCE),
-            "addons": self._addons(settings),
+            "addons": self._addons(settings, targets),
         }
 
-    def _addons(self, settings=None):
+    def _addons(self, settings=None, targets=None):
         """Add-ons across all WoW folders, merged by name."""
         merged = {}
-        for t in self._targets(settings):
+        for t in (targets if targets is not None else self._targets(settings)):
             for a in core.list_addons(t["path"]):
                 entry = merged.setdefault(a["name"], dict(a, enabled=False))
                 entry["enabled"] = entry["enabled"] or a["enabled"]
@@ -99,7 +115,7 @@ class Plugin:
     async def set_any_addon_enabled(self, name: str, enabled: bool):
         """Turn any WoW add-on on or off in every folder it's in."""
         ok = True
-        for t in self._targets():
+        for t in await asyncio.to_thread(self._targets):
             if core.addon_state(t["path"], name) == "missing":
                 continue
             try:
@@ -110,13 +126,13 @@ class Plugin:
         return {"ok": ok}
 
     async def install(self):
-        paths = [t["path"] for t in self._targets() if t["enabled"]]
+        paths = [t["path"] for t in await asyncio.to_thread(self._targets) if t["enabled"]]
         return await self._install(paths)
 
     async def set_addon_enabled(self, enabled: bool):
         """Turn the WoW add-on on or off in every folder it's installed in."""
         results = []
-        for t in self._targets():
+        for t in await asyncio.to_thread(self._targets):
             if t["addonState"] == "missing":
                 continue
             try:
@@ -152,6 +168,7 @@ class Plugin:
         if path not in s.custom_paths:
             s.custom_paths.append(path)
             s.save(SETTINGS_FILE)
+        self._roots = None
         return {"ok": True, "error": None}
 
     async def remove_custom_path(self, path: str):
@@ -178,7 +195,7 @@ class Plugin:
             return
         # Only update folders that already have DeckHand; fresh installs are
         # always the user's choice.
-        stale = [t["path"] for t in self._targets(settings)
+        stale = [t["path"] for t in await asyncio.to_thread(self._targets, settings)
                  if t["enabled"] and t["installed"]
                  and core.is_newer(self.latest["version"], t["installed"])]
         if stale:

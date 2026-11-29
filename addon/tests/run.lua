@@ -19,8 +19,9 @@ end
 
 -- Load the add-on fresh, as a new game session would.
 -- savedDB simulates SavedVariables carried over from a previous session.
-local function boot(cvars, savedDB, charDB)
+local function boot(cvars, savedDB, charDB, inCombat)
     wow.reset()
+    wow.combat = inCombat or false
     for k, v in pairs(cvars or {}) do wow.cvars[k] = v end
     wow.install(_G)
     _G.DeckHandDB = savedDB
@@ -686,6 +687,47 @@ tests["grips show the cooldown of the layer you hold"] = function()
     wow.pad.rt = false
     wow.tick(0.1)
     assert(grip(1).cooldown.cd == hearthCD, "back to Hearth")
+end
+
+tests["macro slots follow their macro when indexes shift"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    wow.macros[5] = "Burst"
+    drop(1, 1, { "macro", 5 })
+    assert(DeckHandCharDB.slots[1][1].name == "Burst")
+    -- a macro was deleted before it: "Burst" moves to index 4
+    wow.macros[5], wow.macros[4] = "Other", "Burst"
+    wow.fire("UPDATE_MACROS")
+    assert(DeckHandCharDB.slots[1][1].id == 4)
+    assert(grip(1):GetAttribute("dh-value1") == 4)
+end
+
+tests["missing rank text never downgrades a spell"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHandCharDB.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt" } }
+    wow.ranksUnloaded = true
+    wow.fire("SPELLS_CHANGED")
+    assert(DeckHandCharDB.slots[1][1].id == 51, "stays on rank 2")
+    wow.ranksUnloaded = nil
+end
+
+tests["grip setup closes when combat starts, and won't open in combat"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    wow.fire("PLAYER_REGEN_DISABLED")
+    assert(not DeckHand.GripSetup:IsShown())
+    assert(not wow.navFrames[DeckHandGripSetup], "gamepad focus handed back")
+    wow.combat = true
+    DeckHand.GripSetup:SetShown(true)
+    assert(not DeckHand.GripSetup:IsShown())
+end
+
+tests["logging in during combat builds the grips after combat"] = function()
+    boot(DEFAULT_CVARS, nil, nil, true)
+    assert(DeckHand.Grips.buttons == nil, "nothing secure built in combat")
+    wow.combat = false
+    wow.fire("PLAYER_REGEN_ENABLED")
+    assert(DeckHand.Grips.buttons and grip(1), "built after combat")
 end
 
 tests["/dh setup toggles the grid"] = function()

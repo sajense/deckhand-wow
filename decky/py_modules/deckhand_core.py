@@ -87,7 +87,11 @@ def _search_bases(home: str) -> list:
     bases = [os.path.join(home, d) for d in
              ("Documents", "Downloads", "Desktop", "Games", "Applications")]
     bases += glob.glob("/run/media/*") + glob.glob("/run/media/*/*")
-    return [b for b in bases if os.path.isdir(b)]
+    bases = [b for b in bases if os.path.isdir(b)]
+    # /run/media/<user> and /run/media/<user>/<card> overlap: walk each
+    # folder once, from its outermost base.
+    return [b for b in bases
+            if not any(b != o and b.startswith(o.rstrip(os.sep) + os.sep) for o in bases)]
 
 
 def _walk_for_wow(base: str, max_depth: int = 4) -> list:
@@ -289,9 +293,11 @@ def installed_version(addons_dir: str) -> str | None:
     return "unknown"
 
 
-def list_targets(home: str, settings: Settings) -> list:
+def list_targets(home: str, settings: Settings, roots: list | None = None) -> list:
+    """AddOns folders to manage. `roots` lets the caller reuse an earlier
+    find_wow_roots() result, since searching the disks is the slow part."""
     dirs, seen = [], set()
-    for root in find_wow_roots(home):
+    for root in (find_wow_roots(home) if roots is None else roots):
         for flavor in flavor_dirs(root):
             dirs.append((os.path.join(flavor, "Interface", "AddOns"), None))
     for custom in settings.custom_paths:
@@ -326,13 +332,20 @@ def _ssl_context() -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
+MAX_DOWNLOAD = 50 * 1024 * 1024      # release zips are well under 1 MB
+MAX_UNPACKED = 50 * 1024 * 1024
+
+
 def _get(url: str, timeout: int = 20) -> bytes:
     req = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/vnd.github+json",
     })
     with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
-        return resp.read()
+        data = resp.read(MAX_DOWNLOAD + 1)
+    if len(data) > MAX_DOWNLOAD:
+        raise InstallError(f"Download too large: {url}")
+    return data
 
 
 def parse_release(data: dict) -> dict | None:
@@ -387,10 +400,14 @@ def extract_addon(zip_path: str, work_dir: str) -> str:
     """Safely extract the release zip and return the path of the DeckHand
     folder inside it."""
     with zipfile.ZipFile(zip_path) as zf:
-        for member in zf.namelist():
-            norm = os.path.normpath(member)
-            if norm.startswith("..") or os.path.isabs(norm):
-                raise InstallError(f"Unsafe path in zip: {member}")
+        total = 0
+        for info in zf.infolist():
+            norm = os.path.normpath(info.filename)
+            if norm == ".." or norm.startswith(".." + os.sep) or os.path.isabs(norm):
+                raise InstallError(f"Unsafe path in zip: {info.filename}")
+            total += info.file_size
+        if total > MAX_UNPACKED:
+            raise InstallError("Zip unpacks too large")
         zf.extractall(work_dir)
     addon = os.path.join(work_dir, ADDON_NAME)
     if not os.path.isfile(os.path.join(addon, f"{ADDON_NAME}.toc")):

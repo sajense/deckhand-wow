@@ -332,7 +332,15 @@ function M.install(env)
         GetItemNameByID = function(id) return "Item " .. id end,
         PickupItem = function(id) M.cursor = { "item", id } end,
     }
-    env.GetMacroInfo = function(i) return "macro" .. i, "macro-icon-" .. i end
+    -- Macros: index -> name (M.macros overrides the default "macroN").
+    M.macros = {}
+    env.GetMacroInfo = function(i)
+        local name = M.macros[i] or ("macro" .. i)
+        return name, "macro-icon-" .. i
+    end
+    env.GetNumMacros = function() return 10, 5 end
+    env.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
+    env.C_Timer = { After = function(_, fn) fn() end }
     env.PickupMacro = function(i) M.cursor = { "macro", i } end
 
     -- Gamepad state: triggers are mapped buttons 7 and 8 (0-based 6 and 7)
