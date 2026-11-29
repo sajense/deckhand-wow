@@ -404,9 +404,9 @@ end
 tests["the setup panel joins gamepad navigation while open"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
-    assert(wow.navFrames[_G.DeckHandGripsGridPanel], "registered with FrameControlsManager")
+    assert(wow.navFrames[DeckHandGripSetup], "registered with FrameControlsManager")
     DeckHand.GripSetup:SetShown(false)
-    assert(not wow.navFrames[_G.DeckHandGripsGridPanel], "released on close")
+    assert(not wow.navFrames[DeckHandGripSetup], "released on close")
 end
 
 tests["grip spells are per character"] = function()
@@ -527,7 +527,7 @@ tests["the rank row takes gamepad focus, and gives it back"] = function()
     assert(wow.navFrames[DeckHandGripRankPicker] == "popup", "row is a gamepad popup")
     tap(rankButton(1))
     assert(wow.navFrames[DeckHandGripRankPicker] == nil, "focus handed back")
-    assert(wow.navFrames[_G.DeckHandGripsGridPanel], "setup still navigable")
+    assert(wow.navFrames[DeckHandGripSetup], "setup still navigable")
 end
 
 tests["tapping the spell again closes its ranks"] = function()
@@ -716,7 +716,7 @@ tests["grip setup closes when combat starts, and won't open in combat"] = functi
     DeckHand.GripSetup:SetShown(true)
     wow.fire("PLAYER_REGEN_DISABLED")
     assert(not DeckHand.GripSetup:IsShown())
-    assert(not wow.navFrames[_G.DeckHandGripsGridPanel], "gamepad focus handed back")
+    assert(not wow.navFrames[DeckHandGripSetup], "gamepad focus handed back")
     wow.combat = true
     DeckHand.GripSetup:SetShown(true)
     assert(not DeckHand.GripSetup:IsShown())
@@ -1124,26 +1124,6 @@ tests["macro editor: choices and sets are lists; empty choices are left out"] = 
     assert(_G.DeckHandMacroSet.Text.text == "Set 2 of 2 (otherwise)")
 end
 
-tests["LT / RT switch panels; the D-pad follows slot -> list -> slot"] = function()
-    boot(DEFAULT_CVARS)
-    DeckHand.GripSetup.tab = 1
-    DeckHand.GripSetup:SetShown(true)
-    local grid, list = _G.DeckHandGripsGridPanel, _G.DeckHandGripsListPanel
-    assert(wow.navFrames[grid] and wow.navFrames[list], "both panels known to the frame manager")
-    assert(wow.navFocus == grid, "starts on the slots")
-    assert(setupSlot(1, 1):GetParent() == grid and spellButton(1):GetParent() == list)
-    tap(setupSlot(2, 1))
-    assert(wow.navFocus == list, "picking a slot moves to the list")
-    tap(spellButton(2))
-    assert(wow.navFocus == grid, "placing moves back to the slots")
-    tap(_G.DeckHandGripSetupTab2)
-    assert(not wow.navFrames[grid] and wow.navFrames[_G.DeckHandMacroLeftPanel]
-        and wow.navFrames[_G.DeckHandMacroRightPanel], "macro tab has its own panels")
-    assert(_G.DeckHandGripSetupTab1:GetParent() == _G.DeckHandMacroLeftPanel)
-    DeckHand.GripSetup:SetShown(false)
-    assert(next(DeckHand.GripSetup.navPanels) == nil, "all released on close")
-end
-
 tests["B closes lists and pop-ups through the navigation close handler"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
@@ -1195,6 +1175,15 @@ tests["a macro the game refuses to save is reported, not an error"] = function()
     assert(E():Save() == false)
     assert(wow.output[#wow.output]:find("didn't save", 1, true))
     _G.CreateMacro = real
+end
+
+tests["the DeckHand window is one gamepad window, released on close"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(_G.DeckHandGripSetupTab2)
+    assert(wow.navFrames[DeckHandGripSetup] and wow.navFocus == DeckHandGripSetup)
+    DeckHand.GripSetup:SetShown(false)
+    assert(not wow.navFrames[DeckHandGripSetup])
 end
 
 tests["/dh setup toggles the grid"] = function()
