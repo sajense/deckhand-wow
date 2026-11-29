@@ -6,7 +6,8 @@ local _, DH = ...
 local function showHelp()
     DH:Print("commands:")
     print("  /dh - open DeckHand settings (also under Options > AddOns)")
-    print("  /dh setup - show or hide the grip setup grid")
+    print("  /dh setup - show or hide the DeckHand window")
+    print("  /dh macros - open the macro editor")
     print("  /dh show | hide - toggle the grip tester")
     print("  /dh lock | unlock - lock or move the grip tester")
     print("  /dh reset - move the grip tester back to default")
@@ -38,6 +39,9 @@ commands.setup = function()
     DH.GripSetup:SetShown(not DH.GripSetup:IsShown())
     refreshOptions()
 end
+
+commands.macros = function() DH.GripSetup:ShowTab(2) end
+commands.macro = commands.macros
 
 commands.show = function() setTester("shown", true) end
 commands.hide = function() setTester("shown", false) end

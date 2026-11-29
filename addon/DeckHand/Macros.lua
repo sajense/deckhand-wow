@@ -31,11 +31,9 @@ local function button(parent, text, width, onClick, name)
     return b
 end
 
+-- Looks like Blizzard's dropdown; see Choice.lua for why it isn't one.
 local function dropdown(parent, name, width, generator)
-    local d = CreateFrame("DropdownButton", name, parent, "WowStyle1DropdownTemplate")
-    d:SetWidth(width)
-    d:SetupMenu(generator)
-    return d
+    return DH.Choice.Create(parent, name, width, generator)
 end
 
 local function editbox(parent, name, width, onChanged, maxLetters)
@@ -516,7 +514,7 @@ local function conditionMenu(_, root)
                 return state == en.state and (en.value == nil or (value or "") == en.value)
             end, function(en)
                 E:SetCondition(c.key, en.state, en.value)
-                return MenuResponse.Refresh
+                return 2   -- keep the list open (MenuResponse.Refresh)
             end, entry)
         end
     end
@@ -584,6 +582,9 @@ function E:BuildIconPicker()
     p.page:SetPoint("LEFT", p.next, "RIGHT", 8, 0)
     p.cancel = button(p, "Cancel", 80, function() p:Hide() end)
     p.cancel:SetPoint("BOTTOMRIGHT", -12, 10)
+    p.CloseButton = CreateFrame("Button", "DeckHandMacroIconClose", p, "UIPanelCloseButton")
+    p.CloseButton:SetPoint("TOPRIGHT", 2, 2)
+    p.CloseButton:SetScript("OnClick", function() p:Hide() end)
     p:HookScript("OnShow", function(frame) DH.GripSetup:GamepadPopup(frame, true) end)
     p:HookScript("OnHide", function(frame) DH.GripSetup:GamepadPopup(frame, false) end)
     f.iconPicker = p
@@ -591,22 +592,39 @@ end
 
 function E:OpenIconPicker()
     if not self.frame.iconPicker then self:BuildIconPicker() end
-    if not self.icons then
-        self.icons = CreateAndInitFromMixin(IconDataProviderMixin, IconDataProviderExtraType.Spellbook)
-    end
+    if not self.icons then self.icons = self:IconList() end
     self.iconPage = 1
     self:IconPage(0)
     self.frame.iconPicker:Show()
 end
 
+-- "?" first, then your spells' icons, then every macro icon. Built into
+-- DeckHand's own table (Blizzard's shared icon cache is left alone).
+function E:IconList()
+    local list, seen = { QUESTION_MARK }, { [QUESTION_MARK] = true }
+    local function add(icon)
+        if icon and not seen[icon] then
+            seen[icon] = true
+            list[#list + 1] = icon
+        end
+    end
+    for _, sp in ipairs(DH.Grips:ScanSpellbook()) do add(sp.icon) end
+    local all = {}
+    GetMacroIcons(all)
+    for _, icon in ipairs(all) do
+        add(tonumber(icon) or ("Interface\\Icons\\" .. icon))
+    end
+    return list
+end
+
 function E:IconPage(delta)
     local p, per = self.frame.iconPicker, ICON_COLS * ICON_ROWS
-    local total = self.icons:GetNumIcons()
+    local total = #self.icons
     local pages = math.max(1, math.ceil(total / per))
     self.iconPage = math.max(1, math.min(pages, self.iconPage + delta))
     for i, b in ipairs(p.buttons) do
         local index = (self.iconPage - 1) * per + i
-        local icon = index <= total and self.icons:GetIconByIndex(index) or nil
+        local icon = self.icons[index]
         b.iconID = icon
         b.icon:SetTexture(icon)
         b:SetShown(icon ~= nil)

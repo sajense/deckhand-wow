@@ -41,11 +41,17 @@ function O:Build()
         .. "both while pressing a grip for its other layers. Needs DeckHand's "
         .. "Steam Input template (installed from the DeckHand Decky plugin).")
 
-    checkbox(category, "GRIPS_SETUP", "Show grip setup", false,
+    checkbox(category, "GRIPS_SETUP", "Show DeckHand window", false,
         function() return DH.GripSetup:IsShown() end,
         function(value) DH.GripSetup:SetShown(value) end,
-        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT) next "
-        .. "to a list of your spells. Tap a slot, then tap a spell.")
+        "The DeckHand window has two tabs at the bottom. Grips: all 16 grip "
+        .. "slots next to your spells, macros and bag items. Macros: create and "
+        .. "edit macros with the D-pad.")
+
+    local macros = CreateSettingsButtonInitializer("", "Open macro editor",
+        function() DH.GripSetup:ShowTab(2) end,
+        "Opens the DeckHand window on its Macros tab.", true)
+    SettingsPanel:GetLayout(category):AddInitializer(macros)
 
     local function slider(key, label, default, min, max, step, field, fmt, tooltip)
         local setting = Settings.RegisterProxySetting(category, var(key),

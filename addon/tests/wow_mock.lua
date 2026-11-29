@@ -404,7 +404,10 @@ function M.install(env)
         GetNumIcons = function() return 50 end,
         GetIconByIndex = function(_, i) return i == 1 and 134400 or (1000 + i) end,
     }
-    env.CreateAndInitFromMixin = function(mixin) return setmetatable({}, { __index = mixin }) end
+    env.GetMacroIcons = function(t)
+        t[#t + 1] = "INV_Misc_Bag_08"
+        t[#t + 1] = 135000
+    end
     env.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
     M.timers = {}
     env.C_Timer = { After = function(delay, fn)

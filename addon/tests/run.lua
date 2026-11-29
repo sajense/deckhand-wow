@@ -979,8 +979,8 @@ tests["macro editor: icon picker"] = function()
     boot(DEFAULT_CVARS)
     openMacros()
     tap(_G.DeckHandMacroIconButton)
-    tap(_G.DeckHandMacroIcon3)
-    assert(E().state.icon == 1003)
+    tap(_G.DeckHandMacroIcon2)
+    assert(E().state.icon == "icon-1", tostring(E().state.icon))   -- first spellbook icon after "?"
 end
 
 tests["macro editor: moving to a full character list keeps the macro"] = function()
@@ -1046,6 +1046,51 @@ tests["closing the window drops a pending macro placement"] = function()
     E():PutOnGrip()
     DeckHand.GripSetup:SetShown(false)
     assert(DeckHand.GripSetup.pending == nil)
+end
+
+tests["no Blizzard dropdown menus (they taint the crossbar in gamepad mode)"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroPick)
+    for _, f in ipairs(wow.frames) do
+        assert(f.kind ~= "DropdownButton", "a Blizzard DropdownButton was created")
+    end
+end
+
+tests["choosers open as gamepad popups with submenus"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    tap(_G.DeckHandMacroCommand)                       -- open the command list
+    local list = _G.DeckHandChoiceList
+    assert(list:IsShown() and wow.navFrames[list] == "popup", "list takes gamepad focus")
+    assert(_G.DeckHandChoiceRow1.item.text == "Cast and use")
+    tap(_G.DeckHandChoiceRow2)                         -- "Targeting" submenu
+    assert(_G.DeckHandChoiceRow1.item.kind == "back")
+    local focus
+    for i = 2, 14 do
+        local r = _G["DeckHandChoiceRow" .. i]
+        if r.item and r.item.data == "/focus" then focus = r end
+    end
+    tap(focus)
+    assert(not list:IsShown() and wow.navFrames[list] == nil, "closes and hands focus back")
+    assert(E().state.macro.lines[1].cmd == "/focus")
+    assert(_G.DeckHandMacroCommand.Text.text:find("Focus", 1, true))
+    -- conditions stay open while you toggle them
+    E():SetCommand("/cast")
+    tap(_G.DeckHandMacroConditions)
+    tap(_G.DeckHandChoiceRow1)                         -- Enemy (harm)
+    tap(_G.DeckHandChoiceRow3)                         -- Back, Doesn't matter, Yes
+    assert(list:IsShown(), "still open")
+    assert(E().state.macro.lines[1].options[1].sets[1].conds[1] == "harm")
+    tap(_G.DeckHandChoiceListClose)                    -- B
+    assert(not list:IsShown())
+end
+
+tests["the settings page and /dh macros open the macro editor"] = function()
+    boot(DEFAULT_CVARS)
+    slash("macros")
+    assert(_G.DeckHandMacroPane:IsShown() and DeckHand.GripSetup:IsShown())
 end
 
 tests["/dh setup toggles the grid"] = function()
