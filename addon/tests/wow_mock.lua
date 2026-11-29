@@ -63,6 +63,7 @@ local function newRegion(kind)
     function methods:SetText(t) self.text = t end
     function methods:SetupMenu(fn) self.menuGen = fn end
     function methods:SetVertexColor(red, green, blue) self.vertex = { red, green, blue } end
+    function methods:SetDesaturated(d) self.desaturated = d end
     function methods:SetTextColor(red, green, blue, alpha) self.color = { red, green, blue, alpha } end
     function methods:CreateFontString()
         return newRegion("FontString")
@@ -329,6 +330,7 @@ function M.install(env)
         GetSpellCooldownDuration = function(id) return M.cooldowns[id] end,
         GetSpellCooldown = function() return nil end,
         IsSpellUsable = function(id) return not M.oom, M.oom == id end,
+        IsSpellInRange = function(id) return M.range and M.range[id] end,
         PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
     }
     -- Bags: M.bags[bag][slot] = itemID; M.itemCounts[id] = n;
@@ -352,6 +354,7 @@ function M.install(env)
         GetItemSpell = function(id) if M.useItems[id] then return "Use", 1 end end,
         IsConsumableItem = function(id) return M.consumable[id] or false end,
         GetItemCount = function(id) return M.itemCounts[id] or 0 end,
+        IsItemInRange = function(id) return M.range and M.range[id] end,
         IsUsableItem = function(id) return (M.itemCounts[id] or 0) > 0, false end,
     }
     -- Macros: index -> name (M.macros overrides the default "macroN").
