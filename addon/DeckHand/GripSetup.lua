@@ -689,6 +689,8 @@ function S:SelectTab(id)
     f.gripsPane:SetShown(id == 1)
     DH.MacroEditor:SetShown(id == 2)
     if id == 1 then self:Refresh() end
+    -- The settings checkboxes show which tab is open.
+    if DH.Options and DH.Options.category then DH.Options.Refresh() end
 end
 
 -- Open the window on a tab (from the settings page or /dh macros).

@@ -469,24 +469,31 @@ end
 -- Count and usable tint, the way action buttons do it: consumables show
 -- how many you have (0 included), unusable actions dim, and spells you
 -- lack the mana for turn blue.
+-- count text, usable, no mana
+local function stateOf(action)
+    local count, usable, noMana = "", true, false
+    if action.kind == "item" then
+        if C_Item.IsConsumableItem(action.id) then
+            local n = C_Item.GetItemCount(action.id, false, true)
+            if plain(n) then count = tostring(n) end
+        end
+        local u, m = C_Item.IsUsableItem(action.id)
+        if plain(u) then usable, noMana = u, m and true or false end
+    elseif action.kind == "spell" then
+        local u, m = C_Spell.IsSpellUsable(action.id)
+        if plain(u) then usable, noMana = u, m and true or false end
+    elseif action.kind == "macro" and action.missing then
+        usable = false
+    end
+    return count, usable, noMana
+end
+
 function G:UpdateState(button, action)
     local count, usable, noMana = "", true, false
-    pcall(function()
-        if not action then return end
-        if action.kind == "item" then
-            if C_Item.IsConsumableItem(action.id) then
-                local n = C_Item.GetItemCount(action.id, false, true)
-                if plain(n) then count = tostring(n) end
-            end
-            local u, m = C_Item.IsUsableItem(action.id)
-            if plain(u) then usable, noMana = u, m and true or false end
-        elseif action.kind == "spell" then
-            local u, m = C_Spell.IsSpellUsable(action.id)
-            if plain(u) then usable, noMana = u, m and true or false end
-        elseif action.kind == "macro" and action.missing then
-            usable = false
-        end
-    end)
+    if action then
+        local ok, c, u, m = pcall(stateOf, action)
+        if ok then count, usable, noMana = c, u, m end
+    end
     button.count:SetText(count)
     self:UpdateRange(button, action)
     if usable then
@@ -501,20 +508,21 @@ end
 -- Range, the way the crossbar shows it on its A/B/X/Y glyphs: bright
 -- ("pressable") when the action checks range and your target is in range,
 -- greyed ("disabled") when out of range or there's nothing to check.
+local function rangeOf(action)
+    if action.kind == "spell" then
+        return C_Spell.IsSpellInRange(action.id, "target")
+    elseif action.kind == "item" then
+        return C_Item.IsItemInRange(action.id, "target")
+    elseif action.kind == "macro" and not action.missing then
+        local spellID = GetMacroSpell(action.id)
+        return spellID and C_Spell.IsSpellInRange(spellID, "target")
+    end
+end
+
 function G:InRange(action)
-    local ok, result = pcall(function()
-        if not action then return nil end
-        if action.kind == "spell" then
-            return C_Spell.IsSpellInRange(action.id, "target")
-        elseif action.kind == "item" then
-            return C_Item.IsItemInRange(action.id, "target")
-        elseif action.kind == "macro" and action.missing then
-            return false
-        elseif action.kind == "macro" then
-            local spellID = GetMacroSpell(action.id)
-            return spellID and C_Spell.IsSpellInRange(spellID, "target")
-        end
-    end)
+    -- No target: nothing to check (greyed, like the crossbar).
+    if not action or not UnitExists("target") then return nil end
+    local ok, result = pcall(rangeOf, action)
     if ok and plain(result) then return result end
     return nil
 end
@@ -535,9 +543,9 @@ function G:UpdateRange(button, action)
     end
 end
 
-function G:UpdateAllRanges()
+function G:UpdateAllRanges(layer)
     if not self.buttons then return end
-    local layer = self:CurrentLayer()
+    layer = layer or self:CurrentLayer()
     for g, button in ipairs(self.buttons) do
         self:UpdateRange(button, slots(g)[layer])
     end
@@ -636,12 +644,16 @@ function G:OnLogin()
         rangeElapsed = rangeElapsed + dt
         if elapsed < 0.05 then return end
         elapsed = 0
+        -- Nothing to keep up to date while the grips are off or hidden
+        -- (e.g. the crossbar is hidden in a vehicle or cinematic).
+        if not DH.db.grips.enabled or not G.buttons[1]:IsVisible() then return end
+        local layer = G:CurrentLayer()
         -- Range changes as you or your target move: check 5 times a second.
         if rangeElapsed >= 0.2 then
             rangeElapsed = 0
-            G:UpdateAllRanges()
+            G:UpdateAllRanges(layer)
         end
-        if G:CurrentLayer() ~= G.shownLayer then G:UpdateIcons() end
+        if layer ~= G.shownLayer then G:UpdateIcons() end
         if G:PromptsShown() ~= G.promptsShown then G:UpdatePrompts() end
     end)
 
