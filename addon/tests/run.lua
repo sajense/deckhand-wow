@@ -816,6 +816,171 @@ tests["grip badges brighten in range and grey out of range, like the crossbar's"
     wow.range = nil
 end
 
+-- --------------------------------------------------------------------------
+-- Macro model
+-- --------------------------------------------------------------------------
+
+local function MM() return DeckHand.MacroModel end
+
+tests["macros: an unedited macro is written back exactly"] = function()
+    boot(DEFAULT_CVARS)
+    local body = table.concat({
+        "#showtooltip Frostbolt",
+        "/cast [@mouseover,harm,nodead][]  Frostbolt(Rank 6);Fireball",
+        "/castsequence reset=target/combat Immolate, Corruption, Shadow Bolt",
+        "/run print('hi; there')",
+        "/weirdcommand [nonsense",
+        "/use 13",
+    }, "\n")
+    assert(MM().Serialize(MM().Parse(body)) == body)
+end
+
+tests["macros: lines become commands, options, condition sets"] = function()
+    boot(DEFAULT_CVARS)
+    local m = MM().Parse("/cast [@mouseover,harm,nodead][] Frostbolt(Rank 6); Fireball")
+    local line = m.lines[1]
+    assert(line.cmd == "/cast" and #line.options == 2)
+    local o = line.options[1]
+    assert(#o.sets == 2 and o.sets[1].unit == "mouseover" and #o.sets[2].conds == 0)
+    assert(o.sets[1].conds[1] == "harm" and o.sets[1].conds[2] == "nodead")
+    assert(o.arg == "Frostbolt(Rank 6)" and line.options[2].arg == "Fireball")
+    local seq = MM().Parse("/castsequence reset=5 A, B").lines[1].options[1]
+    assert(seq.reset == "5" and seq.list[1] == "A" and seq.list[2] == "B")
+    assert(MM().Parse("/foo bar").lines[1].raw == "/foo bar", "unknown command stays raw")
+    assert(MM().Parse("/cast [harm Fireball").lines[1].raw, "broken brackets stay raw")
+    local t = MM().Parse("/cast [target=focus] Polymorph").lines[1]
+    assert(t.options[1].sets[1].unit == "focus" and t.options[1].sets[1].style == "target=")
+end
+
+tests["macros: on/if can be removed, leaving a plain line"] = function()
+    boot(DEFAULT_CVARS)
+    local line = MM().Parse("/cast [@focus,harm] Polymorph").lines[1]
+    line.dirty = true
+    local set = line.options[1].sets[1]
+    set.unit = nil
+    MM().SetCondition(set, "harm", nil)
+    assert(MM().SerializeLine(line) == "/cast [] Polymorph")
+    table.remove(line.options[1].sets, 1)
+    assert(MM().SerializeLine(line) == "/cast Polymorph")
+end
+
+tests["macros: conditions can be required, ruled out or given a value"] = function()
+    boot(DEFAULT_CVARS)
+    local set = { conds = {} }
+    MM().SetCondition(set, "combat", "no")
+    MM().SetCondition(set, "mod", "yes", "shift")
+    assert(table.concat(set.conds, ",") == "nocombat,mod:shift")
+    assert(MM().GetCondition(set, "combat") == "no")
+    local state, value = MM().GetCondition(set, "mod")
+    assert(state == "yes" and value == "shift")
+    MM().SetCondition(set, "combat", nil)
+    assert(table.concat(set.conds, ",") == "mod:shift")
+    local out = { conds = { "outdoors" } }
+    assert(MM().GetCondition(out, "outdoors") == "yes" and MM().GetCondition(out, "doors") == nil)
+end
+
+tests["macros: changing the command keeps what fits"] = function()
+    boot(DEFAULT_CVARS)
+    local line = MM().Parse("/cast [harm] Fireball").lines[1]
+    MM().SetCommand(line, "/castsequence")
+    assert(line.options[1].list[1] == "Fireball" and line.options[1].sets[1].conds[1] == "harm")
+    MM().SetCommand(line, "/say")
+    assert(line.text == "" and MM().SerializeLine(line) == "/say")
+end
+
+-- --------------------------------------------------------------------------
+-- Macro editor
+-- --------------------------------------------------------------------------
+
+local function E() return DeckHand.MacroEditor end
+local function openMacros()
+    DeckHand.GripSetup:SetShown(true)
+    tap(_G.DeckHandGripSetupTab2)
+    assert(_G.DeckHandMacroPane:IsShown() and not _G.DeckHandGripsPane:IsShown(), "Macros tab shown")
+end
+
+tests["macro editor: build a macro with pickers and save it"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    tap(_G.DeckHandMacroPick)                         -- spell picker
+    local frost
+    for i = 1, 24 do
+        local b = _G["DeckHandPickerEntry" .. i]
+        if b and b.entry and b.entry.name == "Frostbolt" then frost = b end
+    end
+    tap(frost)                                        -- ranks pop out
+    tap(_G.DeckHandGripRankPickerButton2)             -- rank 1
+    E():SetUnit("mouseover")
+    E():SetCondition("harm", "yes")
+    E():SetCondition("dead", "no")
+    E():AddSet()                                      -- [] fallback
+    local body = E():Body()
+    assert(body == "#showtooltip\n/cast [@mouseover,harm,nodead][] Frostbolt(Rank 1)", body)
+    assert(E().state.name == "Frostbolt", "named after the spell")
+    tap(_G.DeckHandMacroSave)
+    assert(wow.created and wow.created.body == body and wow.created.perChar)
+    assert(wow.created.name == "Frostbolt")
+end
+
+tests["macro editor: open an existing macro, rename and save"] = function()
+    boot(DEFAULT_CVARS)
+    wow.macroData[3] = { "Heal", 555, "#showtooltip\n/cast [@mouseover,help][] Lesser Heal" }
+    openMacros()
+    E():LoadMacro(3)
+    assert(#E().state.macro.lines == 1 and E().state.line == 1)
+    E():SetName("Heal MO")
+    E():SetCondition("dead", "no")
+    tap(_G.DeckHandMacroSave)
+    assert(wow.edited.index == 3 and wow.edited.name == "Heal MO")
+    assert(wow.edited.body == "#showtooltip\n/cast [@mouseover,help,nodead][] Lesser Heal", wow.edited.body)
+end
+
+tests["macro editor: free text, raw lines and line order"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    E():SetShowTooltip(false)
+    tap(_G.DeckHandMacroAddLine)
+    E():SetCommand("/say")
+    E():SetArg("Sheep incoming!", true)
+    tap(_G.DeckHandMacroAddLine)
+    E():SetCommand("raw")
+    E():SetArg("/run SetCVar('Sound_EnableSFX', 0)", true)
+    E():MoveLine(-1)
+    assert(E():Body() == "/run SetCVar('Sound_EnableSFX', 0)\n/say Sheep incoming!", E():Body())
+end
+
+tests["macro editor: too long macros can't be saved"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    E():SetCommand("raw")
+    E():SetArg("/run " .. string.rep("x", 260), true)
+    wow.created = nil
+    assert(E():Save() == false and wow.created == nil)
+end
+
+tests["macro editor: put on a grip"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    E():SetArg("Fireball")
+    E():PutOnGrip()
+    assert(_G.DeckHandGripsPane:IsShown(), "back on the Grips tab")
+    assert(DeckHandGripSetup.title.text:find("Fireball", 1, true))
+    tap(setupSlot(3, 2))
+    local a = DeckHandCharDB.slots[3][2]
+    assert(a and a.kind == "macro" and a.id == wow.created.index and a.name == "Fireball")
+end
+
+tests["macro editor: icon picker"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroIconButton)
+    tap(_G.DeckHandMacroIcon3)
+    assert(E().state.icon == 1003)
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

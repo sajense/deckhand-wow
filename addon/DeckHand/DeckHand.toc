@@ -13,6 +13,8 @@ CastAnim.lua
 Cooldowns.lua
 Grips.lua
 GripSetup.lua
+MacroModel.lua
+Macros.lua
 GripTester.lua
 Options.lua
 Commands.lua

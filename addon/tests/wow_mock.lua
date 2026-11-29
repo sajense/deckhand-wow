@@ -61,6 +61,12 @@ local function newRegion(kind)
     end
     function methods:EnableMouse(v) self.mouse = v end
     function methods:SetText(t) self.text = t end
+    function methods:GetText() return self.text or "" end
+    function methods:OverrideText(t) self.text = t end
+    function methods:SetChecked(v) self.checked = v and true or false end
+    function methods:GetChecked() return self.checked end
+    function methods:SetID(i) self.id = i end
+    function methods:GetID() return self.id end
     function methods:SetupMenu(fn) self.menuGen = fn end
     function methods:SetVertexColor(red, green, blue) self.vertex = { red, green, blue } end
     function methods:SetDesaturated(d) self.desaturated = d end
@@ -357,15 +363,53 @@ function M.install(env)
         IsItemInRange = function(id) return M.range and M.range[id] end,
         IsUsableItem = function(id) return (M.itemCounts[id] or 0) > 0, false end,
     }
-    -- Macros: index -> name (M.macros overrides the default "macroN").
+    -- Macros: index -> name (M.macros overrides the default "macroN");
+    -- M.macroData[i] = { name, icon, body } for macros made in tests.
     M.macros = {}
+    M.macroData = {}
+    M.numMacros = { 10, 5 }
     env.GetMacroInfo = function(i)
+        local d = M.macroData[i]
+        if d then return d[1], d[2], d[3] end
         local name = M.macros[i] or ("macro" .. i)
         return name, "macro-icon-" .. i, "/cast " .. name
     end
-    env.GetNumMacros = function() return 10, 5 end
+    env.GetNumMacros = function() return M.numMacros[1], M.numMacros[2] end
+    env.CreateMacro = function(name, icon, body, perChar)
+        assert(not M.combat, "CreateMacro in combat")
+        local index
+        if perChar then
+            M.numMacros[2] = M.numMacros[2] + 1
+            index = 120 + M.numMacros[2]
+        else
+            M.numMacros[1] = M.numMacros[1] + 1
+            index = M.numMacros[1]
+        end
+        M.macroData[index] = { name, icon, body }
+        M.created = { index = index, name = name, icon = icon, body = body, perChar = perChar }
+        return index
+    end
+    env.EditMacro = function(index, name, icon, body)
+        assert(not M.combat, "EditMacro in combat")
+        M.macroData[index] = { name, icon, body }
+        M.edited = { index = index, name = name, icon = icon, body = body }
+        return index
+    end
+    env.DeleteMacro = function(index) M.macroData[index] = nil; M.deleted = index end
+    env.PanelTemplates_SetNumTabs = function(f, n) f.numTabs = n end
+    env.PanelTemplates_SetTab = function(f, id) f.selectedTab = id end
+    env.MenuResponse = { Open = 1, Refresh = 2, Close = 3, CloseAll = 4 }
+    env.IconDataProviderExtraType = { Spellbook = 1 }
+    env.IconDataProviderMixin = {
+        GetNumIcons = function() return 50 end,
+        GetIconByIndex = function(_, i) return i == 1 and 134400 or (1000 + i) end,
+    }
+    env.CreateAndInitFromMixin = function(mixin) return setmetatable({}, { __index = mixin }) end
     env.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
-    env.C_Timer = { After = function(_, fn) fn() end }
+    M.timers = {}
+    env.C_Timer = { After = function(delay, fn)
+        if delay <= 1 then fn() else table.insert(M.timers, fn) end
+    end }
     env.PickupMacro = function(i) M.cursor = { "macro", i } end
 
     -- Gamepad state: triggers are mapped buttons 7 and 8 (0-based 6 and 7)
