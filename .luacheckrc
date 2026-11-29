@@ -30,6 +30,9 @@ files["addon/DeckHand"] = {
         "GamepadMode", -- dh:forever-only
         "GetCursorInfo",
         "GetMacroInfo",
+        "GetNumMacros",
+        "C_Timer",
+        "Constants",
         "InCombatLockdown",
         "MinimalSliderWithSteppersMixin",
         "PickupMacro",

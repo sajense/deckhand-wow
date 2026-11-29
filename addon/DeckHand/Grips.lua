@@ -98,8 +98,29 @@ function G:CursorAction()
     elseif kind == "item" then
         return { kind = "item", id = a }
     elseif kind == "macro" then
-        return { kind = "macro", id = a }
+        return { kind = "macro", id = a, name = (GetMacroInfo(a)) }
     end
+end
+
+-- Macros are stored by index, and indexes shift when macros are created or
+-- deleted. Each macro slot keeps its name; find it again by name if the
+-- index now holds something else.
+local function findMacro(name)
+    local numAccount, numChar = GetNumMacros()
+    for i = 1, numAccount or 0 do
+        if GetMacroInfo(i) == name then return i end
+    end
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    for i = base + 1, base + (numChar or 0) do
+        if GetMacroInfo(i) == name then return i end
+    end
+end
+
+local function resolveMacro(action)
+    if not (action and action.kind == "macro" and action.name) then return end
+    if GetMacroInfo(action.id) == action.name then return end
+    local index = findMacro(action.name)
+    if index then action.id = index end
 end
 
 function G:PickUp(action)
@@ -170,6 +191,22 @@ function G:ScanSpellbook()
             end
         end
     end
+    -- "Rank N" text can be missing until the spell's data loads (often at
+    -- login). Then number a spell's ranks in spellbook order, which is
+    -- lowest first, so rank 0 never makes a low rank look like the highest.
+    local byName = {}
+    for i, sp in ipairs(spells) do
+        sp.order = i
+        byName[sp.name] = byName[sp.name] or {}
+        table.insert(byName[sp.name], sp)
+    end
+    for _, list in pairs(byName) do
+        local missing = false
+        for _, sp in ipairs(list) do missing = missing or sp.rank == 0 end
+        if missing and #list > 1 then
+            for n, sp in ipairs(list) do sp.rank = n end
+        end
+    end
     return spells
 end
 
@@ -192,14 +229,18 @@ function G:UpgradeRanks()
     end
     self.ranksPending = nil
     local spells = self:ScanSpellbook()
+    local byID = {}
+    for _, sp in ipairs(spells) do byID[sp.id] = sp end
     for g = 1, #G.GRIPS do
         for layer = 1, G.NUM_LAYERS do
             local action = slots(g)[layer]
             if action and action.kind == "spell" and not action.pinned then
                 local name = action.name or C_Spell.GetSpellName(action.id)
                 local best = name and self:HighestRank(name, spells)
-                if best and best.id ~= action.id then
-                    slots(g)[layer] = { kind = "spell", id = best.id, name = name }
+                local current = byID[action.id]
+                -- Only ever move up: never onto a rank that isn't higher.
+                if best and best.id ~= action.id and (not current or best.order > current.order) then
+                    slots(g)[layer] = { kind = "spell", id = best.id, name = name, rank = best.rank }
                     applyLayer(self.buttons[g], layer, slots(g)[layer])
                     local where = G.GRIPS[g].label .. (G.LAYERS[layer] ~= "" and (" " .. G.LAYERS[layer]) or "")
                     DH:Print("%s: %s upgraded to rank %d", where, name, best.rank)
@@ -447,6 +488,7 @@ function G:Refresh()
         button:SetAttribute("dh-lt", self.ltIndex)
         button:SetAttribute("dh-rt", self.rtIndex)
         for layer = 1, G.NUM_LAYERS do
+            resolveMacro(slots(g)[layer])
             applyLayer(button, layer, slots(g)[layer])
         end
         position(button, g)
@@ -465,6 +507,13 @@ function G:SetEnabled(enabled)
 end
 
 function G:OnLogin()
+    -- Secure buttons can't be set up in combat (e.g. a reconnect or /reload
+    -- mid-fight); build them as soon as combat ends.
+    if InCombatLockdown() then
+        self.buildPending = true
+        return
+    end
+    self.buildPending = nil
     self.header = CreateFrame("Frame", "DeckHandGripHeader", UIParent, "SecureHandlerBaseTemplate")
     self.ltIndex = triggerIndex("PADLTRIGGER")
     self.rtIndex = triggerIndex("PADRTRIGGER")
@@ -475,7 +524,8 @@ function G:OnLogin()
 
     -- Keep icons in step with the triggers; cheap, display only.
     local elapsed = 0
-    self.header:SetScript("OnUpdate", function(_, dt)
+    self.poll = CreateFrame("Frame")
+    self.poll:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
         if elapsed < 0.05 then return end
         elapsed = 0
@@ -489,13 +539,26 @@ function G:OnLogin()
 end
 
 DH:On("PLAYER_REGEN_ENABLED", function()
+    if G.buildPending then G:OnLogin() return end
     if pending then G:Refresh() end
     if G.ranksPending then G:UpgradeRanks() end
 end)
 
--- Fires when you learn a spell (e.g. a new rank at the trainer).
+-- Fires when you learn a spell (e.g. a new rank at the trainer), but also
+-- in bursts (login, shapeshifts, zoning): scan once per burst.
+local upgradeQueued = false
 DH:On("SPELLS_CHANGED", function()
-    G:UpgradeRanks()
+    if upgradeQueued then return end
+    upgradeQueued = true
+    C_Timer.After(0.5, function()
+        upgradeQueued = false
+        G:UpgradeRanks()
+    end)
+end)
+
+-- Macros created or deleted: macro slots may have moved.
+DH:On("UPDATE_MACROS", function()
+    G:Refresh()
 end)
 
 -- If the gamepad bars load after DeckHand, move the grips onto them.

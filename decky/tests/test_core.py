@@ -238,3 +238,37 @@ def test_template_is_valid_keyvalues():
     for key in ("F6", "F7", "F8", "F9"):
         assert f"key_press {key}," in text
     assert '"controller_type"\t\t"controller_neptune"' in text
+
+
+def test_zip_that_unpacks_too_large_is_refused(tmp_path, monkeypatch):
+    import zipfile
+    z = tmp_path / "big.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("DeckHand/DeckHand.toc", "## Title: DeckHand\n")
+        zf.writestr("DeckHand/pad.bin", b"\0" * 2048)
+    monkeypatch.setattr(core, "MAX_UNPACKED", 1024)
+    try:
+        core.extract_addon(str(z), str(tmp_path / "x"))
+    except core.InstallError as e:
+        assert "too large" in str(e)
+    else:
+        raise AssertionError("expected InstallError")
+
+
+def test_overlapping_search_bases_are_walked_once(monkeypatch, tmp_path):
+    outer = tmp_path / "media" / "deck"
+    inner = outer / "sdcard"
+    inner.mkdir(parents=True)
+    monkeypatch.setattr(core.glob, "glob", lambda pattern: (
+        [str(outer)] if pattern == "/run/media/*" else
+        [str(inner)] if pattern == "/run/media/*/*" else []))
+    bases = core._search_bases(str(tmp_path / "home"))
+    assert bases == [str(outer)]
+
+
+def test_list_targets_reuses_given_roots(tmp_path):
+    wow = tmp_path / "Documents" / "World of Warcraft" / "_retail_" / "Interface" / "AddOns"
+    wow.mkdir(parents=True)
+    assert core.list_targets(str(tmp_path), core.Settings(), roots=[]) == []
+    roots = core.find_wow_roots(str(tmp_path))
+    assert len(core.list_targets(str(tmp_path), core.Settings(), roots=roots)) == 1

@@ -36,7 +36,7 @@ ADDON_DIR = os.path.join(ROOT, "addon", "DeckHand")
 LUACHECKRC = os.path.join(ROOT, ".luacheckrc")
 
 # Engine globals that exist in every client but appear in neither source.
-CORE_GLOBALS = {"CreateFrame", "UIParent", "SlashCmdList", "Enum"}
+CORE_GLOBALS = {"CreateFrame", "UIParent", "SlashCmdList", "Enum", "Constants"}
 
 # Method calls on DeckHand's own tables, not WoW objects.
 OWN_METHOD_RECEIVERS = {"DH", "M", "I", "O", "module", "self"}
