@@ -934,6 +934,8 @@ tests["macro editor: open an existing macro, rename and save"] = function()
     tap(_G.DeckHandMacroSave)
     assert(wow.edited.index == 3 and wow.edited.name == "Heal MO")
     assert(wow.edited.body == "#showtooltip\n/cast [@mouseover,help,nodead][] Lesser Heal", wow.edited.body)
+    E():SetShowArg("Lesser Heal")
+    assert(E():Body():sub(1, 25) == "#showtooltip Lesser Heal\n")
 end
 
 tests["macro editor: free text, raw lines and line order"] = function()

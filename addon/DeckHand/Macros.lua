@@ -311,6 +311,13 @@ function E:SetShowTooltip(on)
     self:Refresh()
 end
 
+function E:SetShowArg(text)
+    local s = st()
+    if not s.macro.show then return end
+    s.macro.show.arg, s.macro.show.dirty, s.dirty = text, true, true
+    self:RefreshPreview()
+end
+
 -- --------------------------------------------------------------------------
 -- Saving
 -- --------------------------------------------------------------------------
@@ -615,6 +622,9 @@ function E:Build(parent)
     f.show:SetScript("OnClick", function(cb) E:SetShowTooltip(cb:GetChecked()) end)
     f.showLabel = label(f, "Show tooltip", "GameFontHighlightSmall")
     f.showLabel:SetPoint("LEFT", f.show, "RIGHT", 0, 0)
+    -- Optional spell or item for #showtooltip (empty: the game picks).
+    f.showArg = editbox(f, "DeckHandMacroShowArg", 54, function(text) E:SetShowArg(text) end)
+    f.showArg:SetPoint("LEFT", f.showLabel, "RIGHT", 8, 0)
 
     -- Lines ----------------------------------------------------------------
     f.linesLabel = label(f, "Lines")
@@ -759,6 +769,8 @@ function E:Refresh()
     if not f.name:HasFocus() then f.name:SetText(s.name or "") end
     f.scope:GenerateMenu()
     f.show:SetChecked(s.macro.show ~= nil)
+    f.showArg:SetShown(s.macro.show ~= nil)
+    if s.macro.show and not f.showArg:HasFocus() then f.showArg:SetText(s.macro.show.arg or "") end
 
     -- line list
     local lines = s.macro.lines
@@ -799,7 +811,10 @@ function E:Refresh()
         f.optNext:SetEnabled(s.option < #line.options)
         f.optRemove:SetEnabled(#line.options > 1)
         local nsets = #option.sets
-        f.setText:SetText(nsets == 0 and "No conditions" or string.format("Conditions %d of %d", s.set, nsets))
+        local cur = option.sets[s.set]
+        local always = cur and not cur.unit and #cur.conds == 0
+        f.setText:SetText(nsets == 0 and "No conditions"
+            or string.format("Conditions %d of %d%s", s.set, nsets, always and " (otherwise)" or ""))
         f.setPrev:SetEnabled(s.set > 1)
         f.setNext:SetEnabled(s.set < nsets)
         f.setRemove:SetEnabled(nsets > 0)
