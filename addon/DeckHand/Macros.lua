@@ -872,10 +872,11 @@ function E:Build(parent)
     f.count = label(f, "", "GameFontHighlightSmall")
     f.count:SetPoint("BOTTOMLEFT", f.preview, "TOPLEFT", 4, 3)
 
-    f.save = button(f, "Save", 70, function() E:Save() end, "DeckHandMacroSave")
-    f.save:SetPoint("BOTTOMLEFT", 6, 4)      -- same bar and height as Done
+    -- Bottom bar like Blizzard's macro window: 22 high, 4 from the corners.
+    f.save = button(f, "Save", 80, function() E:Save() end, "DeckHandMacroSave")
+    f.save:SetPoint("BOTTOMLEFT", 4, 4)
     f.toGrip = button(f, "Put on a grip", 110, function() E:PutOnGrip() end, "DeckHandMacroToGrip")
-    f.toGrip:SetPoint("LEFT", f.save, "RIGHT", 6, 0)
+    f.toGrip:SetPoint("LEFT", f.save, "RIGHT", 2, 0)
 
     if not self.state then self:NewMacro() end
     return f
