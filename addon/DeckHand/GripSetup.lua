@@ -14,7 +14,7 @@ DH.GripSetup = S
 local SLOT = 40
 local GAP = 6
 local LABEL_W = 36
-local HEADER_H = 40
+local HEADER_H = 66   -- room for the list's category row inside the box
 local LIST_COLS, LIST_ROWS = 6, 5
 local LIST_ICON = 36
 -- The crossbar's square slot art (Blizzard_GamepadActionBars).
@@ -298,6 +298,12 @@ function S:Build()
     f:Hide()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
     if f.SetTitle then f:SetTitle("DeckHand") end
+    -- No gold focus glow around the window (ButtonFrameTemplate shows one
+    -- while the gamepad is on it); only the window's own glow is touched.
+    f.RefreshFocus = function(frame)
+        local glow = frame.GetFocusFrameGlow and frame:GetFocusFrameGlow()
+        if glow then glow:Hide() end
+    end
     -- One window for gamepad navigation, like Blizzard's own: LT / RT
     -- switch between it and other open windows (e.g. Options), and B
     -- closes it through its close button.
@@ -392,7 +398,7 @@ function S:Build()
                 c.key)
         end
     end)
-    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 38)
+    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 48)
 
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
@@ -424,8 +430,8 @@ function S:Build()
     f.next = button(pane, ">", 40, function() S:SetPage(S.page + 1) end)
     f.prev:SetSize(26, 22)
     f.next:SetSize(26, 22)
-    f.prev:SetPoint("TOPLEFT", listLeft + 122, gridTop + 36)
-    f.next:SetPoint("TOPLEFT", listLeft + 188, gridTop + 36)
+    f.prev:SetPoint("TOPLEFT", listLeft + 122, gridTop + 46)
+    f.next:SetPoint("TOPLEFT", listLeft + 188, gridTop + 46)
     f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 0, 0)
     f.pageText:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
     f.pageText:SetJustifyH("CENTER")

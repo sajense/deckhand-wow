@@ -337,6 +337,17 @@ tests["setup slots use the crossbar's square art and mark the selection"] = func
     assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
 end
 
+tests["the DeckHand window has no gold focus glow"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    local glow = CreateFrame("Frame")
+    local f = _G.DeckHandGripSetup
+    f.GetFocusFrameGlow = function() return glow end
+    glow:Show()
+    f:RefreshFocus()                                  -- what StartFocus calls
+    assert(not glow:IsShown())
+end
+
 tests["the grip tester is off by default, also for existing installs"] = function()
     boot(DEFAULT_CVARS)
     assert(not tester():IsShown())
