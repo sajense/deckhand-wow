@@ -31,12 +31,14 @@ local function fromNumbers(cd, start, duration, enabled)
     end
 end
 
+local function fromDuration(cd, id)
+    local d = C_Spell.GetSpellCooldownDuration(id)
+    if d then cd:SetCooldownFromDurationObject(d) else cd:Clear() end
+end
+
 local function spellCooldown(cd, id)
-    local ok = pcall(function()
-        local d = C_Spell.GetSpellCooldownDuration(id)
-        if d then cd:SetCooldownFromDurationObject(d) else cd:Clear() end
-    end)
-    if ok then return end
+    -- No closures here: this runs on every cooldown event in combat.
+    if pcall(fromDuration, cd, id) then return end
     local info = C_Spell.GetSpellCooldown(id)
     if info then fromNumbers(cd, info.startTime, info.duration, info.isEnabled) else cd:Clear() end
 end
@@ -44,19 +46,20 @@ end
 function C:Update(button, action)
     local cd = button.cooldown
     if not cd then return end
-    local ok = pcall(function()
-        if not action then
-            cd:Clear()
-        elseif action.kind == "spell" then
-            spellCooldown(cd, action.id)
-        elseif action.kind == "item" then
-            fromNumbers(cd, C_Item.GetItemCooldown(action.id))
-        elseif action.kind == "macro" then
-            local spellID = GetMacroSpell(action.id)
-            if spellID then spellCooldown(cd, spellID) else cd:Clear() end
-        end
-    end)
-    if not ok then cd:Clear() end
+    if not pcall(C.Apply, cd, action) then cd:Clear() end
+end
+
+function C.Apply(cd, action)
+    if not action then
+        cd:Clear()
+    elseif action.kind == "spell" then
+        spellCooldown(cd, action.id)
+    elseif action.kind == "item" then
+        fromNumbers(cd, C_Item.GetItemCooldown(action.id))
+    elseif action.kind == "macro" then
+        local spellID = not action.missing and GetMacroSpell(action.id)
+        if spellID then spellCooldown(cd, spellID) else cd:Clear() end
+    end
 end
 
 -- All grips, for the layer you're holding now.

@@ -45,6 +45,14 @@ local function newRegion(kind)
         if v then self:Show() else self:Hide() end
     end
     function methods:IsShown() return self.shown end
+    function methods:IsVisible()
+        local f = self
+        while f do
+            if not f.shown then return false end
+            f = rawget(f, "parent")
+        end
+        return true
+    end
     function methods:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function methods:ClearAllPoints() self.points = {} end
     function methods:GetPoint(i)
@@ -462,6 +470,8 @@ function M.install(env)
     end
 
     env.InCombatLockdown = function() return M.combat end
+    -- A target exists while a test sets ranges (or M.target).
+    env.UnitExists = function(unit) return unit == "target" and (M.range ~= nil or M.target) and true or false end
     env.IsShiftKeyDown = function() return M.mods.shift end
     env.IsControlKeyDown = function() return M.mods.ctrl end
     env.IsAltKeyDown = function() return M.mods.alt end
