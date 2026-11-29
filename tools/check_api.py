@@ -97,6 +97,10 @@ def parse_ui(ui_dir):
                 ui["methods"].update(re.findall(r"\.(\w+)\s*=\s*function\s*\(\s*self\b", text))
                 # tooltip setters generated from an accessor table
                 # (TooltipDataHandler: SetSpellByID = "GetSpellByID", ...)
+                # menu description methods generated from MenuUtil's
+                # inserter table (root:CreateRadio(...), CreateButton, ...)
+                if fname == "MenuUtil.lua":
+                    ui["methods"].update(re.findall(r"^\s*(Create\w+)\s*=\s*MenuUtil\.", text, re.M))
                 if "TooltipDataHandler" in fname:
                     ui["methods"].update(re.findall(r"^\s*(Set\w+)\s*=\s*\"Get\w+\"", text, re.M))
             elif fname.endswith(".xml"):

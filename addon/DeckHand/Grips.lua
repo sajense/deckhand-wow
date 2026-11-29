@@ -57,7 +57,8 @@ local function iconFor(action)
     if action.kind == "spell" then
         return C_Spell.GetSpellTexture(action.id)
     elseif action.kind == "item" then
-        return C_Item.GetItemIconByID(action.id)
+        -- The saved icon covers items not cached yet (e.g. none left).
+        return C_Item.GetItemIconByID(action.id) or action.icon
     elseif action.kind == "macro" then
         local _, icon = GetMacroInfo(action.id)
         return icon
@@ -75,7 +76,9 @@ function G.ShowTooltip(owner, action, ...)
     elseif action.kind == "item" then
         GameTooltip:SetItemByID(action.id)
     else
-        GameTooltip:SetText((GetMacroInfo(action.id)) or "Macro")
+        local name, _, body = GetMacroInfo(action.id)
+        GameTooltip:SetText(name or action.name or "Macro")
+        if body and body ~= "" then GameTooltip:AddLine(body, 1, 1, 1, true) end
     end
     for i = 1, select("#", ...) do
         local line = select(i, ...)
@@ -341,6 +344,11 @@ local function createButton(g)
     button.empty:AddMaskTexture(mask)
     button.fill:AddMaskTexture(mask)
 
+    -- Item count (consumables), bottom right like action buttons.
+    button.count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    button.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    button.count:SetJustifyH("RIGHT")
+
     -- The border sits a little outside the icon so no icon edge shows.
     button.border = button:CreateTexture(nil, "OVERLAY")
     button.border:SetAtlas(ART.border)
@@ -442,6 +450,48 @@ function G:UpdateIcons()
         button.empty:SetShown(icon == nil)
         if G.tooltipOwner == button then self:ShowGripTooltip(button) end
         if DH.Cooldowns then DH.Cooldowns:Update(button, action) end
+        self:UpdateState(button, action)
+    end
+end
+
+local function plain(v)
+    return not (issecretvalue ~= nil and issecretvalue(v))
+end
+
+-- Count and usable tint, the way action buttons do it: consumables show
+-- how many you have (0 included), unusable actions dim, and spells you
+-- lack the mana for turn blue.
+function G:UpdateState(button, action)
+    local count, usable, noMana = "", true, false
+    pcall(function()
+        if not action then return end
+        if action.kind == "item" then
+            if C_Item.IsConsumableItem(action.id) then
+                local n = C_Item.GetItemCount(action.id, false, true)
+                if plain(n) then count = tostring(n) end
+            end
+            local u, m = C_Item.IsUsableItem(action.id)
+            if plain(u) then usable, noMana = u, m and true or false end
+        elseif action.kind == "spell" then
+            local u, m = C_Spell.IsSpellUsable(action.id)
+            if plain(u) then usable, noMana = u, m and true or false end
+        end
+    end)
+    button.count:SetText(count)
+    if usable then
+        button.icon:SetVertexColor(1, 1, 1)
+    elseif noMana then
+        button.icon:SetVertexColor(0.5, 0.5, 1)
+    else
+        button.icon:SetVertexColor(0.4, 0.4, 0.4)
+    end
+end
+
+function G:UpdateAllStates()
+    if not self.buttons then return end
+    local layer = self:CurrentLayer()
+    for g, button in ipairs(self.buttons) do
+        self:UpdateState(button, slots(g)[layer])
     end
 end
 
@@ -555,6 +605,12 @@ DH:On("SPELLS_CHANGED", function()
         G:UpgradeRanks()
     end)
 end)
+
+-- Counts and usability change with bags, mana, targets...
+local function updateStates() G:UpdateAllStates() end
+DH:On("BAG_UPDATE_DELAYED", updateStates)
+DH:On("SPELL_UPDATE_USABLE", updateStates)
+DH:On("ACTIONBAR_UPDATE_USABLE", updateStates)
 
 -- Macros created or deleted: macro slots may have moved.
 DH:On("UPDATE_MACROS", function()

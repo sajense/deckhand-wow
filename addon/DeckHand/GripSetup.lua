@@ -1,8 +1,8 @@
 -- DeckHand: grip setup panel.
 --
 -- Left: a 4 x 4 grid of grip slots (L4/R4/L5/R5 x alone/LT/RT/LT+RT).
--- Right: your castable spells. Tap a slot, then tap a spell to put it
--- there; "Clear" empties the selected slot. Everything works by tapping
+-- Right: your spells, macros or bag items (picked with a dropdown). Tap a
+-- slot, then tap one to put it there; "Clear" empties the selected slot. Everything works by tapping
 -- (touchscreen or trackpad), because Forever's gamepad spellbook doesn't
 -- put spells on the cursor for drag and drop. Dragging still works where
 -- the cursor can carry a spell (e.g. from macros or bags).
@@ -14,7 +14,7 @@ DH.GripSetup = S
 local SLOT = 40
 local GAP = 6
 local LABEL_W = 36
-local HEADER_H = 26
+local HEADER_H = 40
 local LIST_COLS, LIST_ROWS = 6, 5
 local LIST_ICON = 36
 -- The crossbar's square slot art (Blizzard_GamepadActionBars).
@@ -28,6 +28,13 @@ local ART = {
 
 S.selected = { 1, 1 }   -- { grip, layer }
 S.page = 1
+S.category = "spell"    -- what the list shows: "spell", "macro" or "item"
+
+S.CATEGORIES = {
+    { key = "spell", label = "Spells" },
+    { key = "macro", label = "Macros" },
+    { key = "item", label = "Bag items" },
+}
 
 -- --------------------------------------------------------------------------
 -- Spell list: castable (non-passive) spells from the player's spellbook
@@ -72,6 +79,56 @@ function S:CollectSpells()
     return spells
 end
 
+-- Your macros: account macros, then character macros.
+function S:CollectMacros()
+    local list = {}
+    local numAccount, numChar = GetNumMacros()
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    local function add(i)
+        local name, icon = GetMacroInfo(i)
+        if name then list[#list + 1] = { kind = "macro", id = i, name = name, icon = icon } end
+    end
+    for i = 1, numAccount or 0 do add(i) end
+    for i = base + 1, base + (numChar or 0) do add(i) end
+    return list
+end
+
+-- Items in your bags that do something when used (potions, food, scrolls,
+-- hearthstone...), once each.
+function S:CollectItems()
+    local list, seen = {}, {}
+    for bag = Enum.BagIndex.Backpack, Enum.BagIndex.ReagentBag do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local id = C_Container.GetContainerItemID(bag, slot)
+            if id and not seen[id] and C_Item.GetItemSpell(id) then
+                seen[id] = true
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                list[#list + 1] = {
+                    kind = "item", id = id,
+                    name = C_Item.GetItemNameByID(id) or (info and info.itemName) or ("item " .. id),
+                    icon = info and info.iconFileID or C_Item.GetItemIconByID(id),
+                }
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+function S:CollectEntries()
+    if self.category == "macro" then return self:CollectMacros() end
+    if self.category == "item" then return self:CollectItems() end
+    return self:CollectSpells()
+end
+
+function S:SetCategory(key)
+    self.category = key
+    self:HideRankPicker()
+    self.spells = self:CollectEntries()
+    self.page = 1
+    self:Refresh()
+end
+
 -- --------------------------------------------------------------------------
 -- Actions
 -- --------------------------------------------------------------------------
@@ -84,7 +141,10 @@ end
 -- Tapping a spell: one rank -> assign it; several -> pop out its ranks
 -- (tapping it again closes them).
 function S:PickSpell(spell, anchor)
-    if #(spell.ranks or {}) > 1 then
+    if spell.kind == "macro" or spell.kind == "item" then
+        self:HideRankPicker()
+        self:AssignOther(spell)
+    elseif #(spell.ranks or {}) > 1 then
         if self.pickerSpell == spell then
             self:HideRankPicker()
         else
@@ -112,6 +172,18 @@ function S:AssignSpell(spell, rankID)
     end
     -- The slot stays selected, so "Selected:" shows what you just set.
     DH.Grips:SetAction(g, layer, { kind = "spell", id = id, name = spell.name, rank = rank, pinned = pinned })
+    self:Refresh()
+end
+
+-- Macros and bag items. An item stays bound when you run out; the grip
+-- then shows 0 and dims, like an action button.
+function S:AssignOther(entry)
+    if InCombatLockdown() then
+        DH:Print("can't change grips in combat")
+        return
+    end
+    local g, layer = self.selected[1], self.selected[2]
+    DH.Grips:SetAction(g, layer, { kind = entry.kind, id = entry.id, name = entry.name, icon = entry.icon })
     self:Refresh()
 end
 
@@ -276,9 +348,18 @@ function S:Build()
 
     -- Spell list --------------------------------------------------------------
     local listLeft = gridW + 36
-    f.listTitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.listTitle:SetPoint("TOPLEFT", listLeft, gridTop + 16)
-    f.listTitle:SetText("Your spells")
+    -- Blizzard's own dropdown (gamepad-friendly, like the options menus).
+    f.category = CreateFrame("DropdownButton", "DeckHandGripSetupCategory", f, "WowStyle1DropdownTemplate")
+    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 32)
+    f.category:SetWidth(listW)
+    f.category:SetupMenu(function(_, root)
+        for _, c in ipairs(S.CATEGORIES) do
+            root:CreateRadio(c.label,
+                function(key) return S.category == key end,
+                function(key) S:SetCategory(key) end,
+                c.key)
+        end
+    end)
 
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
@@ -292,6 +373,10 @@ function S:Build()
         b:SetScript("OnEnter", function(btn)
             local sp = btn.spell
             if not sp then return end
+            if sp.kind == "macro" or sp.kind == "item" then
+                DH.Grips.ShowTooltip(btn, sp)
+                return
+            end
             local n = #sp.ranks
             DH.Grips.ShowTooltip(btn, { kind = "spell", id = sp.id },
                 n > 1 and (n .. " ranks - tap to choose") or nil)
@@ -405,7 +490,7 @@ local function actionName(action)
         if sub and sub ~= "" then name = name .. " (" .. sub .. ")" end
         return name
     elseif action.kind == "item" then
-        return C_Item.GetItemNameByID(action.id) or ("item " .. action.id)
+        return C_Item.GetItemNameByID(action.id) or action.name or ("item " .. action.id)
     elseif action.kind == "macro" then
         return (GetMacroInfo(action.id)) or ("macro " .. action.id)
     end
@@ -430,8 +515,9 @@ function S:Refresh()
     end
     f.selectedText:SetText(string.format("Selected: %s %s - %s%s",
         G.GRIPS[sg].label, layerName, actionName(action), note))
+    -- Ranks are a spell thing: the pin button only shows for spells.
     f.pin:SetText(action and action.pinned and "Unpin rank" or "Pin rank")
-    f.pin:SetEnabled(action ~= nil and action.kind == "spell")
+    f.pin:SetShown(action ~= nil and action.kind == "spell")
 
     local perPage = LIST_COLS * LIST_ROWS
     local spells = self.spells or {}
@@ -459,7 +545,7 @@ function S:SetShown(shown)
     end
     self:Build()
     if shown then
-        self.spells = self:CollectSpells()
+        self.spells = self:CollectEntries()
         self.page = 1
     end
     self.frame:SetShown(shown)
@@ -508,9 +594,14 @@ DH:On("PLAYER_REGEN_DISABLED", function()
     if S:IsShown() then S:SetShown(false) end
 end)
 
-DH:On("SPELLS_CHANGED", function()
-    if S:IsShown() then
-        S.spells = S:CollectSpells()
-        S:SetPage(S.page)
+local function relist(category)
+    return function()
+        if S:IsShown() and S.category == category then
+            S.spells = S:CollectEntries()
+            S:SetPage(S.page)
+        end
     end
-end)
+end
+DH:On("SPELLS_CHANGED", relist("spell"))
+DH:On("UPDATE_MACROS", relist("macro"))
+DH:On("BAG_UPDATE_DELAYED", relist("item"))

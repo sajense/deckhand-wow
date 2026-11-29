@@ -730,6 +730,78 @@ tests["logging in during combat builds the grips after combat"] = function()
     assert(DeckHand.Grips.buttons and grip(1), "built after combat")
 end
 
+local function chooseCategory(which)
+    -- open Blizzard's dropdown the way the menu would: run its generator
+    local radios = {}
+    local root = { CreateRadio = function(_, label, isSel, setSel, data)
+        radios[data] = { label = label, isSel = isSel, setSel = setSel }
+    end }
+    DeckHandGripSetupCategory.menuGen(DeckHandGripSetupCategory, root)
+    assert(radios.spell and radios.macro and radios.item, "three categories")
+    radios[which].setSel(which)
+    assert(radios[which].isSel(which))
+end
+
+tests["the dropdown switches the list to macros and bag items"] = function()
+    boot(DEFAULT_CVARS)
+    wow.macros[2] = "Burst"
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(1, 2))
+    chooseCategory("macro")
+    assert(spellButton(2).spell.kind == "macro" and spellButton(2).spell.name == "Burst")
+    tap(spellButton(2))
+    local a = DeckHandCharDB.slots[1][2]
+    assert(a.kind == "macro" and a.id == 2 and a.name == "Burst")
+    assert(not DeckHandGripSetup.pin:IsShown(), "no rank pinning for macros")
+    chooseCategory("item")
+    local names = {}
+    for i = 1, 3 do local b = spellButton(i); if b:IsShown() then names[#names + 1] = b.spell.id end end
+    assert(#names == 2, "only usable items (" .. #names .. ")")
+    chooseCategory("spell")
+    assert(spellButton(1).spell.kind == nil and spellButton(1).spell.ranks, "spells again")
+end
+
+tests["a bound potion stays when you run out, showing 0 and dimmed"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(2, 1))
+    chooseCategory("item")
+    local potion
+    for i = 1, 3 do if spellButton(i).spell and spellButton(i).spell.id == 118 then potion = spellButton(i) end end
+    tap(potion)
+    assert(grip(2).count.text == "3")
+    assert(grip(2).icon.vertex[1] == 1)
+    wow.itemCounts[118] = 0
+    wow.bags[0][1] = nil
+    wow.fire("BAG_UPDATE_DELAYED")
+    assert(DeckHandCharDB.slots[2][1].id == 118, "still bound")
+    assert(grip(2):GetAttribute("dh-value1") == "item:118")
+    assert(grip(2).count.text == "0", "shows 0")
+    assert(grip(2).icon.vertex[1] == 0.4, "dimmed")
+    assert(grip(2).icon:IsShown(), "icon stays")
+    assert(DeckHand.Grips.IconFor(DeckHandCharDB.slots[2][1]) == "bag-icon-118", "saved icon when uncached")
+    -- tooltip for the item
+    grip(2).hooks.OnEnter(grip(2))
+    assert(wow.tooltip.item == 118)
+end
+
+tests["spells you lack the mana for turn blue"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    wow.oom = 51
+    wow.fire("SPELL_UPDATE_USABLE")
+    local v = grip(1).icon.vertex
+    assert(v[1] == 0.5 and v[3] == 1)
+    wow.oom = nil
+end
+
+tests["macro tooltips show the macro text"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "macro", id = 3, name = "macro3" })
+    grip(1).hooks.OnEnter(grip(1))
+    assert(wow.tooltip.text == "macro3" and wow.tooltip.lines[1] == "/cast macro3")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
