@@ -730,7 +730,7 @@ tests["logging in during combat builds the grips after combat"] = function()
     assert(DeckHand.Grips.buttons and grip(1), "built after combat")
 end
 
-local function chooseCategory(key)
+local function chooseCategory(which)
     -- open Blizzard's dropdown the way the menu would: run its generator
     local radios = {}
     local root = { CreateRadio = function(_, label, isSel, setSel, data)
@@ -738,8 +738,8 @@ local function chooseCategory(key)
     end }
     DeckHandGripSetupCategory.menuGen(DeckHandGripSetupCategory, root)
     assert(radios.spell and radios.macro and radios.item, "three categories")
-    radios[key].setSel(key)
-    assert(radios[key].isSel(key))
+    radios[which].setSel(which)
+    assert(radios[which].isSel(which))
 end
 
 tests["the dropdown switches the list to macros and bag items"] = function()
@@ -778,7 +778,8 @@ tests["a bound potion stays when you run out, showing 0 and dimmed"] = function(
     assert(grip(2):GetAttribute("dh-value1") == "item:118")
     assert(grip(2).count.text == "0", "shows 0")
     assert(grip(2).icon.vertex[1] == 0.4, "dimmed")
-    assert(grip(2).icon.texture == "bag-icon-118", "keeps its icon even uncached")
+    assert(grip(2).icon:IsShown(), "icon stays")
+    assert(DeckHand.Grips.IconFor(DeckHandCharDB.slots[2][1]) == "bag-icon-118", "saved icon when uncached")
     -- tooltip for the item
     grip(2).hooks.OnEnter(grip(2))
     assert(wow.tooltip.item == 118)

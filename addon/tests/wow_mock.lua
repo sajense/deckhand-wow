@@ -62,7 +62,7 @@ local function newRegion(kind)
     function methods:EnableMouse(v) self.mouse = v end
     function methods:SetText(t) self.text = t end
     function methods:SetupMenu(fn) self.menuGen = fn end
-    function methods:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
+    function methods:SetVertexColor(red, green, blue) self.vertex = { red, green, blue } end
     function methods:SetTextColor(red, green, blue, alpha) self.color = { red, green, blue, alpha } end
     function methods:CreateFontString()
         return newRegion("FontString")
