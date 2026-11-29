@@ -20,6 +20,13 @@ local M = {}
 DH.MacroModel = M
 
 M.MAX_CHARS = 255
+
+-- The limit is in letters (Blizzard's macro box: letters="255"), not bytes,
+-- so accented letters and non-Latin names count once.
+function M.Length(text)
+    local _, n = text:gsub("[^\128-\191]", "")
+    return n
+end
 M.MAX_NAME = 16
 
 -- kind: what the argument is.
