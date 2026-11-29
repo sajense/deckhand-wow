@@ -341,9 +341,10 @@ tests["the DeckHand window has no gold focus glow"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
     local glow = CreateFrame("Frame")
-    DeckHandGripSetup.GetFocusFrameGlow = function() return glow end
+    local f = _G.DeckHandGripSetup
+    f.GetFocusFrameGlow = function() return glow end
     glow:Show()
-    DeckHandGripSetup:RefreshFocus()                  -- what StartFocus calls
+    f:RefreshFocus()                                  -- what StartFocus calls
     assert(not glow:IsShown())
 end
 
