@@ -76,11 +76,13 @@ local function buildList()
     p.bg:SetPoint("TOPLEFT", -10, 3)
     p.bg:SetPoint("BOTTOMRIGHT", 10, -3)
     p.bg:SetAlpha(0.925)
-    -- B closes the list (gamepad navigation clicks a window's CloseButton).
-    p.CloseButton = CreateFrame("Button", "DeckHandChoiceListClose", p, "UIPanelCloseButton")
-    p.CloseButton:SetPoint("TOPRIGHT", 6, 6)
-    p.CloseButton:SetScale(0.7)
-    p.CloseButton:SetScript("OnClick", function() C:Close() end)
+    -- B closes the list: gamepad navigation asks the focused frame's
+    -- SmartNavigationCloseHandler first. (A visible close button would be
+    -- where the D-pad starts.)
+    p.SmartNavigationCloseHandler = function()
+        C:Close()
+        return true
+    end
     p.rows = {}
     for i = 1, ROWS do
         local r = CreateFrame("Button", "DeckHandChoiceRow" .. i, p)

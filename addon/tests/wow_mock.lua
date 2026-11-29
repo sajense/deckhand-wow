@@ -442,7 +442,10 @@ function M.install(env)
     M.navFrames = {}
     env.GamepadMode = {
         FrameControlsManager = {
-            FrameShown = function(_, frame) M.navFrames[frame] = true end,
+            FrameShown = function(_, frame, _, focus)
+                M.navFrames[frame] = true
+                if focus ~= false then M.navFocus = frame end
+            end,
             FrameHidden = function(_, frame) M.navFrames[frame] = nil end,
             HandlePopupShown = function(_, frame) M.navFrames[frame] = "popup" end,
             HandlePopupHide = function(_, frame) M.navFrames[frame] = nil end,
