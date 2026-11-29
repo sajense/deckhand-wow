@@ -327,14 +327,15 @@ tests["the tester hides while the setup panel is open"] = function()
     assert(tester():IsShown())
 end
 
-tests["setup slots use the crossbar's square art and mark the selection"] = function()
+tests["setup slots use the crossbar's plain square border, selected or not"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
-    assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-selected")
-    assert(setupSlot(1, 2).border.atlas == "gamepad-actionbar-squareslot-border-normal")
     tap(setupSlot(3, 4))
-    assert(setupSlot(3, 4).border.atlas == "gamepad-actionbar-squareslot-border-selected")
-    assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
+    for _, slot in ipairs(DeckHandGripSetup.slots) do
+        assert(slot.border.atlas == "gamepad-actionbar-squareslot-border-normal")
+    end
+    assert(DeckHandGripSetup.selectedText.text:find("R5", 1, true) == nil
+        and DeckHandGripSetup.selectedText.text:find("L5", 1, true), "the Selected line names it")
 end
 
 tests["the grip tester is off by default, also for existing installs"] = function()

@@ -22,7 +22,6 @@ local ART = {
     shadow = "gamepad-actionbar-squareslot-dropshadow",
     empty = "gamepad-actionbar-slot-bg-empty",
     border = "gamepad-actionbar-squareslot-border-normal",
-    selected = "gamepad-actionbar-squareslot-border-selected",
     mask = "SquareMask",
 }
 
@@ -562,8 +561,9 @@ function S:Refresh()
     local sg, sl = self.selected[1], self.selected[2]
     for _, slot in ipairs(f.slots) do
         setSlotIcon(slot, G.IconFor(G:GetAction(slot.grip, slot.layer)))
-        local selected = slot.grip == sg and slot.layer == sl
-        slot.border:SetAtlas(selected and ART.selected or ART.border)
+        -- Every slot keeps the plain crossbar border; the "Selected:" line
+        -- names the chosen one.
+        slot.border:SetAtlas(ART.border)
     end
     local layerName = G.LAYERS[sl] == "" and "alone" or ("with " .. G.LAYERS[sl])
     local action = G:GetAction(sg, sl)
