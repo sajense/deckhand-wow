@@ -1169,9 +1169,13 @@ tests["icons chosen by name are saved by name"] = function()
     openMacros()
     E():OpenIconPicker()
     local named
-    for i = 1, 40 do
-        local b = _G["DeckHandMacroIcon" .. i]
-        if b and b.iconID == "INV_Misc_Bag_08" then named = b end
+    for _ = 1, 5 do
+        for i = 1, 40 do
+            local b = _G["DeckHandMacroIcon" .. i]
+            if b and b:IsShown() and b.iconID == "INV_Misc_Bag_08" then named = b end
+        end
+        if named then break end
+        E():IconPage(1)
     end
     assert(named and named.icon.texture == "Interface\\Icons\\INV_Misc_Bag_08", "shown from Interface\\Icons")
     tap(named)
