@@ -728,49 +728,57 @@ function E:Build(parent)
     f.remove:SetPoint("LEFT", f.down, "RIGHT", 2, 0)
 
     -- Line editor ------------------------------------------------------------
-    local x = 232
-    f.cmdLabel = label(f, "Command")
-    f.cmdLabel:SetPoint("TOPLEFT", x, -112)
-    f.cmd = dropdown(f, "DeckHandMacroCommand", 268, commandMenu)
-    f.cmd:SetPoint("TOPLEFT", x - 2, -126)
+    -- One row per part, labels in a column on the left and every control
+    -- starting at the same x, so the D-pad moves straight up and down.
+    local x, cx, cw = 232, 292, 208
+    local function rowLabel(text, y)
+        local fs = label(f, text)
+        fs:SetPoint("TOPLEFT", x, y - 6)
+        fs:SetWidth(58)
+        fs:SetJustifyH("LEFT")
+        return fs
+    end
+    local function rowButtons(y, prev, nextFn, add, remove)
+        local b1 = button(f, "<", 26, prev)
+        b1:SetPoint("TOPLEFT", cx, y)
+        local b2 = button(f, ">", 26, nextFn)
+        b2:SetPoint("LEFT", b1, "RIGHT", 2, 0)
+        local b3 = button(f, "Add", 70, add)
+        b3:SetPoint("LEFT", b2, "RIGHT", 4, 0)
+        local b4 = button(f, "Remove", 78, remove)
+        b4:SetPoint("LEFT", b3, "RIGHT", 2, 0)
+        return b1, b2, b3, b4
+    end
 
-    f.optionText = label(f, "", "GameFontHighlightSmall")
-    f.optionText:SetPoint("TOPLEFT", x, -158)
-    f.optPrev = button(f, "<", 24, function() E:StepOption(-1) end)
-    f.optPrev:SetPoint("TOPLEFT", x + 74, -154)
-    f.optNext = button(f, ">", 24, function() E:StepOption(1) end)
-    f.optNext:SetPoint("LEFT", f.optPrev, "RIGHT", 2, 0)
-    f.optAdd = button(f, "Add", 44, function() E:AddOption() end)
-    f.optAdd:SetPoint("LEFT", f.optNext, "RIGHT", 4, 0)
-    f.optRemove = button(f, "Remove", 60, function() E:RemoveOption() end)
-    f.optRemove:SetPoint("LEFT", f.optAdd, "RIGHT", 2, 0)
+    f.cmdLabel = rowLabel("Command", -114)
+    f.cmd = dropdown(f, "DeckHandMacroCommand", cw, commandMenu)
+    f.cmd:SetPoint("TOPLEFT", cx, -112)
 
-    f.setText = label(f, "", "GameFontHighlightSmall")
-    f.setText:SetPoint("TOPLEFT", x, -182)
-    f.setPrev = button(f, "<", 24, function() E:StepSet(-1) end)
-    f.setPrev:SetPoint("TOPLEFT", x + 74, -178)
-    f.setNext = button(f, ">", 24, function() E:StepSet(1) end)
-    f.setNext:SetPoint("LEFT", f.setPrev, "RIGHT", 2, 0)
-    f.setAdd = button(f, "Add", 44, function() E:AddSet() end)
-    f.setAdd:SetPoint("LEFT", f.setNext, "RIGHT", 4, 0)
-    f.setRemove = button(f, "Remove", 60, function() E:RemoveSet() end)
-    f.setRemove:SetPoint("LEFT", f.setAdd, "RIGHT", 2, 0)
+    f.optionText = rowLabel("Option", -142)
+    f.optionText:SetFontObject("GameFontHighlightSmall")
+    f.optPrev, f.optNext, f.optAdd, f.optRemove = rowButtons(-140,
+        function() E:StepOption(-1) end, function() E:StepOption(1) end,
+        function() E:AddOption() end, function() E:RemoveOption() end)
 
-    f.onLabel = label(f, "On")
-    f.onLabel:SetPoint("TOPLEFT", x, -208)
-    f.unit = dropdown(f, "DeckHandMacroUnit", 110, unitMenu)
-    f.unit:SetPoint("TOPLEFT", x + 22, -202)
-    f.ifLabel = label(f, "If")
-    f.ifLabel:SetPoint("LEFT", f.unit, "RIGHT", 6, 0)
-    f.conds = dropdown(f, "DeckHandMacroConditions", 120, conditionMenu)
-    f.conds:SetPoint("LEFT", f.ifLabel, "RIGHT", 4, 0)
+    f.setText = rowLabel("Conditions", -166)
+    f.setText:SetFontObject("GameFontHighlightSmall")
+    f.setPrev, f.setNext, f.setAdd, f.setRemove = rowButtons(-164,
+        function() E:StepSet(-1) end, function() E:StepSet(1) end,
+        function() E:AddSet() end, function() E:RemoveSet() end)
+
+    f.onLabel = rowLabel("On", -192)
+    f.unit = dropdown(f, "DeckHandMacroUnit", cw, unitMenu)
+    f.unit:SetPoint("TOPLEFT", cx, -190)
+
+    f.ifLabel = rowLabel("If", -220)
+    f.conds = dropdown(f, "DeckHandMacroConditions", cw, conditionMenu)
+    f.conds:SetPoint("TOPLEFT", cx, -218)
     f.conds:SetDefaultText("Conditions")
-    f.condText = editbox(f, "DeckHandMacroConditionText", 260, function(text) E:SetConditionText(text) end)
-    f.condText:SetPoint("TOPLEFT", x + 6, -232)
+    f.condText = editbox(f, "DeckHandMacroConditionText", cw - 6, function(text) E:SetConditionText(text) end)
+    f.condText:SetPoint("TOPLEFT", cx + 6, -248)
 
-    f.argLabel = label(f, "Spell")
-    f.argLabel:SetPoint("TOPLEFT", x, -260)
-    f.pick = button(f, "Choose...", 90, function()
+    f.argLabel = rowLabel("Spell", -274)
+    f.pick = button(f, "Choose...", 100, function()
         local info = lineInfo(curLine())
         if info and (info.kind == "sequence" or info.kind == "list") then
             E:OpenPicker(function(name) E:AddToList(name) end)
@@ -778,17 +786,17 @@ function E:Build(parent)
             E:OpenPicker(function(name) E:SetArg(name) end)
         end
     end, "DeckHandMacroPick")
-    f.pick:SetPoint("TOPLEFT", x + 40, -255)
-    f.listRemove = button(f, "Remove last", 90, function() E:RemoveFromList() end)
+    f.pick:SetPoint("TOPLEFT", cx, -272)
+    f.listRemove = button(f, "Remove last", 104, function() E:RemoveFromList() end)
     f.listRemove:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
-    f.reset = dropdown(f, "DeckHandMacroReset", 130, resetMenu)
-    f.reset:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
-    f.arg = editbox(f, "DeckHandMacroArg", 260, function(text) E:SetArg(text, true) end)
-    f.arg:SetPoint("TOPLEFT", x + 6, -282)
+    f.arg = editbox(f, "DeckHandMacroArg", cw - 6, function(text) E:SetArg(text, true) end)
+    f.arg:SetPoint("TOPLEFT", cx + 6, -300)
     f.listText = label(f, "", "GameFontHighlightSmall")
-    f.listText:SetPoint("TOPLEFT", x + 6, -284)
-    f.listText:SetWidth(260)
+    f.listText:SetPoint("TOPLEFT", cx, -302)
+    f.listText:SetWidth(cw)
     f.listText:SetJustifyH("LEFT")
+    f.reset = dropdown(f, "DeckHandMacroReset", cw, resetMenu)
+    f.reset:SetPoint("TOPLEFT", cx, -326)
 
     -- Preview and actions ----------------------------------------------------
     f.preview = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
@@ -885,15 +893,15 @@ function E:Refresh()
         w:SetShown(conditional)
     end
     if conditional then
-        f.optionText:SetText(string.format("Option %d of %d", s.option, #line.options))
+        f.optionText:SetText(string.format("Option %d/%d", s.option, #line.options))
         f.optPrev:SetEnabled(s.option > 1)
         f.optNext:SetEnabled(s.option < #line.options)
         f.optRemove:SetEnabled(#line.options > 1)
         local nsets = #option.sets
         local cur = option.sets[s.set]
         local always = cur and not cur.unit and #cur.conds == 0
-        f.setText:SetText(nsets == 0 and "No conditions"
-            or string.format("Conditions %d of %d%s", s.set, nsets, always and " (otherwise)" or ""))
+        f.setText:SetText(nsets == 0 and "No sets"
+            or string.format("Set %d/%d%s", s.set, nsets, always and " (else)" or ""))
         f.setPrev:SetEnabled(s.set > 1)
         f.setNext:SetEnabled(s.set < nsets)
         f.setRemove:SetEnabled(nsets > 0)
@@ -914,7 +922,6 @@ function E:Refresh()
     f.argLabel:SetText(({ raw = "Line", text = "Text", unit = "Who", item = "Item", sequence = "Spells",
         list = "Spells" })[kind] or "Spell")
     f.pick:SetShown(picks)
-    f.listRemove:SetShown(kind == "list")
     f.reset:SetShown(kind == "sequence")
     if kind == "sequence" then f.reset:GenerateMenu() end
     f.listText:SetShown(listy)
@@ -924,14 +931,7 @@ function E:Refresh()
     elseif hasLine and not f.arg:HasFocus() then
         f.arg:SetText((line.raw or line.text or (option and option.arg)) or "")
     end
-    if kind == "sequence" then
-        f.listRemove:SetShown(true)
-        f.listRemove:ClearAllPoints()
-        f.listRemove:SetPoint("TOPLEFT", f.listText, "BOTTOMLEFT", -6, -4)
-    elseif kind == "list" then
-        f.listRemove:ClearAllPoints()
-        f.listRemove:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
-    end
+    f.listRemove:SetShown(listy)
 
     self:RefreshPreview()
 end

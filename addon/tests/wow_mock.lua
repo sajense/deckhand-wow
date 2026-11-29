@@ -185,6 +185,7 @@ function M.install(env)
     M.notified = {}
     M.opened = nil
     M.buttons = {}
+    M.subcategories = {}
     M.addonCategory = nil
     local category = { GetID = function() return 42 end }
     local function control(kind)
@@ -200,6 +201,11 @@ function M.install(env)
             return category
         end,
         RegisterAddOnCategory = function(cat) M.addonCategory = cat end,
+        RegisterVerticalLayoutSubcategory = function(parent, name)
+            local sub = { name = name, parent = parent, GetID = function() return name end }
+            M.subcategories[#M.subcategories + 1] = sub
+            return sub
+        end,
         RegisterProxySetting = function(_, variable, varType, name, default, get, set)
             local s = { variable = variable, varType = varType, name = name,
                         default = default, get = get, set = set }

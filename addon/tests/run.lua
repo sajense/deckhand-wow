@@ -1116,9 +1116,18 @@ tests["settings page is registered under AddOns"] = function()
                             "GRIPS_SCALE", "TESTER_SHOWN", "TESTER_LOCKED" }) do
         assert(setting(name).kind, name .. " has no control")
     end
-    assert(#wow.buttons == 2)
-    wow.buttons[1].click()                    -- "Open macro editor"
-    assert(_G.DeckHandMacroPane:IsShown())
+    assert(#wow.buttons == 1)
+    assert(wow.subcategories[1].name == "Macros" and setting("MACROS_SHOWN").kind == "checkbox")
+end
+
+tests["grip setup and the macro editor open on their own tabs"] = function()
+    boot(DEFAULT_CVARS)
+    setting("MACROS_SHOWN").set(true)
+    assert(_G.DeckHandMacroPane:IsShown() and setting("MACROS_SHOWN").get() == true)
+    assert(setting("GRIPS_SETUP").get() == false)
+    setting("MACROS_SHOWN").set(false)
+    setting("GRIPS_SETUP").set(true)
+    assert(_G.DeckHandGripsPane:IsShown() and not _G.DeckHandMacroPane:IsShown(), "grips, not macros")
 end
 
 tests["settings control the grips"] = function()
@@ -1141,7 +1150,7 @@ tests["settings control the tester"] = function()
     setting("TESTER_LOCKED").set(true)
     assert(tester().mouse == false)
     DeckHandDB.tester.point = { "LEFT", "UIParent", "LEFT", 1, 2 }
-    wow.buttons[2].click()
+    wow.buttons[1].click()
     assert(DeckHandDB.tester.point[1] == "TOP")
 end
 
