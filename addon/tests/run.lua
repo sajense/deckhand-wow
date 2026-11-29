@@ -802,6 +802,20 @@ tests["macro tooltips show the macro text"] = function()
     assert(wow.tooltip.text == "macro3" and wow.tooltip.lines[1] == "/cast macro3")
 end
 
+tests["grip badges brighten in range and grey out of range, like the crossbar's"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    local badge = grip(1).badge
+    assert(badge.text.color[1] == 0.55 and badge.rim.desaturated, "no target: greyed")
+    wow.range = { [51] = true }
+    wow.fire("PLAYER_TARGET_CHANGED")
+    assert(badge.text.color[1] == 1 and not badge.rim.desaturated, "in range: bright")
+    wow.range[51] = false
+    wow.tick(0.25)
+    assert(badge.text.color[1] == 0.55, "out of range: greyed (picked up by the poll)")
+    wow.range = nil
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

@@ -478,12 +478,56 @@ function G:UpdateState(button, action)
         end
     end)
     button.count:SetText(count)
+    self:UpdateRange(button, action)
     if usable then
         button.icon:SetVertexColor(1, 1, 1)
     elseif noMana then
         button.icon:SetVertexColor(0.5, 0.5, 1)
     else
         button.icon:SetVertexColor(0.4, 0.4, 0.4)
+    end
+end
+
+-- Range, the way the crossbar shows it on its A/B/X/Y glyphs: bright
+-- ("pressable") when the action checks range and your target is in range,
+-- greyed ("disabled") when out of range or there's nothing to check.
+function G:InRange(action)
+    local ok, result = pcall(function()
+        if not action then return nil end
+        if action.kind == "spell" then
+            return C_Spell.IsSpellInRange(action.id, "target")
+        elseif action.kind == "item" then
+            return C_Item.IsItemInRange(action.id, "target")
+        elseif action.kind == "macro" then
+            local spellID = GetMacroSpell(action.id)
+            return spellID and C_Spell.IsSpellInRange(spellID, "target")
+        end
+    end)
+    if ok and plain(result) then return result end
+    return nil
+end
+
+function G:UpdateRange(button, action)
+    local pressable = self:InRange(action) == true
+    if button.pressable == pressable then return end
+    button.pressable = pressable
+    local badge = button.badge
+    if pressable then
+        badge.text:SetTextColor(1, 1, 1)
+        badge.rim:SetDesaturated(false)
+        badge.rim:SetAlpha(1)
+    else
+        badge.text:SetTextColor(0.55, 0.55, 0.55)
+        badge.rim:SetDesaturated(true)
+        badge.rim:SetAlpha(0.6)
+    end
+end
+
+function G:UpdateAllRanges()
+    if not self.buttons then return end
+    local layer = self:CurrentLayer()
+    for g, button in ipairs(self.buttons) do
+        self:UpdateRange(button, slots(g)[layer])
     end
 end
 
@@ -573,12 +617,18 @@ function G:OnLogin()
     end
 
     -- Keep icons in step with the triggers; cheap, display only.
-    local elapsed = 0
+    local elapsed, rangeElapsed = 0, 0
     self.poll = CreateFrame("Frame")
     self.poll:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
+        rangeElapsed = rangeElapsed + dt
         if elapsed < 0.05 then return end
         elapsed = 0
+        -- Range changes as you or your target move: check 5 times a second.
+        if rangeElapsed >= 0.2 then
+            rangeElapsed = 0
+            G:UpdateAllRanges()
+        end
         if G:CurrentLayer() ~= G.shownLayer then G:UpdateIcons() end
         if G:PromptsShown() ~= G.promptsShown then G:UpdatePrompts() end
     end)
@@ -611,6 +661,7 @@ local function updateStates() G:UpdateAllStates() end
 DH:On("BAG_UPDATE_DELAYED", updateStates)
 DH:On("SPELL_UPDATE_USABLE", updateStates)
 DH:On("ACTIONBAR_UPDATE_USABLE", updateStates)
+DH:On("PLAYER_TARGET_CHANGED", function() G:UpdateAllRanges() end)
 
 -- Macros created or deleted: macro slots may have moved.
 DH:On("UPDATE_MACROS", function()
