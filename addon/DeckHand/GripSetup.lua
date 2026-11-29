@@ -14,7 +14,7 @@ DH.GripSetup = S
 local SLOT = 40
 local GAP = 6
 local LABEL_W = 36
-local HEADER_H = 66   -- room for the list's category row inside the box
+local HEADER_H = 40
 local LIST_COLS, LIST_ROWS = 6, 5
 local LIST_ICON = 36
 -- The crossbar's square slot art (Blizzard_GamepadActionBars).
@@ -291,7 +291,7 @@ function S:Build()
     local gridW = LABEL_W + G.NUM_LAYERS * (SLOT + GAP)
     local listW = LIST_COLS * (LIST_ICON + 4)
     local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "ButtonFrameTemplate")
-    f:SetSize(gridW + listW + 56, math.max(HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120, 500))
+    f:SetSize(gridW + listW + 64, math.max(HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120, 500))
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -338,10 +338,11 @@ function S:Build()
 
     f.close = button(f, "Done", 80, function() S:SetShown(false) end)
     f.close:SetHeight(22)
-    f.close:SetPoint("BOTTOMRIGHT", -6, 4)
+    f.close:SetPoint("BOTTOMRIGHT", -5, 4)
 
     -- Grid --------------------------------------------------------------------
     local gridTop = -HEADER_H - 46
+    local listTop = -104   -- far enough below the category row for the D-pad to reach it
     for layer, name in ipairs(G.LAYERS) do
         local h = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         h:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), gridTop + 16)
@@ -398,14 +399,16 @@ function S:Build()
                 c.key)
         end
     end)
-    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 48)
+    -- Category row at the top of the window's inset (which starts 60 below
+    -- the top), with a little padding; the list starts under it.
+    f.category:SetPoint("TOPLEFT", listLeft - 2, -67)
 
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
         local col, row = (i - 1) % LIST_COLS, math.floor((i - 1) / LIST_COLS)
         local b = CreateFrame("Button", "DeckHandGripSetupSpell" .. i, pane)
         styleSlot(b, LIST_ICON)
-        b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), gridTop - row * (LIST_ICON + 4))
+        b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), listTop - row * (LIST_ICON + 4))
         b:SetScript("OnClick", function(btn)
             if btn.spell then S:PickSpell(btn.spell, btn) end
         end)
@@ -430,8 +433,8 @@ function S:Build()
     f.next = button(pane, ">", 40, function() S:SetPage(S.page + 1) end)
     f.prev:SetSize(26, 22)
     f.next:SetSize(26, 22)
-    f.prev:SetPoint("TOPLEFT", listLeft + 122, gridTop + 46)
-    f.next:SetPoint("TOPLEFT", listLeft + 188, gridTop + 46)
+    f.prev:SetPoint("TOPLEFT", listLeft + 122, -69)
+    f.next:SetPoint("TOPLEFT", listLeft + 188, -69)
     f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 0, 0)
     f.pageText:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
     f.pageText:SetJustifyH("CENTER")
