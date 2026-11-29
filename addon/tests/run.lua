@@ -1201,11 +1201,11 @@ tests["the poll idles while the grips are off, and range needs a target"] = func
     boot(DEFAULT_CVARS)
     DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
     DeckHand.Grips:SetAction(1, 2, { kind = "spell", id = 51, name = "Frostbolt" })
-    setting("GRIPS_ENABLED").set(false)
+    DeckHand.Grips:SetEnabled(false)
     wow.pad.lt = true
     wow.tick(0.1)
     assert(grip(1).icon.texture == "spell-icon-3", "no updates while off")
-    setting("GRIPS_ENABLED").set(true)
+    DeckHand.Grips:SetEnabled(true)
     wow.pad.lt = false
     assert(DeckHand.Grips:InRange({ kind = "spell", id = 51 }) == nil, "no target: nothing to check")
 end
