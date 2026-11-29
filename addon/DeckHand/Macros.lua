@@ -520,6 +520,41 @@ local function conditionMenu(_, root)
     end
 end
 
+-- Choices: the ";"-separated parts of a line. The first whose conditions
+-- match is used.
+local function choiceMenu(_, root)
+    local line, info = curLine(), lineInfo(curLine())
+    if not line or not line.options then return end
+    local function isChoice(i) return st().option == i end
+    local function setChoice(i)
+        st().option, st().set = i, 1
+        E:Refresh()
+    end
+    for i, option in ipairs(line.options) do
+        local text = MM.DescribeOption(info.kind, option)
+        root:CreateRadio(string.format("Choice %d: %s", i, text ~= "" and text or "(empty)"), isChoice, setChoice, i)
+    end
+    root:CreateButton("Add a choice", function() E:AddOption() end)
+    if #line.options > 1 then root:CreateButton("Remove this choice", function() E:RemoveOption() end) end
+end
+
+-- Condition sets of the current choice: [...][...], any one matching.
+local function setMenu(_, root)
+    local option = curOption()
+    if not option then return end
+    local function isSet(i) return st().set == i end
+    local function pickSet(i)
+        st().set = i
+        E:Refresh()
+    end
+    for i, set in ipairs(option.sets) do
+        local text = (set.unit or #set.conds > 0) and MM.DescribeSet(set) or "[] (otherwise)"
+        root:CreateRadio(string.format("Set %d: %s", i, text), isSet, pickSet, i)
+    end
+    root:CreateButton("Add a condition set", function() E:AddSet() end)
+    if #option.sets > 0 then root:CreateButton("Remove this set", function() E:RemoveSet() end) end
+end
+
 local RESETS = { "", "target", "combat", "target/combat", "3", "5", "10", "30" }
 
 local function resetMenu(_, root)
@@ -648,7 +683,9 @@ function E:Build(parent)
     f.macroLabel:SetPoint("TOPLEFT", 16, -38)
     f.macro = dropdown(f, "DeckHandMacroChooser", 200, macroMenu)
     f.macro:SetPoint("LEFT", f.macroLabel, "RIGHT", 8, 0)
-    f.macro:SetDefaultText("New macro")
+    f.macro:SetSelectionText(function()
+        if st() and not st().index then return "New macro" end
+    end)
     f.delete = button(f, "Delete", 110, function() E:Delete() end, "DeckHandMacroDelete")
     f.delete:SetPoint("LEFT", f.macro, "RIGHT", 8, 0)
 
@@ -718,18 +755,18 @@ function E:Build(parent)
         f.lines[i] = b
     end
     local lineBtnY = -126 - LINES_SHOWN * 21 - 4
-    f.addLine = button(f, "Add line", 80, function() E:AddLine() end, "DeckHandMacroAddLine")
+    f.addLine = button(f, "Add", 46, function() E:AddLine() end, "DeckHandMacroAddLine")
     f.addLine:SetPoint("TOPLEFT", 16, lineBtnY)
-    f.up = button(f, "Up", 36, function() E:MoveLine(-1) end)
+    f.up = button(f, "Up", 40, function() E:MoveLine(-1) end)
     f.up:SetPoint("LEFT", f.addLine, "RIGHT", 4, 0)
-    f.down = button(f, "Dn", 36, function() E:MoveLine(1) end)
+    f.down = button(f, "Down", 50, function() E:MoveLine(1) end)
     f.down:SetPoint("LEFT", f.up, "RIGHT", 2, 0)
-    f.remove = button(f, "Remove", 50, function() E:RemoveLine() end)
+    f.remove = button(f, "Remove", 62, function() E:RemoveLine() end)
     f.remove:SetPoint("LEFT", f.down, "RIGHT", 2, 0)
 
     -- Line editor ------------------------------------------------------------
-    -- One row per part, labels in a column on the left and every control
-    -- starting at the same x, so the D-pad moves straight up and down.
+    -- One full-width control per row, labels on the left, so the D-pad
+    -- moves straight up and down (it only moves within 45 degrees).
     local x, cx, cw = 232, 292, 208
     local function rowLabel(text, y)
         local fs = label(f, text)
@@ -738,47 +775,56 @@ function E:Build(parent)
         fs:SetJustifyH("LEFT")
         return fs
     end
-    local function rowButtons(y, prev, nextFn, add, remove)
-        local b1 = button(f, "<", 26, prev)
-        b1:SetPoint("TOPLEFT", cx, y)
-        local b2 = button(f, ">", 26, nextFn)
-        b2:SetPoint("LEFT", b1, "RIGHT", 2, 0)
-        local b3 = button(f, "Add", 70, add)
-        b3:SetPoint("LEFT", b2, "RIGHT", 4, 0)
-        local b4 = button(f, "Remove", 78, remove)
-        b4:SetPoint("LEFT", b3, "RIGHT", 2, 0)
-        return b1, b2, b3, b4
-    end
+    local ROW = { cmd = -112, choice = -140, set = -168, on = -196, cond = -224, condText = -252,
+        pick = -278, arg = -306, extra = -332, reset = -358 }
 
-    f.cmdLabel = rowLabel("Command", -114)
+    f.cmdLabel = rowLabel("Command", ROW.cmd)
     f.cmd = dropdown(f, "DeckHandMacroCommand", cw, commandMenu)
-    f.cmd:SetPoint("TOPLEFT", cx, -112)
+    f.cmd:SetPoint("TOPLEFT", cx, ROW.cmd)
 
-    f.optionText = rowLabel("Option", -142)
-    f.optionText:SetFontObject("GameFontHighlightSmall")
-    f.optPrev, f.optNext, f.optAdd, f.optRemove = rowButtons(-140,
-        function() E:StepOption(-1) end, function() E:StepOption(1) end,
-        function() E:AddOption() end, function() E:RemoveOption() end)
+    f.choiceLabel = rowLabel("Choice", ROW.choice)
+    f.choice = DH.Choice.Create(f, "DeckHandMacroChoice", cw, choiceMenu, { "Choices",
+        "A line can try several choices in order, separated by ; in the macro. "
+        .. "The first one whose conditions match is used; one without conditions "
+        .. "always matches." })
+    f.choice:SetPoint("TOPLEFT", cx, ROW.choice)
+    f.choice:SetSelectionText(function()
+        local line = curLine()
+        return line and line.options and string.format("Choice %d of %d", st().option, #line.options)
+    end)
 
-    f.setText = rowLabel("Conditions", -166)
-    f.setText:SetFontObject("GameFontHighlightSmall")
-    f.setPrev, f.setNext, f.setAdd, f.setRemove = rowButtons(-164,
-        function() E:StepSet(-1) end, function() E:StepSet(1) end,
-        function() E:AddSet() end, function() E:RemoveSet() end)
+    f.setLabel = rowLabel("Set", ROW.set)
+    f.set = DH.Choice.Create(f, "DeckHandMacroSet", cw, setMenu, { "Condition sets",
+        "Each choice can have condition sets, [ ] in the macro. If any one set "
+        .. "matches, the choice is used. An empty set, [ ], always matches, so put "
+        .. "it last as the fallback. With no sets the choice always matches." })
+    f.set:SetPoint("TOPLEFT", cx, ROW.set)
+    f.set:SetSelectionText(function()
+        local option = curOption()
+        if not option then return nil end
+        local n, cur = #option.sets, option.sets[st().set]
+        if n == 0 then return "No conditions (always)" end
+        local always = cur and not cur.unit and #cur.conds == 0
+        return string.format("Set %d of %d%s", st().set, n, always and " (otherwise)" or "")
+    end)
 
-    f.onLabel = rowLabel("On", -192)
+    f.onLabel = rowLabel("On", ROW.on)
     f.unit = dropdown(f, "DeckHandMacroUnit", cw, unitMenu)
-    f.unit:SetPoint("TOPLEFT", cx, -190)
+    f.unit:SetPoint("TOPLEFT", cx, ROW.on)
 
-    f.ifLabel = rowLabel("If", -220)
+    f.ifLabel = rowLabel("If", ROW.cond)
     f.conds = dropdown(f, "DeckHandMacroConditions", cw, conditionMenu)
-    f.conds:SetPoint("TOPLEFT", cx, -218)
-    f.conds:SetDefaultText("Conditions")
+    f.conds:SetPoint("TOPLEFT", cx, ROW.cond)
+    f.conds:SetSelectionText(function()
+        local set = curSet()
+        local n = set and #set.conds or 0
+        return n == 0 and "Conditions" or (n == 1 and "1 condition" or (n .. " conditions"))
+    end)
     f.condText = editbox(f, "DeckHandMacroConditionText", cw - 6, function(text) E:SetConditionText(text) end)
-    f.condText:SetPoint("TOPLEFT", cx + 6, -248)
+    f.condText:SetPoint("TOPLEFT", cx + 6, ROW.condText)
 
-    f.argLabel = rowLabel("Spell", -274)
-    f.pick = button(f, "Choose...", 100, function()
+    f.argLabel = rowLabel("Spell", ROW.pick)
+    f.pick = button(f, "Choose...", cw, function()
         local info = lineInfo(curLine())
         if info and (info.kind == "sequence" or info.kind == "list") then
             E:OpenPicker(function(name) E:AddToList(name) end)
@@ -786,17 +832,17 @@ function E:Build(parent)
             E:OpenPicker(function(name) E:SetArg(name) end)
         end
     end, "DeckHandMacroPick")
-    f.pick:SetPoint("TOPLEFT", cx, -272)
-    f.listRemove = button(f, "Remove last", 104, function() E:RemoveFromList() end)
-    f.listRemove:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
+    f.pick:SetPoint("TOPLEFT", cx, ROW.pick)
     f.arg = editbox(f, "DeckHandMacroArg", cw - 6, function(text) E:SetArg(text, true) end)
-    f.arg:SetPoint("TOPLEFT", cx + 6, -300)
+    f.arg:SetPoint("TOPLEFT", cx + 6, ROW.arg)
     f.listText = label(f, "", "GameFontHighlightSmall")
-    f.listText:SetPoint("TOPLEFT", cx, -302)
+    f.listText:SetPoint("TOPLEFT", cx, ROW.arg - 2)
     f.listText:SetWidth(cw)
     f.listText:SetJustifyH("LEFT")
+    f.listRemove = button(f, "Remove last spell", cw, function() E:RemoveFromList() end, "DeckHandMacroListRemove")
+    f.listRemove:SetPoint("TOPLEFT", cx, ROW.extra)
     f.reset = dropdown(f, "DeckHandMacroReset", cw, resetMenu)
-    f.reset:SetPoint("TOPLEFT", cx, -326)
+    f.reset:SetPoint("TOPLEFT", cx, ROW.reset)
 
     -- Preview and actions ----------------------------------------------------
     f.preview = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
@@ -846,7 +892,6 @@ function E:Refresh()
     if not f or not s then return end
 
     f.macro:GenerateMenu()
-    if not s.index then f.macro:OverrideText("New macro") end
     f.delete:SetShown(s.index ~= nil)
     f.icon.tex:SetTexture(s.icon or QUESTION_MARK)
     if not f.name:HasFocus() then f.name:SetText(s.name or "") end
@@ -887,28 +932,16 @@ function E:Refresh()
 
     local conditional = hasLine and not line.raw and info and info.kind ~= "text"
     local option = conditional and curOption() or nil
-    for _, w in ipairs({ f.optionText, f.optPrev, f.optNext, f.optAdd, f.optRemove,
-        f.setText, f.setPrev, f.setNext, f.setAdd, f.setRemove,
+    for _, w in ipairs({ f.choiceLabel, f.choice, f.setLabel, f.set,
         f.onLabel, f.unit, f.ifLabel, f.conds, f.condText }) do
         w:SetShown(conditional)
     end
     if conditional then
-        f.optionText:SetText(string.format("Option %d/%d", s.option, #line.options))
-        f.optPrev:SetEnabled(s.option > 1)
-        f.optNext:SetEnabled(s.option < #line.options)
-        f.optRemove:SetEnabled(#line.options > 1)
-        local nsets = #option.sets
-        local cur = option.sets[s.set]
-        local always = cur and not cur.unit and #cur.conds == 0
-        f.setText:SetText(nsets == 0 and "No sets"
-            or string.format("Set %d/%d%s", s.set, nsets, always and " (else)" or ""))
-        f.setPrev:SetEnabled(s.set > 1)
-        f.setNext:SetEnabled(s.set < nsets)
-        f.setRemove:SetEnabled(nsets > 0)
+        f.choice:GenerateMenu()
+        f.set:GenerateMenu()
         f.unit:GenerateMenu()
         local set = curSet()
-        local n = set and #set.conds or 0
-        f.conds:OverrideText(n == 0 and "Conditions" or (n == 1 and "1 condition" or (n .. " conditions")))
+        f.conds:GenerateMenu()
         if not f.condText:HasFocus() then
             f.condText:SetText(set and table.concat(set.conds, ",") or "")
         end

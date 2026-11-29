@@ -1093,6 +1093,37 @@ tests["the settings page and /dh macros open the macro editor"] = function()
     assert(_G.DeckHandMacroPane:IsShown() and DeckHand.GripSetup:IsShown())
 end
 
+tests["macro editor: choices and sets are lists; empty choices are left out"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    E():SetShowTooltip(false)
+    tap(_G.DeckHandMacroAddLine)
+    E():SetArg("Fireball")
+    E():AddOption()                                     -- empty choice: not written
+    E():AddOption()
+    assert(E():Body() == "/cast Fireball", E():Body())
+    assert(_G.DeckHandMacroChoice.Text.text == "Choice 3 of 3")
+    E():SetCondition("harm", "yes")
+    E():SetArg("Frostbolt")
+    assert(E():Body() == "/cast Fireball; [harm] Frostbolt", E():Body())
+    -- the choice list: one row per choice plus add/remove
+    tap(_G.DeckHandMacroChoice)
+    assert(_G.DeckHandChoiceRow1.item.text == "Choice 1: Fireball")
+    assert(_G.DeckHandChoiceRow2.item.text == "Choice 2: (empty)")
+    tap(_G.DeckHandChoiceRow2)
+    assert(E().state.option == 2)
+    tap(_G.DeckHandMacroChoice)
+    tap(_G.DeckHandChoiceRow5)                          -- "Remove this choice"
+    assert(#E().state.macro.lines[1].options == 2 and E():Body() == "/cast Fireball; [harm] Frostbolt")
+    -- the set list
+    E().state.option = 2
+    tap(_G.DeckHandMacroSet)
+    assert(_G.DeckHandChoiceRow1.item.text == "Set 1: [harm]")
+    tap(_G.DeckHandChoiceRow2)                          -- "Add a condition set"
+    assert(E():Body() == "/cast Fireball; [harm][] Frostbolt", E():Body())
+    assert(_G.DeckHandMacroSet.Text.text == "Set 2 of 2 (otherwise)")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
@@ -1117,7 +1148,8 @@ tests["settings page is registered under AddOns"] = function()
         assert(setting(name).kind, name .. " has no control")
     end
     assert(#wow.buttons == 1)
-    assert(wow.subcategories[1].name == "Macros" and setting("MACROS_SHOWN").kind == "checkbox")
+    assert(wow.addonCategories[2].name == "DeckHand Macros", "its own entry, no [+] to expand")
+    assert(setting("MACROS_SHOWN").kind == "checkbox")
 end
 
 tests["grip setup and the macro editor open on their own tabs"] = function()

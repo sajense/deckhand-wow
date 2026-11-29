@@ -281,6 +281,13 @@ local function serializeOption(kind, option)
     return head .. arg
 end
 
+function M.DescribeOption(kind, option) return serializeOption(kind, option) end
+function M.DescribeSet(set) return serializeSet(set) end
+
+local function isEmpty(option)
+    return #option.sets == 0 and (option.arg or "") == "" and #(option.list or {}) == 0
+end
+
 -- force: build from the structure even if the line wasn't edited.
 function M.SerializeLine(line, force)
     if line.raw then return line.raw end
@@ -290,7 +297,12 @@ function M.SerializeLine(line, force)
         return line.text ~= "" and (line.cmd .. " " .. line.text) or line.cmd
     end
     local parts = {}
-    for _, option in ipairs(line.options or {}) do parts[#parts + 1] = serializeOption(info.kind, option) end
+    -- An empty choice (just added, nothing picked yet) is left out.
+    for _, option in ipairs(line.options or {}) do
+        if not (isEmpty(option) and #line.options > 1) then
+            parts[#parts + 1] = serializeOption(info.kind, option)
+        end
+    end
     local rest = table.concat(parts, "; ")
     return rest ~= "" and (line.cmd .. " " .. rest) or line.cmd
 end
