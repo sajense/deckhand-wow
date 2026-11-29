@@ -1,0 +1,271 @@
+-- DeckHand: dropdown-style choosers.
+--
+-- Look like Blizzard's dropdowns (the same textholder, arrow, list
+-- background and radio art) but are DeckHand's own frames. Blizzard's menu
+-- system can't be opened from add-on code in Forever's gamepad mode: the
+-- menu sets up gamepad bindings, which then run tainted and get
+-- Blizzard's own crossbar blocked (SetPreferredGamepadInteractTarget), and
+-- the D-pad never moves into the menu. These lists open as gamepad popups
+-- through the same taint-safe entry point the rank flyout uses, so the D-pad
+-- goes straight into them and B closes them.
+--
+-- The menu content is described with the same calls as Blizzard's
+-- (root:CreateRadio / CreateButton / CreateTitle), so a generator written
+-- for a Blizzard dropdown works here unchanged.
+
+local _, DH = ...
+local C = {}
+DH.Choice = C
+
+local ROWS = 14
+local ROW_H = 20
+local REFRESH = 2   -- MenuResponse.Refresh: keep the list open
+
+-- --------------------------------------------------------------------------
+-- Recording a menu description
+-- --------------------------------------------------------------------------
+
+local Desc = {}
+Desc.__index = Desc
+
+local function newDesc() return setmetatable({ items = {} }, Desc) end
+
+function Desc:CreateRadio(text, isSelected, setSelected, data)
+    local item = { kind = "radio", text = text, isSelected = isSelected, setSelected = setSelected, data = data }
+    self.items[#self.items + 1] = item
+    return item
+end
+
+function Desc:CreateButton(text, onClick)
+    local item = newDesc()
+    item.kind, item.text, item.onClick = "button", text, onClick
+    self.items[#self.items + 1] = item
+    return item
+end
+
+function Desc:CreateTitle(text)
+    self.items[#self.items + 1] = { kind = "title", text = text }
+end
+
+local function selectedText(desc)
+    for _, item in ipairs(desc.items) do
+        if item.kind == "radio" and item.isSelected(item.data) then return item.text end
+        if item.kind == "button" then
+            local t = selectedText(item)
+            if t then return t end
+        end
+    end
+end
+
+-- --------------------------------------------------------------------------
+-- The list popup (one, shared)
+-- --------------------------------------------------------------------------
+
+local function popupFocus(frame, shown)
+    if DH.GripSetup then DH.GripSetup:GamepadPopup(frame, shown) end
+end
+
+local function buildList()
+    local p = CreateFrame("Frame", "DeckHandChoiceList", UIParent)
+    p:SetFrameStrata("FULLSCREEN_DIALOG")
+    p:SetClampedToScreen(true)
+    p:EnableMouse(true)
+    p:Hide()
+    p.bg = p:CreateTexture(nil, "BACKGROUND")
+    p.bg:SetAtlas("common-dropdown-bg")
+    p.bg:SetPoint("TOPLEFT", -10, 3)
+    p.bg:SetPoint("BOTTOMRIGHT", 10, -3)
+    p.bg:SetAlpha(0.925)
+    -- B closes the list (gamepad navigation clicks a window's CloseButton).
+    p.CloseButton = CreateFrame("Button", "DeckHandChoiceListClose", p, "UIPanelCloseButton")
+    p.CloseButton:SetPoint("TOPRIGHT", 6, 6)
+    p.CloseButton:SetScale(0.7)
+    p.CloseButton:SetScript("OnClick", function() C:Close() end)
+    p.rows = {}
+    for i = 1, ROWS do
+        local r = CreateFrame("Button", "DeckHandChoiceRow" .. i, p)
+        r:SetHeight(ROW_H)
+        r:SetPoint("TOPLEFT", 4, -6 - (i - 1) * ROW_H)
+        r:SetPoint("TOPRIGHT", -4, -6 - (i - 1) * ROW_H)
+        r:SetHighlightAtlas("common-dropdown-customize-mouseover")
+        r.radio = r:CreateTexture(nil, "ARTWORK")
+        r.radio:SetAtlas("common-dropdown-tickradial", true)
+        r.radio:SetPoint("LEFT", 0, 0)
+        r.check = r:CreateTexture(nil, "OVERLAY")
+        r.check:SetAtlas("common-dropdown-icon-radialtick-yellow", true)
+        r.check:SetPoint("CENTER", r.radio, "CENTER")
+        r.arrow = r:CreateTexture(nil, "ARTWORK")
+        r.arrow:SetAtlas("common-dropdown-icon-next", true)
+        r.arrow:SetPoint("RIGHT", -2, 0)
+        r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.text:SetPoint("LEFT", 20, 0)
+        r.text:SetPoint("RIGHT", -16, 0)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetWordWrap(false)
+        r:SetScript("OnClick", function(row) C:Activate(row.item) end)
+        p.rows[i] = r
+    end
+    p:HookScript("OnHide", function(frame)
+        popupFocus(frame, false)
+        if not C.reopening then C.owner, C.stack = nil, nil end
+    end)
+    C.list = p
+    return p
+end
+
+-- Rows for the current level: "Back" in submenus, then items, paged.
+local function rowsFor(desc, page, nested)
+    local items = {}
+    if nested then items[1] = { kind = "back", text = "Back" } end
+    for _, item in ipairs(desc.items) do items[#items + 1] = item end
+    local per = ROWS
+    if #items > ROWS then per = ROWS - 2 end
+    local pages = math.max(1, math.ceil(#items / per))
+    page = math.max(1, math.min(pages, page))
+    local out = {}
+    if pages > 1 and page > 1 then out[#out + 1] = { kind = "page", text = "Previous", delta = -1 } end
+    for i = (page - 1) * per + 1, math.min(#items, page * per) do out[#out + 1] = items[i] end
+    if pages > 1 and page < pages then out[#out + 1] = { kind = "page", text = "More", delta = 1 } end
+    return out, page
+end
+
+function C:Draw()
+    local p, level = self.list, self.stack[#self.stack]
+    local rows
+    rows, level.page = rowsFor(level.desc, level.page or 1, #self.stack > 1)
+    for i, r in ipairs(p.rows) do
+        local item = rows[i]
+        r.item = item
+        r:SetShown(item ~= nil)
+        if item then
+            local isRadio = item.kind == "radio"
+            r.radio:SetShown(isRadio)
+            r.check:SetShown(isRadio and item.isSelected(item.data) and true or false)
+            r.arrow:SetShown(item.kind == "button" and #item.items > 0)
+            r.text:SetFontObject(item.kind == "title" and "GameFontNormalSmall" or "GameFontHighlightSmall")
+            local text = item.text
+            if item.kind == "back" or (item.kind == "page" and item.delta < 0) then text = "< " .. text end
+            if item.kind == "page" and item.delta > 0 then text = text .. " >" end
+            r.text:SetText(text)
+            r:SetEnabled(item.kind ~= "title")
+        end
+    end
+    p:SetSize(math.max(self.owner:GetWidth(), 160), 12 + #rows * ROW_H)
+end
+
+-- Show (or re-show) the list so gamepad focus lands on its first row.
+function C:Present()
+    local p = self.list
+    if p:IsShown() then
+        self.reopening = true
+        p:Hide()
+        self.reopening = nil
+    end
+    self:Draw()
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", self.owner, "BOTTOMLEFT", 0, -2)
+    p:Show()
+    popupFocus(p, true)
+end
+
+function C:Open(owner)
+    if not self.list then buildList() end
+    if self.owner == owner and self.list:IsShown() then
+        self:Close()
+        return
+    end
+    local root = newDesc()
+    if owner.menuGen then owner.menuGen(owner, root) end
+    self.owner = owner
+    self.stack = { { desc = root, page = 1 } }
+    self:Present()
+end
+
+function C:Close()
+    if self.list and self.list:IsShown() then self.list:Hide() end
+    self.owner, self.stack = nil, nil
+end
+
+function C:IsOpen()
+    return self.list ~= nil and self.list:IsShown()
+end
+
+function C:Activate(item)
+    if not item or not self.stack then return end
+    local owner = self.owner
+    if item.kind == "back" then
+        table.remove(self.stack)
+        self:Present()
+    elseif item.kind == "page" then
+        local level = self.stack[#self.stack]
+        level.page = level.page + item.delta
+        self:Present()
+    elseif item.kind == "button" and #item.items > 0 then
+        self.stack[#self.stack + 1] = { desc = item, page = 1 }
+        self:Present()
+    elseif item.kind == "button" then
+        self:Close()
+        if item.onClick then item.onClick() end
+        owner:GenerateMenu()
+    elseif item.kind == "radio" then
+        local response = item.setSelected(item.data)
+        if response == REFRESH then
+            owner:GenerateMenu()
+            self:Draw()
+        else
+            self:Close()
+            owner:GenerateMenu()
+        end
+    end
+end
+
+-- --------------------------------------------------------------------------
+-- The chooser button (looks like WowStyle1DropdownTemplate)
+-- --------------------------------------------------------------------------
+
+local Chooser = {}
+
+function Chooser:SetupMenu(generator)
+    self.menuGen = generator
+    self:GenerateMenu()
+end
+
+function Chooser:GenerateMenu()
+    local root = newDesc()
+    if self.menuGen then self.menuGen(self, root) end
+    self.override = nil
+    self.Text:SetText(selectedText(root) or self.defaultText or "")
+end
+
+function Chooser:SetDefaultText(text)
+    self.defaultText = text
+    self:GenerateMenu()
+end
+
+function Chooser:OverrideText(text)
+    self.override = text
+    self.Text:SetText(text)
+end
+
+function C.Create(parent, name, width, generator)
+    local b = CreateFrame("Button", name, parent)
+    b:SetSize(width, 25)
+    b.Background = b:CreateTexture(nil, "BACKGROUND")
+    b.Background:SetAtlas("common-dropdown-textholder")
+    b.Background:SetPoint("TOPLEFT", -8, 7)
+    b.Background:SetPoint("BOTTOMRIGHT", 8, -9)
+    b.Arrow = b:CreateTexture(nil, "OVERLAY")
+    b.Arrow:SetAtlas("common-dropdown-a-button", true)
+    b.Arrow:SetPoint("RIGHT", 1, -3)
+    b.Text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.Text:SetPoint("LEFT", 8, 0)
+    b.Text:SetPoint("RIGHT", b.Arrow, "LEFT", 0, 0)
+    b.Text:SetJustifyH("LEFT")
+    b.Text:SetWordWrap(false)
+    for k, fn in pairs(Chooser) do b[k] = fn end
+    b:SetScript("OnEnter", function(btn) btn.Arrow:SetAtlas("common-dropdown-a-button-hover", true) end)
+    b:SetScript("OnLeave", function(btn) btn.Arrow:SetAtlas("common-dropdown-a-button", true) end)
+    b:SetScript("OnClick", function(btn) C:Open(btn) end)
+    b:SetupMenu(generator)
+    return b
+end

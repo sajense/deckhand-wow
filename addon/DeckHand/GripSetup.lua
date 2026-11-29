@@ -376,10 +376,8 @@ function S:Build()
     -- Spell list --------------------------------------------------------------
     local listLeft = gridW + 36
     -- Blizzard's own dropdown (gamepad-friendly, like the options menus).
-    f.category = CreateFrame("DropdownButton", "DeckHandGripSetupCategory", pane, "WowStyle1DropdownTemplate")
-    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 32)
-    f.category:SetWidth(listW)
-    f.category:SetupMenu(function(_, root)
+    -- A chooser that looks like Blizzard's dropdown (see Choice.lua).
+    f.category = DH.Choice.Create(pane, "DeckHandGripSetupCategory", listW, function(_, root)
         for _, c in ipairs(S.CATEGORIES) do
             root:CreateRadio(c.label,
                 function(key) return S.category == key end,
@@ -387,6 +385,7 @@ function S:Build()
                 c.key)
         end
     end)
+    f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 32)
 
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
@@ -444,6 +443,11 @@ function S:BuildRankPicker()
     p.bg = p:CreateTexture(nil, "BACKGROUND")
     p.bg:SetColorTexture(0, 0, 0, 0.75)
     p.bg:SetAllPoints()
+    -- B closes the row (gamepad navigation clicks a popup's CloseButton).
+    p.CloseButton = CreateFrame("Button", "DeckHandGripRankPickerClose", p, "UIPanelCloseButton")
+    p.CloseButton:SetPoint("TOPRIGHT", p, "TOPRIGHT", 10, 10)
+    p.CloseButton:SetScale(0.6)
+    p.CloseButton:SetScript("OnClick", function() S:HideRankPicker() end)
     p.buttons = {}
     for i = 1, MAX_RANKS do
         local b = CreateFrame("Button", "DeckHandGripRankPickerButton" .. i, p)
@@ -629,6 +633,7 @@ end
 
 -- Closing with the window's X button.
 function S:OnClosed()
+    DH.Choice:Close()
     if self.pending then
         self.pending = nil
         self:UpdateTitle()
@@ -659,11 +664,18 @@ function S:SelectTab(id)
     self.tab = id
     PanelTemplates_SetTab(f, id)
     self:HideRankPicker()
+    DH.Choice:Close()
     if f.picker then f.picker:Hide() end
     f.gripsPane:SetShown(id == 1)
     if id == 2 then DH.MacroEditor:Build(f) end
     DH.MacroEditor:SetShown(id == 2)
     if id == 1 then self:Refresh() end
+end
+
+-- Open the window on a tab (from the settings page or /dh macros).
+function S:ShowTab(id)
+    self.tab = id
+    if self:IsShown() then self:SelectTab(id) else self:SetShown(true) end
 end
 
 -- From the macro editor: show the Grips tab with this ready to place.
@@ -688,14 +700,15 @@ function S:BuildPicker()
     p:EnableMouse(true)
     p:Hide()
     p:SetTitle("Choose")
-    p.category = CreateFrame("DropdownButton", "DeckHandPickerCategory", p, "WowStyle1DropdownTemplate")
-    p.category:SetPoint("TOPLEFT", 12, -28)
-    p.category:SetWidth(PICK_COLS * (LIST_ICON + 4))
-    p.category:SetupMenu(function(_, root)
+    p.category = DH.Choice.Create(p, "DeckHandPickerCategory", PICK_COLS * (LIST_ICON + 4), function(_, root)
         for _, c in ipairs({ { key = "spell", label = "Spells" }, { key = "item", label = "Bag items" } }) do
             root:CreateRadio(c.label, function(k) return p.kind == k end, function(k) S:PickerList(k) end, c.key)
         end
     end)
+    p.category:SetPoint("TOPLEFT", 12, -28)
+    p.CloseButton = CreateFrame("Button", "DeckHandPickerClose", p, "UIPanelCloseButton")
+    p.CloseButton:SetPoint("TOPRIGHT", 2, 2)
+    p.CloseButton:SetScript("OnClick", function() p:Hide() end)
     p.buttons = {}
     for i = 1, PICK_COLS * PICK_ROWS do
         local col, row = (i - 1) % PICK_COLS, math.floor((i - 1) / PICK_COLS)
