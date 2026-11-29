@@ -682,7 +682,7 @@ function S:BuildPicker()
     p:SetFrameStrata("FULLSCREEN")
     p:EnableMouse(true)
     p:Hide()
-    if p.TitleContainer and p.TitleContainer.TitleText then p.TitleContainer.TitleText:SetText("Choose") end
+    p:SetTitle("Choose")
     p.category = CreateFrame("DropdownButton", "DeckHandPickerCategory", p, "WowStyle1DropdownTemplate")
     p.category:SetPoint("TOPLEFT", 12, -28)
     p.category:SetWidth(PICK_COLS * (LIST_ICON + 4))

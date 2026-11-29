@@ -236,7 +236,8 @@ function M.Parse(body)
     local lines = split((body or ""):gsub("\r", "") .. "", "\n")
     if #lines == 1 and lines[1] == "" then lines = {} end
     local first = lines[1]
-    local show, showArg = first and first:match("^%s*(#show%a*)%s*(.-)%s*$")
+    local show, showArg
+    if first then show, showArg = first:match("^%s*(#show%a*)%s*(.-)%s*$") end
     if show and (show:lower() == "#showtooltip" or show:lower() == "#show") then
         macro.show = { kind = show:lower(), arg = showArg, original = first }
         table.remove(lines, 1)

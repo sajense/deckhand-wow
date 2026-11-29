@@ -506,7 +506,7 @@ function E:BuildIconPicker()
     p:SetFrameStrata("FULLSCREEN_DIALOG")
     p:EnableMouse(true)
     p:Hide()
-    if p.TitleContainer and p.TitleContainer.TitleText then p.TitleContainer.TitleText:SetText("Choose an icon") end
+    p:SetTitle("Choose an icon")
     p.buttons = {}
     for i = 1, ICON_COLS * ICON_ROWS do
         local col, row = (i - 1) % ICON_COLS, math.floor((i - 1) / ICON_COLS)
