@@ -1153,6 +1153,50 @@ tests["B closes lists and pop-ups through the navigation close handler"] = funct
     assert(_G.DeckHandChoiceListClose == nil, "no close button for the D-pad to land on")
 end
 
+tests["macro length counts letters, not bytes"] = function()
+    boot(DEFAULT_CVARS)
+    assert(DeckHand.MacroModel.Length("/say Hjælp på vej") == 17)
+    openMacros()
+    E():SetShowTooltip(false)
+    tap(_G.DeckHandMacroAddLine)
+    E():SetCommand("/say")
+    E():SetArg(string.rep("æ", 240), true)            -- 245 letters, 485 bytes
+    assert(E():Save() == true, "fits: the limit is letters")
+end
+
+tests["icons chosen by name are saved by name"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    E():OpenIconPicker()
+    local named
+    for _ = 1, 5 do
+        for i = 1, 40 do
+            local b = _G["DeckHandMacroIcon" .. i]
+            if b and b:IsShown() and b.iconID == "INV_Misc_Bag_08" then named = b end
+        end
+        if named then break end
+        E():IconPage(1)
+    end
+    assert(named and named.icon.texture == "Interface\\Icons\\INV_Misc_Bag_08", "shown from Interface\\Icons")
+    tap(named)
+    tap(_G.DeckHandMacroAddLine)
+    E():SetArg("Fireball")
+    tap(_G.DeckHandMacroSave)
+    assert(wow.created.icon == "INV_Misc_Bag_08", tostring(wow.created.icon))
+end
+
+tests["a macro the game refuses to save is reported, not an error"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    E():SetArg("Fireball")
+    local real = _G.CreateMacro
+    _G.CreateMacro = function() error("Too many macros") end
+    assert(E():Save() == false)
+    assert(wow.output[#wow.output]:find("didn't save", 1, true))
+    _G.CreateMacro = real
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

@@ -350,8 +350,8 @@ function E:Save()
         return false
     end
     local body = self:Body()
-    if #body > MM.MAX_CHARS then
-        DH:Print("the macro is %d characters; the limit is %d", #body, MM.MAX_CHARS)
+    if MM.Length(body) > MM.MAX_CHARS then
+        DH:Print("the macro is %d characters; the limit is %d", MM.Length(body), MM.MAX_CHARS)
         return false
     end
     local name = s.name ~= "" and s.name or "DeckHand"
@@ -372,11 +372,17 @@ function E:Save()
         DeleteMacro(index)        -- moving between account and character
         index = nil
     end
+    local ok, result
     if index then
-        index = EditMacro(index, name, s.icon, body)
+        ok, result = pcall(EditMacro, index, name, s.icon, body)
     else
-        index = CreateMacro(name, s.icon, body, s.perChar)
+        ok, result = pcall(CreateMacro, name, s.icon, body, s.perChar)
     end
+    if not ok or not result then
+        DH:Print("the game didn't save the macro%s", ok and "" or (": " .. tostring(result)))
+        return false
+    end
+    index = result
     s.index, s.name, s.savedName, s.dirty = index, name, name, false
     for _, line in ipairs(s.macro.lines) do
         line.original, line.dirty = MM.SerializeLine(line), nil
@@ -636,6 +642,12 @@ end
 
 -- "?" first, then your spells' icons, then every macro icon. Built into
 -- DeckHand's own table (Blizzard's shared icon cache is left alone).
+-- File IDs show as they are; icon names live in Interface\Icons.
+function E.IconTexture(icon)
+    if type(icon) == "string" and not icon:find("[/\\]") then return "Interface\\Icons\\" .. icon end
+    return icon
+end
+
 function E:IconList()
     local list, seen = { QUESTION_MARK }, { [QUESTION_MARK] = true }
     local function add(icon)
@@ -648,7 +660,7 @@ function E:IconList()
     local all = {}
     GetMacroIcons(all)
     for _, icon in ipairs(all) do
-        add(tonumber(icon) or ("Interface\\Icons\\" .. icon))
+        add(tonumber(icon) or icon)
     end
     return list
 end
@@ -662,7 +674,9 @@ function E:IconPage(delta)
         local index = (self.iconPage - 1) * per + i
         local icon = self.icons[index]
         b.iconID = icon
-        b.icon:SetTexture(icon)
+        -- Icon names show from Interface\Icons; they're saved by name, as
+        -- CreateMacro/EditMacro don't accept a path.
+        b.icon:SetTexture(E.IconTexture(icon))
         b:SetShown(icon ~= nil)
     end
     p.page:SetText(string.format("%d / %d", self.iconPage, pages))
@@ -904,14 +918,15 @@ function E:RefreshPreview()
     if not f then return end
     local body = self:Body()
     f.previewText:SetText(body ~= "" and body or "|cff808080(empty macro)|r")
-    local over = #body > MM.MAX_CHARS
+    local length = MM.Length(body)
+    local over = length > MM.MAX_CHARS
     -- A line that doesn't start with / or # is said in chat when the macro runs.
     local chatty = 0
     for _, text in ipairs(self.state.macro.lines) do
         local t = MM.SerializeLine(text)
         if not t:match("^%s*[/#]") then chatty = chatty + 1 end
     end
-    f.count:SetText(string.format("%s%d / %d|r%s", over and "|cffff4040" or "|cffffffff", #body, MM.MAX_CHARS,
+    f.count:SetText(string.format("%s%d / %d|r%s", over and "|cffff4040" or "|cffffffff", length, MM.MAX_CHARS,
         chatty > 0 and "  |cffffd100a line without / is said in chat|r" or ""))
     f.save:SetEnabled(not over)
 end
@@ -922,7 +937,7 @@ function E:Refresh()
 
     f.macro:GenerateMenu()
     f.delete:SetShown(s.index ~= nil)
-    f.icon.tex:SetTexture(s.icon or QUESTION_MARK)
+    f.icon.tex:SetTexture(E.IconTexture(s.icon or QUESTION_MARK))
     if not f.name:HasFocus() then f.name:SetText(s.name or "") end
     f.scope:GenerateMenu()
     f.show:SetChecked(s.macro.show ~= nil)
