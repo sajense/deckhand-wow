@@ -61,6 +61,8 @@ local function newRegion(kind)
     end
     function methods:EnableMouse(v) self.mouse = v end
     function methods:SetText(t) self.text = t end
+    function methods:SetupMenu(fn) self.menuGen = fn end
+    function methods:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
     function methods:SetTextColor(red, green, blue, alpha) self.color = { red, green, blue, alpha } end
     function methods:CreateFontString()
         return newRegion("FontString")
@@ -255,6 +257,7 @@ function M.install(env)
     env.Enum = {
         SpellBookSpellBank = { Player = 0, Pet = 1 },
         SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
+        BagIndex = { Backpack = 0, ReagentBag = 5 },
     }
     -- A spellbook: line 1 = General (3 spells, one passive), line 2 = class
     -- (40 spells, for paging), line 3 hidden, line 4 off-spec.
@@ -325,18 +328,37 @@ function M.install(env)
         GetSpellInfo = function(id) return { spellID = id, castTime = 1500 } end,
         GetSpellCooldownDuration = function(id) return M.cooldowns[id] end,
         GetSpellCooldown = function() return nil end,
+        IsSpellUsable = function(id) return not M.oom, M.oom == id end,
         PickupSpell = function(id) M.cursor = { "spell", 1, "spell", id } end,
     }
+    -- Bags: M.bags[bag][slot] = itemID; M.itemCounts[id] = n;
+    -- items listed in M.useItems have an on-use spell.
+    M.bags = { [0] = { 118, 6948, 2589 } }
+    M.itemCounts = { [118] = 3, [6948] = 1, [2589] = 20 }
+    M.useItems = { [118] = true, [6948] = true }
+    M.consumable = { [118] = true }
+    env.C_Container = {
+        GetContainerNumSlots = function(bag) return M.bags[bag] and #M.bags[bag] or 0 end,
+        GetContainerItemID = function(bag, slot) return M.bags[bag] and M.bags[bag][slot] end,
+        GetContainerItemInfo = function(bag, slot)
+            local id = M.bags[bag] and M.bags[bag][slot]
+            return id and { itemID = id, iconFileID = "bag-icon-" .. id, itemName = "Item " .. id }
+        end,
+    }
     env.C_Item = {
-        GetItemIconByID = function(id) return "item-icon-" .. id end,
+        GetItemIconByID = function(id) if M.itemCounts[id] ~= 0 then return "item-icon-" .. id end end,
         GetItemNameByID = function(id) return "Item " .. id end,
         PickupItem = function(id) M.cursor = { "item", id } end,
+        GetItemSpell = function(id) if M.useItems[id] then return "Use", 1 end end,
+        IsConsumableItem = function(id) return M.consumable[id] or false end,
+        GetItemCount = function(id) return M.itemCounts[id] or 0 end,
+        IsUsableItem = function(id) return (M.itemCounts[id] or 0) > 0, false end,
     }
     -- Macros: index -> name (M.macros overrides the default "macroN").
     M.macros = {}
     env.GetMacroInfo = function(i)
         local name = M.macros[i] or ("macro" .. i)
-        return name, "macro-icon-" .. i
+        return name, "macro-icon-" .. i, "/cast " .. name
     end
     env.GetNumMacros = function() return 10, 5 end
     env.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }

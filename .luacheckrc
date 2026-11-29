@@ -32,6 +32,7 @@ files["addon/DeckHand"] = {
         "GetMacroInfo",
         "GetNumMacros",
         "C_Timer",
+        "C_Container",
         "Constants",
         "InCombatLockdown",
         "MinimalSliderWithSteppersMixin",
@@ -48,5 +49,5 @@ files["addon/DeckHand"] = {
 
 files["addon/tests"] = {
     globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
-    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "C_GamePad", "UIParent", "CreateFrame" },
+    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "DeckHandGripSetupCategory", "C_GamePad", "UIParent", "CreateFrame" },
 }
