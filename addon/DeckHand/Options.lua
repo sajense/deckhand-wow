@@ -12,6 +12,7 @@ local function var(name) return VAR_PREFIX .. name end
 function O.Refresh()
     Settings.NotifyUpdate(var("GRIPS_ENABLED"))
     Settings.NotifyUpdate(var("GRIPS_SETUP"))
+    Settings.NotifyUpdate(var("MACROS_SHOWN"))
     Settings.NotifyUpdate(var("TESTER_SHOWN"))
     Settings.NotifyUpdate(var("TESTER_LOCKED"))
 end
@@ -41,17 +42,18 @@ function O:Build()
         .. "both while pressing a grip for its other layers. Needs DeckHand's "
         .. "Steam Input template (installed from the DeckHand Decky plugin).")
 
-    checkbox(category, "GRIPS_SETUP", "Show DeckHand window", false,
-        function() return DH.GripSetup:IsShown() end,
-        function(value) DH.GripSetup:SetShown(value) end,
-        "The DeckHand window has two tabs at the bottom. Grips: all 16 grip "
-        .. "slots next to your spells, macros and bag items. Macros: create and "
-        .. "edit macros with the D-pad.")
-
-    local macros = CreateSettingsButtonInitializer("", "Open macro editor",
-        function() DH.GripSetup:ShowTab(2) end,
-        "Opens the DeckHand window on its Macros tab.", true)
-    SettingsPanel:GetLayout(category):AddInitializer(macros)
+    -- Each opens the DeckHand window on its own tab.
+    local function windowOn(tab)
+        return function() return DH.GripSetup:IsShown() and DH.GripSetup.tab == tab end,
+            function(value)
+                if value then DH.GripSetup:ShowTab(tab) else DH.GripSetup:SetShown(false) end
+                O.Refresh()
+            end
+    end
+    local gripsGet, gripsSet = windowOn(1)
+    checkbox(category, "GRIPS_SETUP", "Show grip setup", false, gripsGet, gripsSet,
+        "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT) next "
+        .. "to your spells, macros and bag items. Pick a slot, then what goes there.")
 
     local function slider(key, label, default, min, max, step, field, fmt, tooltip)
         local setting = Settings.RegisterProxySetting(category, var(key),
@@ -107,6 +109,15 @@ function O:Build()
         function() T:ResetPosition() end,
         "Move the grip tester back to its default spot.", true)
     SettingsPanel:GetLayout(category):AddInitializer(reset)
+
+    -- Macros: their own section under DeckHand.
+    local macros = Settings.RegisterVerticalLayoutSubcategory(category, "Macros")
+    self.macroCategory = macros
+    local macroGet, macroSet = windowOn(2)
+    checkbox(macros, "MACROS_SHOWN", "Show macro editor", false, macroGet, macroSet,
+        "Create and edit macros with the D-pad: commands, targets, conditions "
+        .. "and spells are pickers, and text boxes cover the rest (Steam + X for "
+        .. "the keyboard). Existing macros open as editable lines.")
 
     Settings.RegisterAddOnCategory(category)
 end

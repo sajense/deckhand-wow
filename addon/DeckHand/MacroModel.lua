@@ -91,6 +91,8 @@ end
 -- Units for the "on" picker (any other unit or name is kept as is).
 M.UNITS = {
     { unit = "target", label = "Target" },
+    { unit = "softenemy", label = "Soft target (enemy)" },
+    { unit = "softfriend", label = "Soft target (friend)" },
     { unit = "mouseover", label = "Mouseover" },
     { unit = "focus", label = "Focus" },
     { unit = "player", label = "Yourself" },
