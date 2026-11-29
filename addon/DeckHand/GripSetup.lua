@@ -22,6 +22,7 @@ local ART = {
     shadow = "gamepad-actionbar-squareslot-dropshadow",
     empty = "gamepad-actionbar-slot-bg-empty",
     border = "gamepad-actionbar-squareslot-border-normal",
+    selected = "gamepad-actionbar-squareslot-border-selected",
     mask = "SquareMask",
 }
 
@@ -297,6 +298,12 @@ function S:Build()
     f:Hide()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
     if f.SetTitle then f:SetTitle("DeckHand") end
+    -- No gold focus glow around the window (ButtonFrameTemplate shows one
+    -- while the gamepad is on it); only the window's own glow is touched.
+    f.RefreshFocus = function(frame)
+        local glow = frame.GetFocusFrameGlow and frame:GetFocusFrameGlow()
+        if glow then glow:Hide() end
+    end
     -- One window for gamepad navigation, like Blizzard's own: LT / RT
     -- switch between it and other open windows (e.g. Options), and B
     -- closes it through its close button.
@@ -561,9 +568,8 @@ function S:Refresh()
     local sg, sl = self.selected[1], self.selected[2]
     for _, slot in ipairs(f.slots) do
         setSlotIcon(slot, G.IconFor(G:GetAction(slot.grip, slot.layer)))
-        -- Every slot keeps the plain crossbar border; the "Selected:" line
-        -- names the chosen one.
-        slot.border:SetAtlas(ART.border)
+        local selected = slot.grip == sg and slot.layer == sl
+        slot.border:SetAtlas(selected and ART.selected or ART.border)
     end
     local layerName = G.LAYERS[sl] == "" and "alone" or ("with " .. G.LAYERS[sl])
     local action = G:GetAction(sg, sl)

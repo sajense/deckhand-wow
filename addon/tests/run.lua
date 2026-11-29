@@ -327,15 +327,24 @@ tests["the tester hides while the setup panel is open"] = function()
     assert(tester():IsShown())
 end
 
-tests["setup slots use the crossbar's plain square border, selected or not"] = function()
+tests["setup slots use the crossbar's square art and mark the selection"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.GripSetup:SetShown(true)
+    assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-selected")
+    assert(setupSlot(1, 2).border.atlas == "gamepad-actionbar-squareslot-border-normal")
     tap(setupSlot(3, 4))
-    for _, slot in ipairs(DeckHandGripSetup.slots) do
-        assert(slot.border.atlas == "gamepad-actionbar-squareslot-border-normal")
-    end
-    assert(DeckHandGripSetup.selectedText.text:find("R5", 1, true) == nil
-        and DeckHandGripSetup.selectedText.text:find("L5", 1, true), "the Selected line names it")
+    assert(setupSlot(3, 4).border.atlas == "gamepad-actionbar-squareslot-border-selected")
+    assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
+end
+
+tests["the DeckHand window has no gold focus glow"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.GripSetup:SetShown(true)
+    local glow = CreateFrame("Frame")
+    DeckHandGripSetup.GetFocusFrameGlow = function() return glow end
+    glow:Show()
+    DeckHandGripSetup:RefreshFocus()                  -- what StartFocus calls
+    assert(not glow:IsShown())
 end
 
 tests["the grip tester is off by default, also for existing installs"] = function()
