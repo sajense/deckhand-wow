@@ -1148,7 +1148,8 @@ tests["settings page is registered under AddOns"] = function()
         assert(setting(name).kind, name .. " has no control")
     end
     assert(#wow.buttons == 1)
-    assert(wow.subcategories[1].name == "Macros" and setting("MACROS_SHOWN").kind == "checkbox")
+    assert(wow.addonCategories[2].name == "DeckHand Macros", "its own entry, no [+] to expand")
+    assert(setting("MACROS_SHOWN").kind == "checkbox")
 end
 
 tests["grip setup and the macro editor open on their own tabs"] = function()

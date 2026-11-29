@@ -110,8 +110,9 @@ function O:Build()
         "Move the grip tester back to its default spot.", true)
     SettingsPanel:GetLayout(category):AddInitializer(reset)
 
-    -- Macros: their own section under DeckHand.
-    local macros = Settings.RegisterVerticalLayoutSubcategory(category, "Macros")
+    -- Macros: their own entry in the AddOns list. Not a subcategory: the
+    -- [+] that expands a subcategory can't be reached with the D-pad.
+    local macros = Settings.RegisterVerticalLayoutCategory("DeckHand Macros")
     self.macroCategory = macros
     local macroGet, macroSet = windowOn(2)
     checkbox(macros, "MACROS_SHOWN", "Show macro editor", false, macroGet, macroSet,
@@ -120,6 +121,7 @@ function O:Build()
         .. "the keyboard). Existing macros open as editable lines.")
 
     Settings.RegisterAddOnCategory(category)
+    Settings.RegisterAddOnCategory(macros)
 end
 
 function O:Open()

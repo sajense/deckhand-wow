@@ -187,7 +187,7 @@ function M.install(env)
     M.buttons = {}
     M.subcategories = {}
     M.addonCategory = nil
-    local category = { GetID = function() return 42 end }
+    M.addonCategories = {}
     local function control(kind)
         return function(_, setting, options, tooltip)
             setting.kind, setting.options, setting.tooltip = kind, options, tooltip
@@ -197,10 +197,12 @@ function M.install(env)
     env.Settings = {
         VarType = { Boolean = "boolean", String = "string", Number = "number" },
         RegisterVerticalLayoutCategory = function(name)
-            category.name = name
-            return category
+            return { name = name, GetID = function() return name == "DeckHand" and 42 or name end }
         end,
-        RegisterAddOnCategory = function(cat) M.addonCategory = cat end,
+        RegisterAddOnCategory = function(cat)
+            M.addonCategory = M.addonCategory or cat
+            M.addonCategories[#M.addonCategories + 1] = cat
+        end,
         RegisterVerticalLayoutSubcategory = function(parent, name)
             local sub = { name = name, parent = parent, GetID = function() return name end }
             M.subcategories[#M.subcategories + 1] = sub
