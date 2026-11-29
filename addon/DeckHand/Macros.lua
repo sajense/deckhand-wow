@@ -48,6 +48,11 @@ local function editbox(parent, name, width, onChanged, maxLetters)
     end)
     e:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
     e:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
+    -- Gamepad: A on the box gives it focus for the Steam keyboard.
+    e.OnSmartNavClick = function(box)
+        box:SetFocus()
+        return true
+    end
     return e
 end
 
@@ -107,7 +112,7 @@ function E:LoadMacro(index)
     if not name then return end
     local macro = MM.Parse(body or "")
     self.state = {
-        macro = macro, index = index, name = name, icon = icon or QUESTION_MARK,
+        macro = macro, index = index, name = name, savedName = name, icon = icon or QUESTION_MARK,
         perChar = index > Constants.MacroConsts.MAX_ACCOUNT_MACROS,
         line = #macro.lines > 0 and 1 or 0, option = 1, set = 1, dirty = false,
     }
@@ -117,6 +122,15 @@ end
 function E:SelectLine(i)
     local s = st()
     s.line, s.option, s.set = i, 1, 1
+    self:Refresh()
+end
+
+function E:StepLine(delta)
+    local s = st()
+    local n = #s.macro.lines
+    if n == 0 then return end
+    s.line = math.max(1, math.min(n, s.line + delta))
+    s.option, s.set = 1, 1
     self:Refresh()
 end
 
@@ -239,7 +253,12 @@ function E:SetConditionText(text)
     set.conds = {}
     for c in text:gmatch("[^,]+") do
         c = c:gsub("^%s+", ""):gsub("%s+$", "")
-        if c ~= "" then set.conds[#set.conds + 1] = c end
+        local unit = c:match("^@(.+)$") or c:match("^target%s*=%s*(.+)$")
+        if unit then
+            set.unit, set.style = unit, c:sub(1, 1) == "@" and "@" or "target="
+        elseif c ~= "" then
+            set.conds[#set.conds + 1] = c
+        end
     end
     st().dirty = true
     curLine().dirty = true
@@ -341,22 +360,26 @@ function E:Save()
     local account, character = GetNumMacros()
     local index = s.index
     local wasChar = index and index > Constants.MacroConsts.MAX_ACCOUNT_MACROS
-    if index and wasChar ~= s.perChar then
-        DeleteMacro(index)        -- moving between account and character
-        index = nil
-    end
-    if index then
-        index = EditMacro(index, name, s.icon, body)
-    else
+    local moving = index and wasChar ~= s.perChar
+    if not index or moving then
+        -- Check for room first: moving deletes the old copy.
         local full = s.perChar and character >= Constants.MacroConsts.MAX_CHARACTER_MACROS
             or (not s.perChar and account >= Constants.MacroConsts.MAX_ACCOUNT_MACROS)
         if full then
             DH:Print("no free %s macro slots", s.perChar and "character" or "account")
             return false
         end
+    end
+    if moving then
+        DeleteMacro(index)        -- moving between account and character
+        index = nil
+    end
+    if index then
+        index = EditMacro(index, name, s.icon, body)
+    else
         index = CreateMacro(name, s.icon, body, s.perChar)
     end
-    s.index, s.name, s.dirty = index, name, false
+    s.index, s.name, s.savedName, s.dirty = index, name, name, false
     for _, line in ipairs(s.macro.lines) do
         line.original, line.dirty = MM.SerializeLine(line), nil
     end
@@ -391,6 +414,28 @@ function E:PutOnGrip()
     local s = st()
     DH.GripSetup:OfferEntry({ kind = "macro", id = s.index, name = s.name, icon = s.icon })
 end
+
+-- Macro indexes shift when macros are created, renamed or deleted (they're
+-- kept in alphabetical order). Follow the open macro by name; if it's gone,
+-- the editor keeps your work as a new macro.
+function E:FollowIndex()
+    local s = st()
+    if not s or not s.index or GetMacroInfo(s.index) == s.savedName then return end
+    local numAccount, numChar = GetNumMacros()
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    local first, last = 1, numAccount
+    if s.index > base then first, last = base + 1, base + numChar end
+    s.index = nil
+    for i = first, last do
+        if GetMacroInfo(i) == s.savedName then
+            s.index = i
+            break
+        end
+    end
+    self:Refresh()
+end
+
+DH:On("UPDATE_MACROS", function() E:FollowIndex() end)
 
 -- --------------------------------------------------------------------------
 -- Menus
@@ -629,6 +674,11 @@ function E:Build(parent)
     -- Lines ----------------------------------------------------------------
     f.linesLabel = label(f, "Lines")
     f.linesLabel:SetPoint("TOPLEFT", 16, -112)
+    -- Previous / next line, for macros longer than the list.
+    f.linePrev = button(f, "<", 24, function() E:StepLine(-1) end, "DeckHandMacroLinePrev")
+    f.linePrev:SetPoint("TOPRIGHT", f, "TOPLEFT", 216 - 26, -106)
+    f.lineNext = button(f, ">", 24, function() E:StepLine(1) end, "DeckHandMacroLineNext")
+    f.lineNext:SetPoint("LEFT", f.linePrev, "RIGHT", 2, 0)
     f.lines = {}
     for i = 1, LINES_SHOWN do
         local b = CreateFrame("Button", "DeckHandMacroLine" .. i, f)
@@ -733,10 +783,10 @@ function E:Build(parent)
     f.previewText:SetJustifyH("LEFT")
     f.previewText:SetJustifyV("TOP")
     f.count = label(f, "", "GameFontHighlightSmall")
-    f.count:SetPoint("BOTTOMLEFT", 16, 14)
+    f.count:SetPoint("BOTTOMLEFT", f.preview, "TOPLEFT", 4, 3)
 
     f.save = button(f, "Save", 70, function() E:Save() end, "DeckHandMacroSave")
-    f.save:SetPoint("BOTTOMLEFT", 90, 10)
+    f.save:SetPoint("BOTTOMLEFT", 16, 10)
     f.toGrip = button(f, "Put on a grip", 110, function() E:PutOnGrip() end, "DeckHandMacroToGrip")
     f.toGrip:SetPoint("LEFT", f.save, "RIGHT", 6, 0)
 
@@ -754,7 +804,14 @@ function E:RefreshPreview()
     local body = self:Body()
     f.previewText:SetText(body ~= "" and body or "|cff808080(empty macro)|r")
     local over = #body > MM.MAX_CHARS
-    f.count:SetText(string.format("%s%d / %d|r", over and "|cffff4040" or "|cffffffff", #body, MM.MAX_CHARS))
+    -- A line that doesn't start with / or # is said in chat when the macro runs.
+    local chatty = 0
+    for _, text in ipairs(self.state.macro.lines) do
+        local t = MM.SerializeLine(text)
+        if not t:match("^%s*[/#]") then chatty = chatty + 1 end
+    end
+    f.count:SetText(string.format("%s%d / %d|r%s", over and "|cffff4040" or "|cffffffff", #body, MM.MAX_CHARS,
+        chatty > 0 and "  |cffffd100a line without / is said in chat|r" or ""))
     f.save:SetEnabled(not over)
 end
 
@@ -786,6 +843,10 @@ function E:Refresh()
             b.sel:SetShown(index == s.line)
         end
     end
+    f.linePrev:SetEnabled(s.line > 1)
+    f.lineNext:SetEnabled(s.line < #lines)
+    f.linePrev:SetShown(#lines > LINES_SHOWN)
+    f.lineNext:SetShown(#lines > LINES_SHOWN)
     f.up:SetEnabled(s.line > 1)
     f.down:SetEnabled(s.line > 0 and s.line < #lines)
     f.remove:SetEnabled(s.line > 0)

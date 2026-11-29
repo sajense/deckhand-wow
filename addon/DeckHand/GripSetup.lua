@@ -535,7 +535,8 @@ local function actionName(action)
     elseif action.kind == "item" then
         return C_Item.GetItemNameByID(action.id) or action.name or ("item " .. action.id)
     elseif action.kind == "macro" then
-        return (GetMacroInfo(action.id)) or ("macro " .. action.id)
+        if action.missing then return (action.name or "macro") .. " (deleted)" end
+        return (GetMacroInfo(action.id)) or action.name or ("macro " .. action.id)
     end
 end
 S.ActionName = actionName
@@ -628,6 +629,10 @@ end
 
 -- Closing with the window's X button.
 function S:OnClosed()
+    if self.pending then
+        self.pending = nil
+        self:UpdateTitle()
+    end
     if DH.GripTester then DH.GripTester:SetSuppressed(false) end
     if DH.Options and DH.Options.category then DH.Options.Refresh() end
 end

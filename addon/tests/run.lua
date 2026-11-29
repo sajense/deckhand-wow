@@ -983,6 +983,71 @@ tests["macro editor: icon picker"] = function()
     assert(E().state.icon == 1003)
 end
 
+tests["macro editor: moving to a full character list keeps the macro"] = function()
+    boot(DEFAULT_CVARS)
+    wow.macroData[4] = { "Nuke", 1, "/cast Fireball" }
+    wow.numMacros[2] = 30                              -- character macros full
+    openMacros()
+    E():LoadMacro(4)
+    E().state.perChar = true
+    wow.deleted = nil
+    assert(E():Save() == false and wow.deleted == nil, "not deleted when there's no room")
+end
+
+tests["macro editor: follows the open macro when indexes shift"] = function()
+    boot(DEFAULT_CVARS)
+    wow.macroData[4] = { "Nuke", 1, "/cast Fireball" }
+    openMacros()
+    E():LoadMacro(4)
+    wow.macroData[4], wow.macroData[5] = { "Another", 1, "/sit" }, { "Nuke", 1, "/cast Fireball" }
+    wow.fire("UPDATE_MACROS")
+    assert(E().state.index == 5)
+    wow.macroData[5] = { "Other", 1, "/sit" }
+    wow.fire("UPDATE_MACROS")
+    assert(E().state.index == nil, "deleted elsewhere: saves as a new macro")
+end
+
+tests["macro editor: long macros, typed units, chat warning"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    for _ = 1, 10 do tap(_G.DeckHandMacroAddLine) end
+    E():SelectLine(1)
+    for _ = 1, 9 do tap(_G.DeckHandMacroLineNext) end
+    assert(E().state.line == 10 and _G.DeckHandMacroLine8.index == 10, "line 10 reachable and visible")
+    E():SetConditionText("@focus, harm")
+    local set = E().state.macro.lines[10].options[1].sets[1]
+    assert(set.unit == "focus" and set.conds[1] == "harm" and #set.conds == 1)
+    E():SetCommand("raw")
+    E():SetArg("cast Fireball", true)
+    assert(_G.DeckHandMacroPane.count.text:find("said in chat", 1, true))
+end
+
+tests["a grip whose macro was deleted stays bound but does nothing"] = function()
+    boot(DEFAULT_CVARS)
+    wow.macroData[6] = { "Burst", 77, "/cast Fireball" }
+    DeckHand.Grips:SetAction(1, 1, { kind = "macro", id = 6, name = "Burst", icon = 77 })
+    assert(grip(1):GetAttribute("dh-type1") == "macro")
+    wow.macroData[6] = { "Something", 1, "/sit" }
+    wow.fire("UPDATE_MACROS")
+    local a = DeckHandCharDB.slots[1][1]
+    assert(a.missing and a.name == "Burst", "still bound")
+    assert(grip(1):GetAttribute("dh-type1") == nil, "doesn't fire another macro")
+    assert(grip(1).icon.vertex[1] == 0.4, "dimmed")
+    wow.macroData[7] = { "Burst", 77, "/cast Fireball" }
+    wow.fire("UPDATE_MACROS")
+    assert(not DeckHandCharDB.slots[1][1].missing and grip(1):GetAttribute("dh-value1") == 7, "back when recreated")
+end
+
+tests["closing the window drops a pending macro placement"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    E():SetArg("Fireball")
+    E():PutOnGrip()
+    DeckHand.GripSetup:SetShown(false)
+    assert(DeckHand.GripSetup.pending == nil)
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
