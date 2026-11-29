@@ -60,8 +60,9 @@ local function iconFor(action)
         -- The saved icon covers items not cached yet (e.g. none left).
         return C_Item.GetItemIconByID(action.id) or action.icon
     elseif action.kind == "macro" then
+        if action.missing then return action.icon end
         local _, icon = GetMacroInfo(action.id)
-        return icon
+        return icon or action.icon
     end
 end
 G.IconFor = iconFor
@@ -119,12 +120,19 @@ local function findMacro(name)
     end
 end
 
+-- A deleted macro leaves the slot bound but inactive (shown dimmed), so
+-- the grip never fires whatever macro now sits at the old index.
 local function resolveMacro(action)
     if not (action and action.kind == "macro" and action.name) then return end
-    if GetMacroInfo(action.id) == action.name then return end
+    if GetMacroInfo(action.id) == action.name then
+        action.missing = nil
+        return
+    end
     local index = findMacro(action.name)
     if index then action.id = index end
+    action.missing = (index == nil) or nil
 end
+G.ResolveMacro = resolveMacro
 
 function G:PickUp(action)
     if not action then return end
@@ -280,7 +288,7 @@ local PRE_CLICK = [[
 applyLayer = function(button, layer, action)
     -- Secure attributes can only change out of combat.
     if InCombatLockdown() then return false end
-    if not action then
+    if not action or action.missing then
         button:SetAttribute("dh-type" .. layer, nil)
         button:SetAttribute("dh-value" .. layer, nil)
     elseif action.kind == "item" then
@@ -475,6 +483,8 @@ function G:UpdateState(button, action)
         elseif action.kind == "spell" then
             local u, m = C_Spell.IsSpellUsable(action.id)
             if plain(u) then usable, noMana = u, m and true or false end
+        elseif action.kind == "macro" and action.missing then
+            usable = false
         end
     end)
     button.count:SetText(count)
@@ -498,6 +508,8 @@ function G:InRange(action)
             return C_Spell.IsSpellInRange(action.id, "target")
         elseif action.kind == "item" then
             return C_Item.IsItemInRange(action.id, "target")
+        elseif action.kind == "macro" and action.missing then
+            return false
         elseif action.kind == "macro" then
             local spellID = GetMacroSpell(action.id)
             return spellID and C_Spell.IsSpellInRange(spellID, "target")

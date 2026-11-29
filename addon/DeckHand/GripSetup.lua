@@ -222,6 +222,14 @@ end
 
 local function onSlotClick(slot)
     S:HideRankPicker()
+    if S.pending then
+        local entry = S.pending
+        S.pending = nil
+        S:Select(slot.grip, slot.layer)
+        S:AssignOther(entry)
+        S:UpdateTitle()
+        return
+    end
     if not onReceive(slot) then
         S:Select(slot.grip, slot.layer)
     end
@@ -282,20 +290,39 @@ function S:Build()
     local gridW = LABEL_W + G.NUM_LAYERS * (SLOT + GAP)
     local listW = LIST_COLS * (LIST_ICON + 4)
     local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "ButtonFrameTemplate")
-    f:SetSize(gridW + listW + 56, HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120)
+    f:SetSize(gridW + listW + 56, math.max(HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120, 450))
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     f:Hide()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
-    if f.SetTitle then f:SetTitle("DeckHand grips") end
+    if f.SetTitle then f:SetTitle("DeckHand") end
     f:HookScript("OnShow", function(frame) S:GamepadFocus(frame, true) end)
     f:HookScript("OnHide", function(frame)
         S:GamepadFocus(frame, false)
         S:OnClosed()
     end)
 
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    -- Tabs: Grips | Macros (Blizzard's panel tabs, under the window).
+    local pane = CreateFrame("Frame", "DeckHandGripsPane", f)
+    pane:SetAllPoints()
+    f.gripsPane = pane
+    f.Tabs = {}
+    for i, text in ipairs({ "Grips", "Macros" }) do
+        local tab = CreateFrame("Button", "DeckHandGripSetupTab" .. i, f, "PanelTabButtonTemplate")
+        tab:SetID(i)
+        tab:SetText(text)
+        if i == 1 then
+            tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+        else
+            tab:SetPoint("LEFT", f.Tabs[i - 1], "RIGHT", 4, 0)
+        end
+        tab:SetScript("OnClick", function(t) S:SelectTab(t:GetID()) end)
+        f.Tabs[i] = tab
+    end
+    PanelTemplates_SetNumTabs(f, #f.Tabs)
+
+    f.title = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.title:SetPoint("TOPLEFT", 16, -34)
     f.title:SetText("Pick a slot, then a spell (D-pad + A, or tap)")
 
@@ -305,7 +332,7 @@ function S:Build()
     -- Grid --------------------------------------------------------------------
     local gridTop = -HEADER_H - 46
     for layer, name in ipairs(G.LAYERS) do
-        local h = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local h = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         h:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), gridTop + 16)
         h:SetWidth(SLOT)
         h:SetJustifyH("CENTER")
@@ -315,11 +342,11 @@ function S:Build()
     f.slots = {}
     for g, grip in ipairs(G.GRIPS) do
         local y = gridTop - (g - 1) * (SLOT + GAP)
-        local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        local label = pane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetPoint("TOPLEFT", 16, y - SLOT / 2 + 6)
         label:SetText(grip.label)
         for layer = 1, G.NUM_LAYERS do
-            local slot = CreateFrame("Button", string.format("DeckHandGripSetupSlot%d_%d", g, layer), f)
+            local slot = CreateFrame("Button", string.format("DeckHandGripSetupSlot%d_%d", g, layer), pane)
             styleSlot(slot, SLOT)
             slot:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), y)
             slot.grip, slot.layer = g, layer
@@ -335,21 +362,21 @@ function S:Build()
         end
     end
 
-    f.selectedText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.selectedText = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.selectedText:SetPoint("TOPLEFT", 16, gridTop - #G.GRIPS * (SLOT + GAP) - 6)
     f.selectedText:SetWidth(gridW)
     f.selectedText:SetJustifyH("LEFT")
 
-    f.clear = button(f, "Clear slot", 100, function() S:ClearSelected() end)
+    f.clear = button(pane, "Clear slot", 100, function() S:ClearSelected() end)
     f.clear:SetPoint("TOPLEFT", f.selectedText, "BOTTOMLEFT", 0, -6)
 
-    f.pin = button(f, "Pin rank", 100, function() S:TogglePinned() end)
+    f.pin = button(pane, "Pin rank", 100, function() S:TogglePinned() end)
     f.pin:SetPoint("LEFT", f.clear, "RIGHT", 8, 0)
 
     -- Spell list --------------------------------------------------------------
     local listLeft = gridW + 36
     -- Blizzard's own dropdown (gamepad-friendly, like the options menus).
-    f.category = CreateFrame("DropdownButton", "DeckHandGripSetupCategory", f, "WowStyle1DropdownTemplate")
+    f.category = CreateFrame("DropdownButton", "DeckHandGripSetupCategory", pane, "WowStyle1DropdownTemplate")
     f.category:SetPoint("TOPLEFT", listLeft - 2, gridTop + 32)
     f.category:SetWidth(listW)
     f.category:SetupMenu(function(_, root)
@@ -364,7 +391,7 @@ function S:Build()
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
         local col, row = (i - 1) % LIST_COLS, math.floor((i - 1) / LIST_COLS)
-        local b = CreateFrame("Button", "DeckHandGripSetupSpell" .. i, f)
+        local b = CreateFrame("Button", "DeckHandGripSetupSpell" .. i, pane)
         styleSlot(b, LIST_ICON)
         b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), gridTop - row * (LIST_ICON + 4))
         b:SetScript("OnClick", function(btn)
@@ -386,9 +413,9 @@ function S:Build()
         f.list[i] = b
     end
 
-    f.pageText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.prev = button(f, "<", 40, function() S:SetPage(S.page - 1) end)
-    f.next = button(f, ">", 40, function() S:SetPage(S.page + 1) end)
+    f.pageText = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.prev = button(pane, "<", 40, function() S:SetPage(S.page - 1) end)
+    f.next = button(pane, ">", 40, function() S:SetPage(S.page + 1) end)
     f.prev:SetPoint("TOPLEFT", listLeft, gridTop - LIST_ROWS * (LIST_ICON + 4) - 6)
     f.next:SetPoint("LEFT", f.prev, "RIGHT", 70, 0)
     f.pageText:SetPoint("LEFT", f.prev, "RIGHT", 6, 0)
@@ -424,7 +451,15 @@ function S:BuildRankPicker()
         b:SetPoint("LEFT", 6 + (i - 1) * (FLYOUT_ICON + 4), 0)
         b.rankText = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         b.rankText:SetPoint("BOTTOMRIGHT", -2, 2)
-        b:SetScript("OnClick", function(btn) S:AssignSpell(S.pickerSpell, btn.rankID) end)
+        b:SetScript("OnClick", function(btn)
+            local spell, onPick = S.pickerSpell, S.rankCallback
+            if onPick then
+                p:Hide()
+                onPick(spell, btn.rank)
+            else
+                S:AssignSpell(spell, btn.rankID)
+            end
+        end)
         b:SetScript("OnEnter", function(btn)
             DH.Grips.ShowTooltip(btn, { kind = "spell", id = btn.spellID }, btn.note)
         end)
@@ -433,18 +468,20 @@ function S:BuildRankPicker()
         p.buttons[i] = b
     end
     p:HookScript("OnHide", function(frame)
-        S.pickerSpell = nil
+        S.pickerSpell, S.rankCallback = nil, nil
         S:GamepadPopup(frame, false)
     end)
     f.rankPicker = p
 end
 
-function S:ShowRankPicker(spell, anchor)
+-- onPick(spell, rank): for the macro editor's picker; without it the
+-- rank goes on the selected grip slot.
+function S:ShowRankPicker(spell, anchor, onPick)
     if not self.frame.rankPicker then self:BuildRankPicker() end
     local p = self.frame.rankPicker
     -- Re-open from scratch so gamepad focus moves to the new row.
     if p:IsShown() then p:Hide() end
-    self.pickerSpell = spell
+    self.pickerSpell, self.rankCallback = spell, onPick
     local shown = 0
     for i, b in ipairs(p.buttons) do
         local r = spell.ranks[#spell.ranks - i + 1]   -- highest first
@@ -452,8 +489,14 @@ function S:ShowRankPicker(spell, anchor)
             local highest = i == 1
             b.spellID = r.id
             b.rankID = (not highest) and r.id or nil   -- nil: follow new ranks
-            b.note = highest and ("Rank " .. r.rank .. " - follows new ranks")
-                or ("Rank " .. r.rank .. " - pinned, stays on this rank")
+            b.rank = r.rank
+            if onPick then
+                b.note = highest and ("Rank " .. r.rank .. " - casts your highest rank")
+                    or ("Rank " .. r.rank .. " - always this rank")
+            else
+                b.note = highest and ("Rank " .. r.rank .. " - follows new ranks")
+                    or ("Rank " .. r.rank .. " - pinned, stays on this rank")
+            end
             setSlotIcon(b, r.icon or spell.icon)
             b.rankText:SetText(r.rank)
             b:Show()
@@ -492,7 +535,8 @@ local function actionName(action)
     elseif action.kind == "item" then
         return C_Item.GetItemNameByID(action.id) or action.name or ("item " .. action.id)
     elseif action.kind == "macro" then
-        return (GetMacroInfo(action.id)) or ("macro " .. action.id)
+        if action.missing then return (action.name or "macro") .. " (deleted)" end
+        return (GetMacroInfo(action.id)) or action.name or ("macro " .. action.id)
     end
 end
 S.ActionName = actionName
@@ -549,6 +593,7 @@ function S:SetShown(shown)
         self.page = 1
     end
     self.frame:SetShown(shown)
+    if shown then self:SelectTab(self.tab or 1) end
     self:Refresh()
     -- The grip tester would sit on top of the panel; hide it meanwhile.
     if DH.GripTester then DH.GripTester:SetSuppressed(shown) end
@@ -584,8 +629,147 @@ end
 
 -- Closing with the window's X button.
 function S:OnClosed()
+    if self.pending then
+        self.pending = nil
+        self:UpdateTitle()
+    end
     if DH.GripTester then DH.GripTester:SetSuppressed(false) end
     if DH.Options and DH.Options.category then DH.Options.Refresh() end
+end
+
+-- --------------------------------------------------------------------------
+-- Tabs
+-- --------------------------------------------------------------------------
+
+S.tab = 1
+
+function S:UpdateTitle()
+    local f = self.frame
+    if not f then return end
+    if self.pending then
+        f.title:SetText("Pick a slot for " .. (self.pending.name or "your macro"))
+    else
+        f.title:SetText("Pick a slot, then a spell (D-pad + A, or tap)")
+    end
+end
+
+function S:SelectTab(id)
+    local f = self.frame
+    if not f then return end
+    self.tab = id
+    PanelTemplates_SetTab(f, id)
+    self:HideRankPicker()
+    if f.picker then f.picker:Hide() end
+    f.gripsPane:SetShown(id == 1)
+    if id == 2 then DH.MacroEditor:Build(f) end
+    DH.MacroEditor:SetShown(id == 2)
+    if id == 1 then self:Refresh() end
+end
+
+-- From the macro editor: show the Grips tab with this ready to place.
+function S:OfferEntry(entry)
+    self.pending = entry
+    self:SelectTab(1)
+    self:UpdateTitle()
+end
+
+-- --------------------------------------------------------------------------
+-- Picker popup (spells or bag items) for the macro editor
+-- --------------------------------------------------------------------------
+
+local PICK_COLS, PICK_ROWS = 6, 4
+
+function S:BuildPicker()
+    local f = self.frame
+    local p = CreateFrame("Frame", "DeckHandPicker", f, "DefaultPanelFlatTemplate")
+    p:SetSize(PICK_COLS * (LIST_ICON + 4) + 28, PICK_ROWS * (LIST_ICON + 4) + 100)
+    p:SetPoint("CENTER", f, "CENTER", 0, 20)
+    p:SetFrameStrata("FULLSCREEN")
+    p:EnableMouse(true)
+    p:Hide()
+    p:SetTitle("Choose")
+    p.category = CreateFrame("DropdownButton", "DeckHandPickerCategory", p, "WowStyle1DropdownTemplate")
+    p.category:SetPoint("TOPLEFT", 12, -28)
+    p.category:SetWidth(PICK_COLS * (LIST_ICON + 4))
+    p.category:SetupMenu(function(_, root)
+        for _, c in ipairs({ { key = "spell", label = "Spells" }, { key = "item", label = "Bag items" } }) do
+            root:CreateRadio(c.label, function(k) return p.kind == k end, function(k) S:PickerList(k) end, c.key)
+        end
+    end)
+    p.buttons = {}
+    for i = 1, PICK_COLS * PICK_ROWS do
+        local col, row = (i - 1) % PICK_COLS, math.floor((i - 1) / PICK_COLS)
+        local b = CreateFrame("Button", "DeckHandPickerEntry" .. i, p)
+        styleSlot(b, LIST_ICON)
+        b:SetPoint("TOPLEFT", 14 + col * (LIST_ICON + 4), -60 - row * (LIST_ICON + 4))
+        b:SetScript("OnClick", function(btn) S:PickerChoose(btn) end)
+        b:SetScript("OnEnter", function(btn)
+            if btn.entry then DH.Grips.ShowTooltip(btn, btn.entry.kind == "item" and btn.entry
+                or { kind = "spell", id = btn.entry.id }) end
+        end)
+        b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
+        p.buttons[i] = b
+    end
+    p.prev = button(p, "<", 40, function() S:PickerPage(-1) end)
+    p.prev:SetPoint("BOTTOMLEFT", 12, 10)
+    p.next = button(p, ">", 40, function() S:PickerPage(1) end)
+    p.next:SetPoint("LEFT", p.prev, "RIGHT", 6, 0)
+    p.pageText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.pageText:SetPoint("LEFT", p.next, "RIGHT", 8, 0)
+    p.cancel = button(p, "Cancel", 80, function() p:Hide() end)
+    p.cancel:SetPoint("BOTTOMRIGHT", -12, 10)
+    p:HookScript("OnShow", function(frame) S:GamepadPopup(frame, true) end)
+    p:HookScript("OnHide", function(frame)
+        S:HideRankPicker()
+        S:GamepadPopup(frame, false)
+    end)
+    f.picker = p
+end
+
+function S:ShowPicker(onPick)
+    if not self.frame.picker then self:BuildPicker() end
+    local p = self.frame.picker
+    p.onPick = onPick
+    p:Show()
+    self:PickerList(p.kind or "spell")
+end
+
+function S:PickerList(kind)
+    local p = self.frame.picker
+    p.kind = kind
+    p.entries = kind == "item" and self:CollectItems() or self:CollectSpells()
+    p.page = 1
+    p.category:GenerateMenu()
+    self:PickerPage(0)
+end
+
+function S:PickerPage(delta)
+    local p = self.frame.picker
+    local per = PICK_COLS * PICK_ROWS
+    local pages = math.max(1, math.ceil(#p.entries / per))
+    p.page = math.max(1, math.min(pages, p.page + delta))
+    self:HideRankPicker()
+    for i, b in ipairs(p.buttons) do
+        local entry = p.entries[(p.page - 1) * per + i]
+        b.entry = entry
+        setSlotIcon(b, entry and entry.icon or nil)
+        b:SetShown(entry ~= nil)
+    end
+    p.pageText:SetText(string.format("%d / %d", p.page, pages))
+end
+
+function S:PickerChoose(btn)
+    local p, entry = self.frame.picker, btn.entry
+    if not entry then return end
+    local function done(chosen, rank)
+        p:Hide()
+        if p.onPick then p.onPick(chosen, rank) end
+    end
+    if entry.ranks and #entry.ranks > 1 then
+        self:ShowRankPicker(entry, btn, done)
+    else
+        done(entry, entry.rank)
+    end
 end
 
 -- Close the window just before combat locks things down, so it hands

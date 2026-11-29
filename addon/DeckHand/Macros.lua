@@ -1,0 +1,925 @@
+-- DeckHand: macro editor (the Macros tab of the DeckHand window).
+--
+-- Build and edit macros without a keyboard: every part of a macro line is
+-- a picker (command, unit, conditions, spell or item with its rank), and
+-- every picker also has a text box for anything the pickers don't cover,
+-- so nothing ever needs the default macro window. Text boxes work with the
+-- Steam on-screen keyboard (Steam + X). Built from Blizzard's own widgets:
+-- dropdowns, buttons, check boxes, input boxes and the slot art used by
+-- the gamepad crossbar.
+
+local _, DH = ...
+local E = DH:RegisterModule("MacroEditor", {})
+DH.MacroEditor = E
+local MM = DH.MacroModel
+
+local QUESTION_MARK = 134400
+local LINES_SHOWN = 8
+local ICON_COLS, ICON_ROWS = 8, 5
+
+E.state = nil   -- { macro, index, name, icon, perChar, line, option, set, dirty }
+
+-- --------------------------------------------------------------------------
+-- Widgets
+-- --------------------------------------------------------------------------
+
+local function button(parent, text, width, onClick, name)
+    local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+    b:SetSize(width, 22)
+    b:SetText(text)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+local function dropdown(parent, name, width, generator)
+    local d = CreateFrame("DropdownButton", name, parent, "WowStyle1DropdownTemplate")
+    d:SetWidth(width)
+    d:SetupMenu(generator)
+    return d
+end
+
+local function editbox(parent, name, width, onChanged, maxLetters)
+    local e = CreateFrame("EditBox", name, parent, "InputBoxTemplate")
+    e:SetSize(width, 20)
+    e:SetAutoFocus(false)
+    if maxLetters then e:SetMaxLetters(maxLetters) end
+    e:SetScript("OnTextChanged", function(box, userInput)
+        if userInput then onChanged(box:GetText()) end
+    end)
+    e:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
+    e:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
+    -- Gamepad: A on the box gives it focus for the Steam keyboard.
+    e.OnSmartNavClick = function(box)
+        box:SetFocus()
+        return true
+    end
+    return e
+end
+
+local function label(parent, text, template)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormalSmall")
+    fs:SetText(text)
+    return fs
+end
+
+-- --------------------------------------------------------------------------
+-- State helpers
+-- --------------------------------------------------------------------------
+
+local function st() return E.state end
+
+local function curLine()
+    local s = st()
+    return s and s.macro.lines[s.line]
+end
+
+local function curOption()
+    local line = curLine()
+    return line and line.options and line.options[st().option]
+end
+
+local function curSet()
+    local option = curOption()
+    return option and option.sets[st().set]
+end
+
+local function lineInfo(line)
+    return line and line.cmd and MM.CommandInfo(line.cmd)
+end
+
+-- Something changed: mark the line as edited and redraw.
+local function touched(lineToo)
+    local s = st()
+    s.dirty = true
+    if lineToo ~= false then
+        local line = curLine()
+        if line then line.dirty = true end
+    end
+    E:Refresh()
+end
+
+function E:NewMacro()
+    self.state = {
+        macro = { lines = {}, show = { kind = "#showtooltip", arg = "", dirty = true } },
+        name = "", nameAuto = true, icon = QUESTION_MARK, perChar = true,
+        line = 0, option = 1, set = 1, dirty = false,
+    }
+    self:Refresh()
+end
+
+function E:LoadMacro(index)
+    local name, icon, body = GetMacroInfo(index)
+    if not name then return end
+    local macro = MM.Parse(body or "")
+    self.state = {
+        macro = macro, index = index, name = name, savedName = name, icon = icon or QUESTION_MARK,
+        perChar = index > Constants.MacroConsts.MAX_ACCOUNT_MACROS,
+        line = #macro.lines > 0 and 1 or 0, option = 1, set = 1, dirty = false,
+    }
+    self:Refresh()
+end
+
+function E:SelectLine(i)
+    local s = st()
+    s.line, s.option, s.set = i, 1, 1
+    self:Refresh()
+end
+
+function E:StepLine(delta)
+    local s = st()
+    local n = #s.macro.lines
+    if n == 0 then return end
+    s.line = math.max(1, math.min(n, s.line + delta))
+    s.option, s.set = 1, 1
+    self:Refresh()
+end
+
+function E:AddLine()
+    local s = st()
+    table.insert(s.macro.lines, s.line + 1, MM.NewLine("/cast"))
+    s.line, s.option, s.set = s.line + 1, 1, 1
+    touched()
+end
+
+function E:RemoveLine()
+    local s = st()
+    if s.line < 1 then return end
+    table.remove(s.macro.lines, s.line)
+    s.line = math.min(s.line, #s.macro.lines)
+    s.option, s.set = 1, 1
+    touched(false)
+end
+
+function E:MoveLine(delta)
+    local s = st()
+    local to = s.line + delta
+    if s.line < 1 or to < 1 or to > #s.macro.lines then return end
+    local lines = s.macro.lines
+    lines[s.line], lines[to] = lines[to], lines[s.line]
+    s.line = to
+    touched(false)
+end
+
+function E:SetCommand(cmd)
+    local line = curLine()
+    if not line then return end
+    if cmd == "raw" then
+        line.raw = line.raw or MM.SerializeLine(line, true)
+        line.dirty = true
+    else
+        MM.SetCommand(line, cmd)
+    end
+    st().option, st().set = 1, 1
+    touched()
+end
+
+-- Options ("; ...") and condition sets ("[...][...]").
+function E:AddOption()
+    local line, info = curLine(), lineInfo(curLine())
+    if not line or not line.options then return end
+    table.insert(line.options, MM.NewOption(info.kind))
+    st().option, st().set = #line.options, 1
+    touched()
+end
+
+function E:RemoveOption()
+    local line = curLine()
+    if not line or not line.options or #line.options < 2 then return end
+    table.remove(line.options, st().option)
+    st().option, st().set = math.min(st().option, #line.options), 1
+    touched()
+end
+
+function E:StepOption(delta)
+    local line = curLine()
+    if not line or not line.options then return end
+    st().option = math.max(1, math.min(#line.options, st().option + delta))
+    st().set = 1
+    self:Refresh()
+end
+
+function E:AddSet()
+    local option = curOption()
+    if not option then return end
+    option.sets[#option.sets + 1] = { conds = {} }
+    st().set = #option.sets
+    touched()
+end
+
+function E:RemoveSet()
+    local option = curOption()
+    if not option or #option.sets == 0 then return end
+    table.remove(option.sets, st().set)
+    st().set = math.max(1, math.min(st().set, #option.sets))
+    touched()
+end
+
+function E:StepSet(delta)
+    local option = curOption()
+    if not option then return end
+    st().set = math.max(1, math.min(#option.sets, st().set + delta))
+    self:Refresh()
+end
+
+-- The "on" unit and the conditions live in a condition set; picking either
+-- with no set yet makes one ("[@mouseover]").
+local function ensureSet()
+    local option = curOption()
+    if not option then return nil end
+    if #option.sets == 0 then
+        option.sets[1] = { conds = {} }
+        st().set = 1
+    end
+    return option.sets[st().set]
+end
+
+function E:SetUnit(unit)
+    local set = (unit and ensureSet()) or curSet()
+    if not set then return end
+    set.unit = unit
+    touched()
+end
+
+function E:SetCondition(key, state, value)
+    local set = ensureSet()
+    if not set then return end
+    MM.SetCondition(set, key, state, value)
+    touched()
+end
+
+function E:SetConditionText(text)
+    local set = ensureSet()
+    if not set then return end
+    set.conds = {}
+    for c in text:gmatch("[^,]+") do
+        c = c:gsub("^%s+", ""):gsub("%s+$", "")
+        local unit = c:match("^@(.+)$") or c:match("^target%s*=%s*(.+)$")
+        if unit then
+            set.unit, set.style = unit, c:sub(1, 1) == "@" and "@" or "target="
+        elseif c ~= "" then
+            set.conds[#set.conds + 1] = c
+        end
+    end
+    st().dirty = true
+    curLine().dirty = true
+    self:RefreshPreview()
+end
+
+-- The argument: a spell/item name, a unit, a list or free text.
+function E:SetArg(text, fromBox)
+    local line, option = curLine(), curOption()
+    if line and line.raw then
+        line.raw = text
+    elseif line and line.text then
+        line.text = text
+    elseif option then
+        option.arg = text
+    else
+        return
+    end
+    st().dirty, line.dirty = true, true
+    if not fromBox then self:AutoName(text) end
+    if fromBox then self:RefreshPreview() else self:Refresh() end
+end
+
+function E:AddToList(name)
+    local option = curOption()
+    if not option or not option.list then return end
+    option.list[#option.list + 1] = name
+    self:AutoName(name)
+    touched()
+end
+
+function E:RemoveFromList()
+    local option = curOption()
+    if not option or not option.list or #option.list == 0 then return end
+    table.remove(option.list)
+    touched()
+end
+
+function E:SetReset(reset)
+    local option = curOption()
+    if not option then return end
+    option.reset = reset
+    touched()
+end
+
+-- A new macro is named after the first spell or item put in it, until you
+-- name it yourself.
+function E:AutoName(text)
+    local s = st()
+    if not s.nameAuto or s.name ~= "" or not text or text == "" then return end
+    s.name = (text:gsub("%(.-%)", ""):gsub("%s+$", "")):sub(1, MM.MAX_NAME)
+end
+
+function E:SetName(text)
+    local s = st()
+    s.name, s.nameAuto, s.dirty = text, false, true
+    self:RefreshPreview()
+end
+
+function E:SetShowTooltip(on)
+    local s = st()
+    if on then
+        s.macro.show = s.macro.show or { kind = "#showtooltip", arg = "" }
+        s.macro.show.dirty = true
+    else
+        s.macro.show = nil
+    end
+    s.dirty = true
+    self:Refresh()
+end
+
+function E:SetShowArg(text)
+    local s = st()
+    if not s.macro.show then return end
+    s.macro.show.arg, s.macro.show.dirty, s.dirty = text, true, true
+    self:RefreshPreview()
+end
+
+-- --------------------------------------------------------------------------
+-- Saving
+-- --------------------------------------------------------------------------
+
+function E:Body()
+    return MM.Serialize(st().macro)
+end
+
+function E:Save()
+    local s = st()
+    if InCombatLockdown() then
+        DH:Print("macros can't be saved in combat")
+        return false
+    end
+    local body = self:Body()
+    if #body > MM.MAX_CHARS then
+        DH:Print("the macro is %d characters; the limit is %d", #body, MM.MAX_CHARS)
+        return false
+    end
+    local name = s.name ~= "" and s.name or "DeckHand"
+    local account, character = GetNumMacros()
+    local index = s.index
+    local wasChar = index and index > Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    local moving = index and wasChar ~= s.perChar
+    if not index or moving then
+        -- Check for room first: moving deletes the old copy.
+        local full = s.perChar and character >= Constants.MacroConsts.MAX_CHARACTER_MACROS
+            or (not s.perChar and account >= Constants.MacroConsts.MAX_ACCOUNT_MACROS)
+        if full then
+            DH:Print("no free %s macro slots", s.perChar and "character" or "account")
+            return false
+        end
+    end
+    if moving then
+        DeleteMacro(index)        -- moving between account and character
+        index = nil
+    end
+    if index then
+        index = EditMacro(index, name, s.icon, body)
+    else
+        index = CreateMacro(name, s.icon, body, s.perChar)
+    end
+    s.index, s.name, s.savedName, s.dirty = index, name, name, false
+    for _, line in ipairs(s.macro.lines) do
+        line.original, line.dirty = MM.SerializeLine(line), nil
+    end
+    DH:Print("macro saved: %s", name)
+    self:Refresh()
+    return true
+end
+
+function E:Delete()
+    local s = st()
+    if not s.index or InCombatLockdown() then return end
+    if not self.confirmDelete then
+        self.confirmDelete = true
+        self.frame.delete:SetText("Really delete?")
+        C_Timer.After(3, function()
+            self.confirmDelete = nil
+            if self.frame then self.frame.delete:SetText("Delete") end
+        end)
+        return
+    end
+    self.confirmDelete = nil
+    self.frame.delete:SetText("Delete")
+    DeleteMacro(s.index)
+    self:NewMacro()
+end
+
+-- Save, then go to the Grips tab with the macro ready to place.
+function E:PutOnGrip()
+    if st().dirty or not st().index then
+        if not self:Save() then return end
+    end
+    local s = st()
+    DH.GripSetup:OfferEntry({ kind = "macro", id = s.index, name = s.name, icon = s.icon })
+end
+
+-- Macro indexes shift when macros are created, renamed or deleted (they're
+-- kept in alphabetical order). Follow the open macro by name; if it's gone,
+-- the editor keeps your work as a new macro.
+function E:FollowIndex()
+    local s = st()
+    if not s or not s.index or GetMacroInfo(s.index) == s.savedName then return end
+    local numAccount, numChar = GetNumMacros()
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    local first, last = 1, numAccount
+    if s.index > base then first, last = base + 1, base + numChar end
+    s.index = nil
+    for i = first, last do
+        if GetMacroInfo(i) == s.savedName then
+            s.index = i
+            break
+        end
+    end
+    self:Refresh()
+end
+
+DH:On("UPDATE_MACROS", function() E:FollowIndex() end)
+
+-- --------------------------------------------------------------------------
+-- Menus
+-- --------------------------------------------------------------------------
+
+local function macroMenu(_, root)
+    root:CreateButton("New macro", function() E:NewMacro() end)
+    local numAccount, numChar = GetNumMacros()
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    local function add(i)
+        local name = GetMacroInfo(i)
+        if name then
+            root:CreateRadio(name, function(idx) return st() and st().index == idx end,
+                function(idx) E:LoadMacro(idx) end, i)
+        end
+    end
+    if numAccount > 0 then root:CreateTitle("Account macros") end
+    for i = 1, numAccount do add(i) end
+    if numChar > 0 then root:CreateTitle("Character macros") end
+    for i = base + 1, base + numChar do add(i) end
+end
+
+local function commandMenu(_, root)
+    local function isCmd(cmd)
+        local line = curLine()
+        if not line then return false end
+        if cmd == "raw" then return line.raw ~= nil end
+        return not line.raw and line.cmd == cmd
+    end
+    local function setCmd(cmd) E:SetCommand(cmd) end
+    for _, group in ipairs(MM.GROUPS) do
+        local sub = root:CreateButton(group)
+        for _, c in ipairs(MM.COMMANDS) do
+            if c.group == group then
+                sub:CreateRadio(c.label .. "  " .. c.cmd, isCmd, setCmd, c.cmd)
+            end
+        end
+    end
+    root:CreateRadio("Type the line yourself", isCmd, setCmd, "raw")
+end
+
+local function unitMenu(_, root)
+    local function isUnit(unit)
+        local set = curSet()
+        return (set and set.unit or false) == unit
+    end
+    local function setUnit(unit) E:SetUnit(unit or nil) end
+    root:CreateRadio("Anyone (no unit)", isUnit, setUnit, false)
+    for _, u in ipairs(MM.UNITS) do root:CreateRadio(u.label, isUnit, setUnit, u.unit) end
+    local set = curSet()
+    if set and set.unit then
+        local known = false
+        for _, u in ipairs(MM.UNITS) do known = known or u.unit == set.unit end
+        if not known then root:CreateRadio(set.unit, isUnit, setUnit, set.unit) end
+    end
+end
+
+local function conditionMenu(_, root)
+    for _, c in ipairs(MM.CONDITIONS) do
+        local sub = root:CreateButton(c.label)
+        local entries = { { label = "Doesn't matter" } }
+        if c.values then
+            entries[#entries + 1] = { label = "Yes (any)", state = "yes", value = "" }
+            for _, v in ipairs(c.values) do
+                if v ~= "" then entries[#entries + 1] = { label = "Yes: " .. v, state = "yes", value = v } end
+            end
+            entries[#entries + 1] = { label = "No", state = "no", value = "" }
+        else
+            entries[#entries + 1] = { label = "Yes", state = "yes" }
+            entries[#entries + 1] = { label = "No", state = "no" }
+        end
+        for _, entry in ipairs(entries) do
+            sub:CreateRadio(entry.label, function(en)
+                local set = curSet()
+                local state, value = nil, nil
+                if set then state, value = MM.GetCondition(set, c.key) end
+                if not en.state then return state == nil end
+                return state == en.state and (en.value == nil or (value or "") == en.value)
+            end, function(en)
+                E:SetCondition(c.key, en.state, en.value)
+                return MenuResponse.Refresh
+            end, entry)
+        end
+    end
+end
+
+local RESETS = { "", "target", "combat", "target/combat", "3", "5", "10", "30" }
+
+local function resetMenu(_, root)
+    local function isReset(r)
+        local option = curOption()
+        return option and (option.reset or "") == r
+    end
+    for _, r in ipairs(RESETS) do
+        local text = r == "" and "Never reset" or ("Reset after " .. (tonumber(r) and (r .. " sec") or r))
+        root:CreateRadio(text, isReset, function(v) E:SetReset(v ~= "" and v or nil) end, r)
+    end
+end
+
+-- --------------------------------------------------------------------------
+-- Spell / item picker and icon picker (popups over the editor)
+-- --------------------------------------------------------------------------
+
+function E:OpenPicker(onPick)
+    self.pickTarget = onPick
+    DH.GripSetup:ShowPicker(function(entry, rank)
+        local name = entry.name
+        if entry.kind ~= "item" and rank and entry.ranks and rank ~= entry.ranks[#entry.ranks].rank then
+            name = string.format("%s(Rank %d)", entry.name, rank)
+        end
+        onPick(name, entry)
+    end)
+end
+
+function E:BuildIconPicker()
+    local f = self.frame
+    local p = CreateFrame("Frame", "DeckHandMacroIconPicker", f, "DefaultPanelFlatTemplate")
+    p:SetSize(ICON_COLS * 38 + 24, ICON_ROWS * 38 + 70)
+    p:SetPoint("CENTER", f, "CENTER")
+    p:SetFrameStrata("FULLSCREEN_DIALOG")
+    p:EnableMouse(true)
+    p:Hide()
+    p:SetTitle("Choose an icon")
+    p.buttons = {}
+    for i = 1, ICON_COLS * ICON_ROWS do
+        local col, row = (i - 1) % ICON_COLS, math.floor((i - 1) / ICON_COLS)
+        local b = CreateFrame("Button", "DeckHandMacroIcon" .. i, p)
+        b:SetSize(34, 34)
+        b:SetPoint("TOPLEFT", 12 + col * 38, -30 - row * 38)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        b:SetHighlightAtlas("gamepad-actionbar-squareslot-border-selected")
+        b:SetScript("OnClick", function(btn)
+            local s = st()
+            s.icon, s.dirty = btn.iconID, true
+            p:Hide()
+            E:Refresh()
+        end)
+        p.buttons[i] = b
+    end
+    p.prev = button(p, "<", 40, function() E:IconPage(-1) end)
+    p.prev:SetPoint("BOTTOMLEFT", 12, 10)
+    p.next = button(p, ">", 40, function() E:IconPage(1) end)
+    p.next:SetPoint("LEFT", p.prev, "RIGHT", 6, 0)
+    p.page = label(p, "", "GameFontHighlightSmall")
+    p.page:SetPoint("LEFT", p.next, "RIGHT", 8, 0)
+    p.cancel = button(p, "Cancel", 80, function() p:Hide() end)
+    p.cancel:SetPoint("BOTTOMRIGHT", -12, 10)
+    p:HookScript("OnShow", function(frame) DH.GripSetup:GamepadPopup(frame, true) end)
+    p:HookScript("OnHide", function(frame) DH.GripSetup:GamepadPopup(frame, false) end)
+    f.iconPicker = p
+end
+
+function E:OpenIconPicker()
+    if not self.frame.iconPicker then self:BuildIconPicker() end
+    if not self.icons then
+        self.icons = CreateAndInitFromMixin(IconDataProviderMixin, IconDataProviderExtraType.Spellbook)
+    end
+    self.iconPage = 1
+    self:IconPage(0)
+    self.frame.iconPicker:Show()
+end
+
+function E:IconPage(delta)
+    local p, per = self.frame.iconPicker, ICON_COLS * ICON_ROWS
+    local total = self.icons:GetNumIcons()
+    local pages = math.max(1, math.ceil(total / per))
+    self.iconPage = math.max(1, math.min(pages, self.iconPage + delta))
+    for i, b in ipairs(p.buttons) do
+        local index = (self.iconPage - 1) * per + i
+        local icon = index <= total and self.icons:GetIconByIndex(index) or nil
+        b.iconID = icon
+        b.icon:SetTexture(icon)
+        b:SetShown(icon ~= nil)
+    end
+    p.page:SetText(string.format("%d / %d", self.iconPage, pages))
+end
+
+-- --------------------------------------------------------------------------
+-- Frame
+-- --------------------------------------------------------------------------
+
+function E:Build(parent)
+    if self.frame then return self.frame end
+    local f = CreateFrame("Frame", "DeckHandMacroPane", parent)
+    f:SetAllPoints()
+    f:Hide()
+    self.frame = f
+
+    -- Macro, name, icon, account/character --------------------------------
+    f.macroLabel = label(f, "Macro")
+    f.macroLabel:SetPoint("TOPLEFT", 16, -38)
+    f.macro = dropdown(f, "DeckHandMacroChooser", 200, macroMenu)
+    f.macro:SetPoint("LEFT", f.macroLabel, "RIGHT", 8, 0)
+    f.macro:SetDefaultText("New macro")
+    f.delete = button(f, "Delete", 110, function() E:Delete() end, "DeckHandMacroDelete")
+    f.delete:SetPoint("LEFT", f.macro, "RIGHT", 8, 0)
+
+    f.icon = CreateFrame("Button", "DeckHandMacroIconButton", f)
+    f.icon:SetSize(36, 36)
+    f.icon:SetPoint("TOPLEFT", 16, -64)
+    f.icon.tex = f.icon:CreateTexture(nil, "ARTWORK")
+    f.icon.tex:SetAllPoints()
+    f.icon.border = f.icon:CreateTexture(nil, "OVERLAY")
+    f.icon.border:SetAtlas("gamepad-actionbar-squareslot-border-normal")
+    f.icon.border:SetPoint("CENTER")
+    f.icon.border:SetSize(40, 40)
+    f.icon:SetScript("OnClick", function() E:OpenIconPicker() end)
+
+    f.nameLabel = label(f, "Name")
+    f.nameLabel:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -2)
+    f.name = editbox(f, "DeckHandMacroName", 150, function(text) E:SetName(text) end, MM.MAX_NAME)
+    f.name:SetPoint("TOPLEFT", f.nameLabel, "BOTTOMLEFT", 4, -2)
+
+    f.scope = dropdown(f, "DeckHandMacroScope", 120, function(_, root)
+        local function isScope(v) return st() and st().perChar == v end
+        local function setScope(v)
+            st().perChar, st().dirty = v, true
+            E:Refresh()
+        end
+        root:CreateRadio("Character", isScope, setScope, true)
+        root:CreateRadio("Account", isScope, setScope, false)
+    end)
+    f.scope:SetPoint("LEFT", f.name, "RIGHT", 10, 0)
+
+    f.show = CreateFrame("CheckButton", "DeckHandMacroShowTooltip", f, "UICheckButtonTemplate")
+    f.show:SetSize(24, 24)
+    f.show:SetPoint("LEFT", f.scope, "RIGHT", 6, 0)
+    f.show:SetScript("OnClick", function(cb) E:SetShowTooltip(cb:GetChecked()) end)
+    f.showLabel = label(f, "Show tooltip", "GameFontHighlightSmall")
+    f.showLabel:SetPoint("LEFT", f.show, "RIGHT", 0, 0)
+    -- Optional spell or item for #showtooltip (empty: the game picks).
+    f.showArg = editbox(f, "DeckHandMacroShowArg", 54, function(text) E:SetShowArg(text) end)
+    f.showArg:SetPoint("LEFT", f.showLabel, "RIGHT", 8, 0)
+
+    -- Lines ----------------------------------------------------------------
+    f.linesLabel = label(f, "Lines")
+    f.linesLabel:SetPoint("TOPLEFT", 16, -112)
+    -- Previous / next line, for macros longer than the list.
+    f.linePrev = button(f, "<", 24, function() E:StepLine(-1) end, "DeckHandMacroLinePrev")
+    f.linePrev:SetPoint("TOPRIGHT", f, "TOPLEFT", 216 - 26, -106)
+    f.lineNext = button(f, ">", 24, function() E:StepLine(1) end, "DeckHandMacroLineNext")
+    f.lineNext:SetPoint("LEFT", f.linePrev, "RIGHT", 2, 0)
+    f.lines = {}
+    for i = 1, LINES_SHOWN do
+        local b = CreateFrame("Button", "DeckHandMacroLine" .. i, f)
+        b:SetSize(200, 20)
+        b:SetPoint("TOPLEFT", 16, -126 - (i - 1) * 21)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        b.bg:SetColorTexture(1, 1, 1, 0.06)
+        b.sel = b:CreateTexture(nil, "BORDER")
+        b.sel:SetAllPoints()
+        b.sel:SetColorTexture(1, 0.82, 0, 0.18)
+        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.text:SetPoint("LEFT", 4, 0)
+        b.text:SetPoint("RIGHT", -4, 0)
+        b.text:SetJustifyH("LEFT")
+        b.text:SetWordWrap(false)
+        b:SetScript("OnClick", function(btn) E:SelectLine(btn.index) end)
+        f.lines[i] = b
+    end
+    local lineBtnY = -126 - LINES_SHOWN * 21 - 4
+    f.addLine = button(f, "Add line", 80, function() E:AddLine() end, "DeckHandMacroAddLine")
+    f.addLine:SetPoint("TOPLEFT", 16, lineBtnY)
+    f.up = button(f, "Up", 36, function() E:MoveLine(-1) end)
+    f.up:SetPoint("LEFT", f.addLine, "RIGHT", 4, 0)
+    f.down = button(f, "Dn", 36, function() E:MoveLine(1) end)
+    f.down:SetPoint("LEFT", f.up, "RIGHT", 2, 0)
+    f.remove = button(f, "Remove", 50, function() E:RemoveLine() end)
+    f.remove:SetPoint("LEFT", f.down, "RIGHT", 2, 0)
+
+    -- Line editor ------------------------------------------------------------
+    local x = 232
+    f.cmdLabel = label(f, "Command")
+    f.cmdLabel:SetPoint("TOPLEFT", x, -112)
+    f.cmd = dropdown(f, "DeckHandMacroCommand", 268, commandMenu)
+    f.cmd:SetPoint("TOPLEFT", x - 2, -126)
+
+    f.optionText = label(f, "", "GameFontHighlightSmall")
+    f.optionText:SetPoint("TOPLEFT", x, -158)
+    f.optPrev = button(f, "<", 24, function() E:StepOption(-1) end)
+    f.optPrev:SetPoint("TOPLEFT", x + 74, -154)
+    f.optNext = button(f, ">", 24, function() E:StepOption(1) end)
+    f.optNext:SetPoint("LEFT", f.optPrev, "RIGHT", 2, 0)
+    f.optAdd = button(f, "Add", 44, function() E:AddOption() end)
+    f.optAdd:SetPoint("LEFT", f.optNext, "RIGHT", 4, 0)
+    f.optRemove = button(f, "Remove", 60, function() E:RemoveOption() end)
+    f.optRemove:SetPoint("LEFT", f.optAdd, "RIGHT", 2, 0)
+
+    f.setText = label(f, "", "GameFontHighlightSmall")
+    f.setText:SetPoint("TOPLEFT", x, -182)
+    f.setPrev = button(f, "<", 24, function() E:StepSet(-1) end)
+    f.setPrev:SetPoint("TOPLEFT", x + 74, -178)
+    f.setNext = button(f, ">", 24, function() E:StepSet(1) end)
+    f.setNext:SetPoint("LEFT", f.setPrev, "RIGHT", 2, 0)
+    f.setAdd = button(f, "Add", 44, function() E:AddSet() end)
+    f.setAdd:SetPoint("LEFT", f.setNext, "RIGHT", 4, 0)
+    f.setRemove = button(f, "Remove", 60, function() E:RemoveSet() end)
+    f.setRemove:SetPoint("LEFT", f.setAdd, "RIGHT", 2, 0)
+
+    f.onLabel = label(f, "On")
+    f.onLabel:SetPoint("TOPLEFT", x, -208)
+    f.unit = dropdown(f, "DeckHandMacroUnit", 110, unitMenu)
+    f.unit:SetPoint("TOPLEFT", x + 22, -202)
+    f.ifLabel = label(f, "If")
+    f.ifLabel:SetPoint("LEFT", f.unit, "RIGHT", 6, 0)
+    f.conds = dropdown(f, "DeckHandMacroConditions", 120, conditionMenu)
+    f.conds:SetPoint("LEFT", f.ifLabel, "RIGHT", 4, 0)
+    f.conds:SetDefaultText("Conditions")
+    f.condText = editbox(f, "DeckHandMacroConditionText", 260, function(text) E:SetConditionText(text) end)
+    f.condText:SetPoint("TOPLEFT", x + 6, -232)
+
+    f.argLabel = label(f, "Spell")
+    f.argLabel:SetPoint("TOPLEFT", x, -260)
+    f.pick = button(f, "Choose...", 90, function()
+        local info = lineInfo(curLine())
+        if info and (info.kind == "sequence" or info.kind == "list") then
+            E:OpenPicker(function(name) E:AddToList(name) end)
+        else
+            E:OpenPicker(function(name) E:SetArg(name) end)
+        end
+    end, "DeckHandMacroPick")
+    f.pick:SetPoint("TOPLEFT", x + 40, -255)
+    f.listRemove = button(f, "Remove last", 90, function() E:RemoveFromList() end)
+    f.listRemove:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
+    f.reset = dropdown(f, "DeckHandMacroReset", 130, resetMenu)
+    f.reset:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
+    f.arg = editbox(f, "DeckHandMacroArg", 260, function(text) E:SetArg(text, true) end)
+    f.arg:SetPoint("TOPLEFT", x + 6, -282)
+    f.listText = label(f, "", "GameFontHighlightSmall")
+    f.listText:SetPoint("TOPLEFT", x + 6, -284)
+    f.listText:SetWidth(260)
+    f.listText:SetJustifyH("LEFT")
+
+    -- Preview and actions ----------------------------------------------------
+    f.preview = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
+    f.preview:SetPoint("BOTTOMLEFT", 12, 40)
+    f.preview:SetPoint("BOTTOMRIGHT", -12, 40)
+    f.preview:SetHeight(66)
+    f.previewText = f.preview:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.previewText:SetPoint("TOPLEFT", 6, -6)
+    f.previewText:SetPoint("BOTTOMRIGHT", -6, 6)
+    f.previewText:SetJustifyH("LEFT")
+    f.previewText:SetJustifyV("TOP")
+    f.count = label(f, "", "GameFontHighlightSmall")
+    f.count:SetPoint("BOTTOMLEFT", f.preview, "TOPLEFT", 4, 3)
+
+    f.save = button(f, "Save", 70, function() E:Save() end, "DeckHandMacroSave")
+    f.save:SetPoint("BOTTOMLEFT", 16, 10)
+    f.toGrip = button(f, "Put on a grip", 110, function() E:PutOnGrip() end, "DeckHandMacroToGrip")
+    f.toGrip:SetPoint("LEFT", f.save, "RIGHT", 6, 0)
+
+    if not self.state then self:NewMacro() end
+    return f
+end
+
+-- --------------------------------------------------------------------------
+-- Drawing
+-- --------------------------------------------------------------------------
+
+function E:RefreshPreview()
+    local f = self.frame
+    if not f then return end
+    local body = self:Body()
+    f.previewText:SetText(body ~= "" and body or "|cff808080(empty macro)|r")
+    local over = #body > MM.MAX_CHARS
+    -- A line that doesn't start with / or # is said in chat when the macro runs.
+    local chatty = 0
+    for _, text in ipairs(self.state.macro.lines) do
+        local t = MM.SerializeLine(text)
+        if not t:match("^%s*[/#]") then chatty = chatty + 1 end
+    end
+    f.count:SetText(string.format("%s%d / %d|r%s", over and "|cffff4040" or "|cffffffff", #body, MM.MAX_CHARS,
+        chatty > 0 and "  |cffffd100a line without / is said in chat|r" or ""))
+    f.save:SetEnabled(not over)
+end
+
+function E:Refresh()
+    local f, s = self.frame, self.state
+    if not f or not s then return end
+
+    f.macro:GenerateMenu()
+    if not s.index then f.macro:OverrideText("New macro") end
+    f.delete:SetShown(s.index ~= nil)
+    f.icon.tex:SetTexture(s.icon or QUESTION_MARK)
+    if not f.name:HasFocus() then f.name:SetText(s.name or "") end
+    f.scope:GenerateMenu()
+    f.show:SetChecked(s.macro.show ~= nil)
+    f.showArg:SetShown(s.macro.show ~= nil)
+    if s.macro.show and not f.showArg:HasFocus() then f.showArg:SetText(s.macro.show.arg or "") end
+
+    -- line list
+    local lines = s.macro.lines
+    local first = math.max(1, math.min(s.line - LINES_SHOWN + 1, #lines - LINES_SHOWN + 1))
+    first = math.max(1, math.min(first, s.line > 0 and s.line or 1))
+    for i, b in ipairs(f.lines) do
+        local index = first + i - 1
+        local line = lines[index]
+        b.index = index
+        b:SetShown(line ~= nil)
+        if line then
+            b.text:SetText(index .. "  " .. MM.Describe(line))
+            b.sel:SetShown(index == s.line)
+        end
+    end
+    f.linePrev:SetEnabled(s.line > 1)
+    f.lineNext:SetEnabled(s.line < #lines)
+    f.linePrev:SetShown(#lines > LINES_SHOWN)
+    f.lineNext:SetShown(#lines > LINES_SHOWN)
+    f.up:SetEnabled(s.line > 1)
+    f.down:SetEnabled(s.line > 0 and s.line < #lines)
+    f.remove:SetEnabled(s.line > 0)
+
+    -- line editor
+    local line = curLine()
+    local info = lineInfo(line)
+    local hasLine = line ~= nil
+    f.cmdLabel:SetShown(hasLine)
+    f.cmd:SetShown(hasLine)
+    if hasLine then f.cmd:GenerateMenu() end
+
+    local conditional = hasLine and not line.raw and info and info.kind ~= "text"
+    local option = conditional and curOption() or nil
+    for _, w in ipairs({ f.optionText, f.optPrev, f.optNext, f.optAdd, f.optRemove,
+        f.setText, f.setPrev, f.setNext, f.setAdd, f.setRemove,
+        f.onLabel, f.unit, f.ifLabel, f.conds, f.condText }) do
+        w:SetShown(conditional)
+    end
+    if conditional then
+        f.optionText:SetText(string.format("Option %d of %d", s.option, #line.options))
+        f.optPrev:SetEnabled(s.option > 1)
+        f.optNext:SetEnabled(s.option < #line.options)
+        f.optRemove:SetEnabled(#line.options > 1)
+        local nsets = #option.sets
+        local cur = option.sets[s.set]
+        local always = cur and not cur.unit and #cur.conds == 0
+        f.setText:SetText(nsets == 0 and "No conditions"
+            or string.format("Conditions %d of %d%s", s.set, nsets, always and " (otherwise)" or ""))
+        f.setPrev:SetEnabled(s.set > 1)
+        f.setNext:SetEnabled(s.set < nsets)
+        f.setRemove:SetEnabled(nsets > 0)
+        f.unit:GenerateMenu()
+        local set = curSet()
+        local n = set and #set.conds or 0
+        f.conds:OverrideText(n == 0 and "Conditions" or (n == 1 and "1 condition" or (n .. " conditions")))
+        if not f.condText:HasFocus() then
+            f.condText:SetText(set and table.concat(set.conds, ",") or "")
+        end
+    end
+
+    -- argument
+    local kind = line and (line.raw and "raw" or (info and info.kind)) or nil
+    local listy = kind == "sequence" or kind == "list"
+    local picks = kind == "spell" or kind == "item" or listy
+    f.argLabel:SetShown(hasLine and kind ~= "none")
+    f.argLabel:SetText(({ raw = "Line", text = "Text", unit = "Who", item = "Item", sequence = "Spells",
+        list = "Spells" })[kind] or "Spell")
+    f.pick:SetShown(picks)
+    f.listRemove:SetShown(kind == "list")
+    f.reset:SetShown(kind == "sequence")
+    if kind == "sequence" then f.reset:GenerateMenu() end
+    f.listText:SetShown(listy)
+    f.arg:SetShown(hasLine and not listy and kind ~= "none")
+    if listy then
+        f.listText:SetText(#option.list > 0 and table.concat(option.list, ", ") or "|cff808080(add spells)|r")
+    elseif hasLine and not f.arg:HasFocus() then
+        f.arg:SetText((line.raw or line.text or (option and option.arg)) or "")
+    end
+    if kind == "sequence" then
+        f.listRemove:SetShown(true)
+        f.listRemove:ClearAllPoints()
+        f.listRemove:SetPoint("TOPLEFT", f.listText, "BOTTOMLEFT", -6, -4)
+    elseif kind == "list" then
+        f.listRemove:ClearAllPoints()
+        f.listRemove:SetPoint("LEFT", f.pick, "RIGHT", 4, 0)
+    end
+
+    self:RefreshPreview()
+end
+
+function E:SetShown(shown)
+    if not self.frame then return end
+    self.frame:SetShown(shown)
+    if shown then self:Refresh() end
+end
