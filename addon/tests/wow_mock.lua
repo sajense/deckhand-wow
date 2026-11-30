@@ -74,6 +74,9 @@ local function newRegion(kind)
     function methods:SetChecked(v) self.checked = v and true or false end
     function methods:GetChecked() return self.checked end
     function methods:SetID(i) self.id = i end
+    function methods:SetFocus() self.focused = true end
+    function methods:ClearFocus() self.focused = false end
+    function methods:HasFocus() return self.focused == true end
     function methods:GetID() return self.id end
     function methods:SetupMenu(fn) self.menuGen = fn end
     function methods:SetVertexColor(red, green, blue) self.vertex = { red, green, blue } end

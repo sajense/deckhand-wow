@@ -43,6 +43,13 @@ function Desc:CreateButton(text, onClick)
     return item
 end
 
+-- A tick box that keeps the list open (any number can be ticked).
+function Desc:CreateCheckbox(text, isSelected, setSelected, data)
+    local item = { kind = "check", text = text, isSelected = isSelected, setSelected = setSelected, data = data }
+    self.items[#self.items + 1] = item
+    return item
+end
+
 function Desc:CreateTitle(text)
     self.items[#self.items + 1] = { kind = "title", text = text }
 end
@@ -104,6 +111,12 @@ local function buildList()
         r.check = r:CreateTexture(nil, "OVERLAY")
         r.check:SetAtlas("common-dropdown-icon-radialtick-yellow", true)
         r.check:SetPoint("CENTER", r.radio, "CENTER")
+        r.square = r:CreateTexture(nil, "ARTWORK")
+        r.square:SetAtlas("common-dropdown-ticksquare", true)
+        r.square:SetPoint("LEFT", 0, 0)
+        r.tick = r:CreateTexture(nil, "OVERLAY")
+        r.tick:SetAtlas("common-dropdown-icon-checkmark-yellow", true)
+        r.tick:SetPoint("CENTER", r.square, "CENTER", 2, 1)
         r.arrow = r:CreateTexture(nil, "ARTWORK")
         r.arrow:SetAtlas("common-dropdown-icon-next", true)
         r.arrow:SetPoint("RIGHT", -2, 0)
@@ -152,6 +165,9 @@ function C:Draw()
             local isRadio = item.kind == "radio"
             r.radio:SetShown(isRadio)
             r.check:SetShown(isRadio and item.isSelected(item.data) and true or false)
+            local isCheck = item.kind == "check"
+            r.square:SetShown(isCheck)
+            r.tick:SetShown(isCheck and item.isSelected(item.data) and true or false)
             r.arrow:SetShown(item.kind == "button" and #item.items > 0)
             r.text:SetFontObject(item.kind == "title" and "GameFontNormalSmall" or "GameFontHighlightSmall")
             local text = item.text
@@ -218,6 +234,10 @@ function C:Activate(item)
         self:Close()
         if item.onClick then item.onClick() end
         owner:GenerateMenu()
+    elseif item.kind == "check" then
+        item.setSelected(item.data)
+        owner:GenerateMenu()
+        self:Draw()
     elseif item.kind == "radio" then
         local response = item.setSelected(item.data)
         if response == REFRESH then
