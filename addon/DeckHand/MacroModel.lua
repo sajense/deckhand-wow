@@ -122,17 +122,22 @@ M.UNITS = {
 --   text    takes a typed value (spell, item type...) in the text box
 -- Anything else in an existing macro is kept and shown as it is.
 M.CONDITIONS = {
+    -- About the unit (the "On" unit, or your target)
     { names = { "harm" }, label = "Enemy (harm)" },
     { names = { "help" }, label = "Friendly (help)" },
     { names = { "dead" }, label = "Dead" },
     { names = { "exists" }, label = "Exists" },
+    { names = { "party" }, label = "Unit in your party" },
+    { names = { "raid" }, label = "Unit in your raid" },
+    { names = { "unithasvehicleui" }, label = "Unit has vehicle UI" },
+    -- About you
     { names = { "combat" }, label = "In combat" },
-    { names = { "mod", "modifier" }, label = "Modifier held", values = { "shift", "ctrl", "alt" } },
     { names = { "stance", "form" }, label = "Stance / form", values = { "0", "1", "2", "3", "4", "5", "6" } },
     { names = { "stealth" }, label = "Stealthed" },
     { names = { "mounted" }, label = "Mounted" },
     { names = { "flying" }, label = "Flying" },
     { names = { "flyable" }, label = "Can fly here" },
+    { names = { "advflyable" }, label = "Can skyride here" },
     { names = { "swimming" }, label = "Swimming" },
     { names = { "indoors" }, label = "Indoors" },
     { names = { "outdoors" }, label = "Outdoors" },
@@ -142,12 +147,23 @@ M.CONDITIONS = {
     { names = { "pet" }, label = "Have a pet", text = true },
     { names = { "known" }, label = "Spell known", text = true },
     { names = { "equipped", "worn" }, label = "Item type equipped", text = true },
-    { names = { "spec" }, label = "Specialization", values = { "1", "2" } },
+    { names = { "spec" }, label = "Specialization", values = { "1", "2", "3", "4" } },
+    { names = { "pvpcombat" }, label = "In PvP combat" },
+    { names = { "petbattle" }, label = "In a pet battle" },
+    { names = { "canexitvehicle" }, label = "Can exit vehicle" },
+    { names = { "house" }, label = "In player housing", values = { "inside", "plot", "editor", "neighborhood" } },
+    -- About the interface
+    { names = { "mod", "modifier" }, label = "Modifier held",
+      values = { "shift", "ctrl", "alt", "lshift", "rshift", "lctrl", "rctrl", "lalt", "ralt" } },
+    { names = { "button", "btn" }, label = "Mouse button", values = { "1", "2", "3", "4", "5" } },
     { names = { "actionbar", "bar" }, label = "Action bar page", values = { "1", "2", "3", "4", "5", "6" } },
     { names = { "bonusbar" }, label = "Bonus bar", values = { "1", "2", "3", "4", "5" } },
-    { names = { "button", "btn" }, label = "Mouse button", values = { "1", "2", "3", "4", "5" } },
+    { names = { "cursor" }, label = "Something on the cursor" },
+    { names = { "extrabar" }, label = "Extra action button shown" },
+    { names = { "overridebar" }, label = "Override bar shown" },
+    { names = { "possessbar" }, label = "Possess bar shown" },
+    { names = { "shapeshift" }, label = "Temporary shapeshift bar" },
     { names = { "vehicleui" }, label = "In a vehicle" },
-    { names = { "petbattle" }, label = "In a pet battle" },
 }
 
 local conditionByName = {}
