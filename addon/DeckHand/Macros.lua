@@ -238,6 +238,20 @@ function E:SetUnit(unit)
     touched()
 end
 
+function E:SetConditionParts(key, state, values)
+    local set = ensureSet()
+    if not set then return end
+    MM.SetConditionParts(set, key, state, values)
+    touched()
+end
+
+function E:ClearConditions()
+    local set = curSet()
+    if not set then return end
+    set.conds = {}
+    touched()
+end
+
 function E:SetCondition(key, state, value)
     local set = ensureSet()
     if not set then return end
@@ -497,33 +511,64 @@ local function unitMenu(_, root)
     end
 end
 
+-- One entry per condition, showing its current state; inside: Doesn't
+-- matter / Yes / No, then its values to tick (any number), and a note for
+-- conditions that take a typed value.
+local function conditionSummary(c)
+    local set = curSet()
+    local index, _, negated, values = nil, nil, nil, nil
+    if set then index, _, negated, values = MM.FindCondition(set, c.key) end
+    if not index then return nil end
+    local text = negated and "No" or "Yes"
+    if #values > 0 then text = text .. " (" .. table.concat(values, "/") .. ")" end
+    return text
+end
+
 local function conditionMenu(_, root)
+    local function current(c)
+        local set = curSet()
+        if not set then return nil, {} end
+        local index, _, negated, values = MM.FindCondition(set, c.key)
+        if not index then return nil, {} end
+        return negated and "no" or "yes", values
+    end
     for _, c in ipairs(MM.CONDITIONS) do
-        local sub = root:CreateButton(c.label)
-        local entries = { { label = "Doesn't matter" } }
-        if c.values then
-            entries[#entries + 1] = { label = "Yes (any)", state = "yes", value = "" }
-            for _, v in ipairs(c.values) do
-                if v ~= "" then entries[#entries + 1] = { label = "Yes: " .. v, state = "yes", value = v } end
-            end
-            entries[#entries + 1] = { label = "No", state = "no", value = "" }
-        else
-            entries[#entries + 1] = { label = "Yes", state = "yes" }
-            entries[#entries + 1] = { label = "No", state = "no" }
+        local summary = conditionSummary(c)
+        local sub = root:CreateButton(summary and (c.label .. ": " .. summary) or c.label)
+        local function isState(state) return ((current(c)) or false) == state end
+        local function setState(state)
+            local _, values = current(c)
+            E:SetConditionParts(c.key, state or nil, values)
+            return 2   -- keep the list open (MenuResponse.Refresh)
         end
-        for _, entry in ipairs(entries) do
-            sub:CreateRadio(entry.label, function(en)
-                local set = curSet()
-                local state, value = nil, nil
-                if set then state, value = MM.GetCondition(set, c.key) end
-                if not en.state then return state == nil end
-                return state == en.state and (en.value == nil or (value or "") == en.value)
-            end, function(en)
-                E:SetCondition(c.key, en.state, en.value)
-                return 2   -- keep the list open (MenuResponse.Refresh)
-            end, entry)
+        sub:CreateRadio("Doesn't matter", isState, setState, false)
+        sub:CreateRadio("Yes", isState, setState, "yes")
+        sub:CreateRadio("No", isState, setState, "no")
+        if c.values then
+            sub:CreateTitle("Only for (tick any)")
+            for _, v in ipairs(c.values) do
+                sub:CreateCheckbox(v, function(value)
+                    local _, values = current(c)
+                    for _, have in ipairs(values) do if have == value then return true end end
+                    return false
+                end, function(value)
+                    local state, values = current(c)
+                    local kept, found = {}, false
+                    for _, have in ipairs(values) do
+                        if have == value then found = true else kept[#kept + 1] = have end
+                    end
+                    if not found then kept[#kept + 1] = value end
+                    table.sort(kept)
+                    E:SetConditionParts(c.key, state or "yes", kept)
+                    return 2
+                end, v)
+            end
+        end
+        if c.text then
+            sub:CreateTitle("Value: type it in the box under If")
         end
     end
+    root:CreateButton("Clear all conditions", function() E:ClearConditions() end)
 end
 
 -- Choices: the ";"-separated parts of a line. The first whose conditions
@@ -959,6 +1004,13 @@ function E:Refresh()
         f.unit:GenerateMenu()
         local set = curSet()
         f.conds:GenerateMenu()
+        -- Follow the set being edited: a box still focused from another
+        -- line or set lets go and shows this one.
+        local key = tostring(line) .. ":" .. s.option .. ":" .. s.set
+        if f.condText.bound ~= key then
+            f.condText.bound = key
+            f.condText:ClearFocus()
+        end
         if not f.condText:HasFocus() then
             f.condText:SetText(set and table.concat(set.conds, ",") or "")
         end
@@ -978,8 +1030,14 @@ function E:Refresh()
     f.arg:SetShown(hasLine and not listy and kind ~= "none")
     if listy then
         f.listText:SetText(#option.list > 0 and table.concat(option.list, ", ") or "|cff808080(add spells)|r")
-    elseif hasLine and not f.arg:HasFocus() then
-        f.arg:SetText((line.raw or line.text or (option and option.arg)) or "")
+    elseif hasLine then
+        local key = tostring(line) .. ":" .. s.option
+        if f.arg.bound ~= key then
+            f.arg.bound = key
+            f.arg:ClearFocus()
+        end
+        local text = (line.raw or line.text or (option and option.arg)) or ""
+        if f.arg:GetText() ~= text then f.arg:SetText(text) end
     end
     f.listRemove:SetShown(listy)
 

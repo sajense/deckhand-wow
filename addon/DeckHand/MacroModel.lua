@@ -115,28 +115,64 @@ M.UNITS = {
 }
 
 -- Conditions for the "if" menu. Each can be required ("harm") or ruled out
--- ("noharm"); values pick a variant ("mod:shift"). Unlisted conditions from
--- existing macros are kept and shown as they are.
+-- ("noharm"), and some take values ("stance:1/2" = stance 1 or 2).
+--   names   the condition's spellings; the first is used for new ones,
+--           an existing macro keeps its own (stance / form, mod / modifier)
+--   values  pickable values (any number of them)
+--   text    takes a typed value (spell, item type...) in the text box
+-- Anything else in an existing macro is kept and shown as it is.
 M.CONDITIONS = {
-    { key = "harm", label = "Enemy (harm)" },
-    { key = "help", label = "Friendly (help)" },
-    { key = "dead", label = "Dead" },
-    { key = "exists", label = "Exists" },
-    { key = "combat", label = "In combat" },
-    { key = "mod", label = "Modifier held", values = { "", "shift", "ctrl", "alt" } },
-    { key = "form", label = "Form / stance", values = { "", "0", "1", "2", "3", "4", "5", "6" } },
-    { key = "stealth", label = "Stealthed" },
-    { key = "mounted", label = "Mounted" },
-    { key = "flying", label = "Flying" },
-    { key = "swimming", label = "Swimming" },
-    { key = "indoors", label = "Indoors" },
-    { key = "outdoors", label = "Outdoors" },
-    { key = "channeling", label = "Channeling" },
-    { key = "group", label = "In a group", values = { "", "party", "raid" } },
-    { key = "pet", label = "Have a pet" },
-    { key = "button", label = "Mouse button", values = { "", "1", "2", "3", "4", "5" } },
-    { key = "resting", label = "Resting" },
+    -- About the unit (the "On" unit, or your target)
+    { names = { "harm" }, label = "Enemy (harm)" },
+    { names = { "help" }, label = "Friendly (help)" },
+    { names = { "dead" }, label = "Dead" },
+    { names = { "exists" }, label = "Exists" },
+    { names = { "party" }, label = "Unit in your party" },
+    { names = { "raid" }, label = "Unit in your raid" },
+    { names = { "unithasvehicleui" }, label = "Unit has vehicle UI" },
+    -- About you
+    { names = { "combat" }, label = "In combat" },
+    { names = { "stance", "form" }, label = "Stance / form", values = { "0", "1", "2", "3", "4", "5", "6" } },
+    { names = { "stealth" }, label = "Stealthed" },
+    { names = { "mounted" }, label = "Mounted" },
+    { names = { "flying" }, label = "Flying" },
+    { names = { "flyable" }, label = "Can fly here" },
+    { names = { "advflyable" }, label = "Can skyride here" },
+    { names = { "swimming" }, label = "Swimming" },
+    { names = { "indoors" }, label = "Indoors" },
+    { names = { "outdoors" }, label = "Outdoors" },
+    { names = { "resting" }, label = "Resting" },
+    { names = { "channeling" }, label = "Channeling", text = true },
+    { names = { "group" }, label = "In a group", values = { "party", "raid" } },
+    { names = { "pet" }, label = "Have a pet", text = true },
+    { names = { "known" }, label = "Spell known", text = true },
+    { names = { "equipped", "worn" }, label = "Item type equipped", text = true },
+    { names = { "spec" }, label = "Specialization", values = { "1", "2", "3", "4" } },
+    { names = { "pvpcombat" }, label = "In PvP combat" },
+    { names = { "petbattle" }, label = "In a pet battle" },
+    { names = { "canexitvehicle" }, label = "Can exit vehicle" },
+    { names = { "house" }, label = "In player housing", values = { "inside", "plot", "editor", "neighborhood" } },
+    -- About the interface
+    { names = { "mod", "modifier" }, label = "Modifier held",
+      values = { "shift", "ctrl", "alt", "lshift", "rshift", "lctrl", "rctrl", "lalt", "ralt" } },
+    { names = { "button", "btn" }, label = "Mouse button", values = { "1", "2", "3", "4", "5" } },
+    { names = { "actionbar", "bar" }, label = "Action bar page", values = { "1", "2", "3", "4", "5", "6" } },
+    { names = { "bonusbar" }, label = "Bonus bar", values = { "1", "2", "3", "4", "5" } },
+    { names = { "cursor" }, label = "Something on the cursor" },
+    { names = { "extrabar" }, label = "Extra action button shown" },
+    { names = { "overridebar" }, label = "Override bar shown" },
+    { names = { "possessbar" }, label = "Possess bar shown" },
+    { names = { "shapeshift" }, label = "Temporary shapeshift bar" },
+    { names = { "vehicleui" }, label = "In a vehicle" },
 }
+
+local conditionByName = {}
+for _, c in ipairs(M.CONDITIONS) do
+    c.key = c.names[1]
+    for _, n in ipairs(c.names) do conditionByName[n] = c end
+end
+
+function M.ConditionInfo(name) return conditionByName[name] end
 
 -- --------------------------------------------------------------------------
 -- Helpers
@@ -373,21 +409,31 @@ function M.SetCommand(line, cmd)
     end
 end
 
--- Condition helpers: find "harm"/"noharm"/"mod:shift" etc. in a set.
--- Returns state ("yes", "no" or nil) and the value after ":".
-function M.GetCondition(set, key)
-    for i, c in ipairs(set.conds) do
-        local base, value = c:match("^(%a+):?(.*)$")
-        if base == key then return "yes", value, i end
-        if base == "no" .. key then return "no", value, i end
+-- Condition helpers. A condition is found by any of its spellings, with
+-- or without "no": returns its index, the spelling used, whether it's
+-- negated ("no..."), and its values ("1/2" -> { "1", "2" }).
+function M.FindCondition(set, key)
+    local c = conditionByName[key] or { names = { key } }
+    for i, cond in ipairs(set.conds) do
+        local base, value = cond:match("^(%a+):?(.*)$")
+        for _, n in ipairs(c.names) do
+            local negated = base == "no" .. n
+            if base == n or negated then
+                local values = {}
+                for v in (value or ""):gmatch("[^/]+") do values[#values + 1] = v end
+                return i, n, negated, values
+            end
+        end
     end
 end
 
-function M.SetCondition(set, key, state, value)
-    local _, _, index = M.GetCondition(set, key)
+-- state: "yes", "no" or nil (remove); values: list or nil.
+function M.SetConditionParts(set, key, state, values)
+    local index, name = M.FindCondition(set, key)
     local text
     if state == "yes" or state == "no" then
-        text = (state == "no" and "no" or "") .. key .. ((value and value ~= "") and (":" .. value) or "")
+        text = (state == "no" and "no" or "") .. (name or key)
+        if values and #values > 0 then text = text .. ":" .. table.concat(values, "/") end
     end
     if index and text then
         set.conds[index] = text
@@ -396,6 +442,19 @@ function M.SetCondition(set, key, state, value)
     elseif text then
         set.conds[#set.conds + 1] = text
     end
+end
+
+-- Older helpers: state ("yes"/"no"/nil) and the value text.
+function M.GetCondition(set, key)
+    local index, _, negated, values = M.FindCondition(set, key)
+    if not index then return nil end
+    return negated and "no" or "yes", table.concat(values, "/"), index
+end
+
+function M.SetCondition(set, key, state, value)
+    local values = {}
+    for v in (value or ""):gmatch("[^/]+") do values[#values + 1] = v end
+    M.SetConditionParts(set, key, state, values)
 end
 
 -- A short, friendly summary of a line for the line list.

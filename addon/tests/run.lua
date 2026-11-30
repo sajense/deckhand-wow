@@ -1210,6 +1210,63 @@ tests["the poll idles while the grips are off, and range needs a target"] = func
     assert(DeckHand.Grips:InRange({ kind = "spell", id = 51 }) == nil, "no target: nothing to check")
 end
 
+tests["macros: stance/form, values and existing spellings"] = function()
+    boot(DEFAULT_CVARS)
+    local m = DeckHand.MacroModel
+    local set = { conds = { "nostance:1", "form" } }
+    local i, name, negated, values = m.FindCondition(set, "stance")
+    assert(i == 1 and name == "stance" and negated and values[1] == "1")
+    m.SetConditionParts(set, "stance", "no", { "1", "2" })
+    assert(set.conds[1] == "nostance:1/2", set.conds[1])
+    local legacy = { conds = { "form:1" } }
+    m.SetConditionParts(legacy, "stance", "no", { "1" })
+    assert(legacy.conds[1] == "noform:1", "keeps the macro's own spelling")
+    assert(m.FindCondition({ conds = { "btn:2" } }, "button"), "btn is button")
+    assert(m.FindCondition({ conds = { "modifier:alt" } }, "mod"), "modifier is mod")
+end
+
+tests["macro editor: change a condition instead of adding another"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    E():SetConditionText("nostance:1")
+    local set = E().state.macro.lines[1].options[1].sets[1]
+    -- the Stance / form entry shows and changes the existing one
+    tap(_G.DeckHandMacroConditions)
+    local stance
+    for i = 1, 14 do
+        local r = _G["DeckHandChoiceRow" .. i]
+        if r.item and r.item.text and r.item.text:find("Stance", 1, true) then stance = r end
+    end
+    assert(stance.item.text == "Stance / form: No (1)", stance.item.text)
+    tap(stance)
+    local yes, two
+    for i = 1, 14 do
+        local r = _G["DeckHandChoiceRow" .. i]
+        if r.item and r.item.text == "Yes" then yes = r end
+        if r.item and r.item.text == "2" then two = r end
+    end
+    tap(yes)
+    assert(#set.conds == 1 and set.conds[1] == "stance:1", table.concat(set.conds, ","))
+    tap(two)
+    assert(set.conds[1] == "stance:1/2", set.conds[1])
+    assert(_G.DeckHandChoiceList:IsShown(), "stays open while ticking")
+end
+
+tests["macro editor: text boxes follow the line, not the last thing typed"] = function()
+    boot(DEFAULT_CVARS)
+    openMacros()
+    tap(_G.DeckHandMacroAddLine)
+    local box = _G.DeckHandMacroConditionText
+    box:SetFocus()
+    box:SetText("harm")
+    box.scripts.OnTextChanged(box, true)
+    tap(_G.DeckHandMacroAddLine)                       -- a new line: empty box
+    assert(box.text == "" and not box:HasFocus(), box.text)
+    E():SelectLine(1)
+    assert(box.text == "harm")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
