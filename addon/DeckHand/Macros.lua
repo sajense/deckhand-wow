@@ -1006,8 +1006,9 @@ function E:Refresh()
         f.conds:GenerateMenu()
         -- Follow the set being edited: a box still focused from another
         -- line or set lets go and shows this one.
-        if f.condText.bound ~= set then
-            f.condText.bound = set
+        local key = tostring(line) .. ":" .. s.option .. ":" .. s.set
+        if f.condText.bound ~= key then
+            f.condText.bound = key
             f.condText:ClearFocus()
         end
         if not f.condText:HasFocus() then
@@ -1029,10 +1030,14 @@ function E:Refresh()
     f.arg:SetShown(hasLine and not listy and kind ~= "none")
     if listy then
         f.listText:SetText(#option.list > 0 and table.concat(option.list, ", ") or "|cff808080(add spells)|r")
-    elseif hasLine and (f.arg.bound ~= (option or line) or not f.arg:HasFocus()) then
-        if f.arg.bound ~= (option or line) then f.arg:ClearFocus() end
-        f.arg.bound = option or line
-        f.arg:SetText((line.raw or line.text or (option and option.arg)) or "")
+    elseif hasLine then
+        local key = tostring(line) .. ":" .. s.option
+        if f.arg.bound ~= key then
+            f.arg.bound = key
+            f.arg:ClearFocus()
+        end
+        local text = (line.raw or line.text or (option and option.arg)) or ""
+        if f.arg:GetText() ~= text then f.arg:SetText(text) end
     end
     f.listRemove:SetShown(listy)
 
