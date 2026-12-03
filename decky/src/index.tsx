@@ -36,6 +36,16 @@ interface Target {
   customSource: string | null;
 }
 
+interface Extra {
+  name: string;
+  title: string;
+  description: string;
+  repo: string;
+  latest: Release | null;
+  error: string | null;
+  installed: string | null;
+}
+
 interface Status {
   repo: string;
   autoUpdate: boolean;
@@ -47,6 +57,7 @@ interface Status {
   justUpdated: string | null;
   template: "installed" | "outdated" | "missing" | "no-steam";
   addons: { name: string; title: string; version: string | null; enabled: boolean }[];
+  extras: Extra[];
 }
 
 interface InstallResult {
@@ -58,6 +69,7 @@ interface InstallResult {
 
 const getStatus = callable<[refresh: boolean], Status>("get_status");
 const install = callable<[], InstallResult>("install");
+const installExtra = callable<[name: string], InstallResult>("install_extra");
 const setAnyAddonEnabled = callable<[name: string, enabled: boolean], { ok: boolean }>(
   "set_any_addon_enabled"
 );
@@ -171,6 +183,33 @@ function Content() {
     }
   };
 
+  const onInstallExtra = async (e: Extra) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await installExtra(e.name);
+      if (r.ok) {
+        toaster.toast({
+          title: e.title,
+          body: `Installed v${r.version}. Type /reload in WoW if it's running.`,
+        });
+      } else {
+        setMessage(r.error ?? `Could not install ${e.title}`);
+      }
+      setStatus(await getStatus(false));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const extraLabel = (e: Extra) => {
+    if (!e.latest) return `Install ${e.title}`;
+    if (!e.installed) return `Install ${e.title} v${e.latest.version}`;
+    return isNewer(e.latest.version, e.installed)
+      ? `Update ${e.title} to v${e.latest.version}`
+      : `Reinstall ${e.title}`;
+  };
+
   const onAddPath = async () => {
     const r = await addCustomPath(customPath);
     if (r.ok) {
@@ -247,6 +286,30 @@ function Content() {
           </PanelSectionRow>
         )}
       </PanelSection>
+
+      {status.extras.length > 0 && (
+        <PanelSection title="More add-ons">
+          {status.extras.map((e) => (
+            <PanelSectionRow key={`extra-${e.name}`}>
+              <ButtonItem
+                layout="below"
+                label={e.title}
+                description={
+                  e.error ??
+                  `${e.description} · ${e.installed ? `v${e.installed} installed` : "not installed"}`
+                }
+                disabled={busy || !e.latest || enabled.length === 0}
+                onClick={() => onInstallExtra(e)}
+              >
+                {busy ? "Working…" : extraLabel(e)}
+              </ButtonItem>
+            </PanelSectionRow>
+          ))}
+          <PanelSectionRow>
+            <Field description="Installed add-ons update with DeckHand when Update automatically is on" />
+          </PanelSectionRow>
+        </PanelSection>
+      )}
 
       <PanelSection title="Back grips">
         <PanelSectionRow>
@@ -420,6 +483,13 @@ export default definePlugin(() => {
     }
   );
 
+  const extraListener = addEventListener<[title: string, version: string]>(
+    "extra_updated",
+    (title, version) => {
+      toaster.toast({ title: "DeckHand", body: `${title} updated to v${version}` });
+    }
+  );
+
   return {
     name: "DeckHand",
     titleView: <div className={staticClasses.Title}>DeckHand</div>,
@@ -428,6 +498,7 @@ export default definePlugin(() => {
     onDismount() {
       clearTimeout(startupTimer);
       removeEventListener("deckhand_updated", listener);
+      removeEventListener("extra_updated", extraListener);
     },
   };
 });

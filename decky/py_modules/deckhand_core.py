@@ -24,6 +24,26 @@ FLAVOR_DIRS = ("_retail_", "_forever_")
 
 USER_AGENT = "DeckHand-Decky"
 
+# Other add-ons by the same author that the plugin can install and keep
+# updated alongside DeckHand. Each is a GitHub repo whose releases carry the
+# add-on zip (with the add-on folder at the top level).
+EXTRAS = (
+    {
+        "name": "Stormglass",
+        "title": "Stormglass",
+        "description": "Damage, healing and threat meter",
+        "repo": "sajense/stormglass-wow",
+        "asset": "Stormglass.zip",
+    },
+)
+
+
+def extra(name: str) -> dict | None:
+    for e in EXTRAS:
+        if e["name"] == name:
+            return e
+    return None
+
 
 # --------------------------------------------------------------------------
 # Settings
@@ -276,12 +296,12 @@ def list_addons(addons_dir: str) -> list:
     return sorted(found.values(), key=lambda a: a["name"].lower())
 
 
-def installed_version(addons_dir: str) -> str | None:
-    folder = os.path.join(addons_dir, ADDON_NAME)
+def installed_version(addons_dir: str, name: str = ADDON_NAME) -> str | None:
+    folder = os.path.join(addons_dir, name)
     _migrate_legacy_disabled(addons_dir)
-    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir)):
-        folder = disabled_path(addons_dir)
-    toc = os.path.join(folder, f"{ADDON_NAME}.toc")
+    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir, name)):
+        folder = disabled_path(addons_dir, name)
+    toc = os.path.join(folder, f"{name}.toc")
     try:
         with open(toc, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -348,12 +368,13 @@ def _get(url: str, timeout: int = 20) -> bytes:
     return data
 
 
-def parse_release(data: dict) -> dict | None:
+def parse_release(data: dict, asset_name: str = ASSET_NAME,
+                  plugin_asset_name: str | None = PLUGIN_ASSET_NAME) -> dict | None:
     assets = {a.get("name"): a for a in data.get("assets", [])}
-    asset = assets.get(ASSET_NAME)
+    asset = assets.get(asset_name)
     if not asset:
         return None
-    plugin_asset = assets.get(PLUGIN_ASSET_NAME)
+    plugin_asset = assets.get(plugin_asset_name) if plugin_asset_name else None
     return {
         "version": normalize_version(data.get("tag_name", "")),
         "tag": data.get("tag_name", ""),
@@ -365,9 +386,10 @@ def parse_release(data: dict) -> dict | None:
     }
 
 
-def fetch_latest_release(repo: str, fetch=_get) -> dict | None:
+def fetch_latest_release(repo: str, fetch=_get, asset_name: str = ASSET_NAME,
+                         plugin_asset_name: str | None = PLUGIN_ASSET_NAME) -> dict | None:
     data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
-    return parse_release(data)
+    return parse_release(data, asset_name, plugin_asset_name)
 
 
 def normalize_version(v: str) -> str:
@@ -396,8 +418,8 @@ class InstallError(Exception):
     pass
 
 
-def extract_addon(zip_path: str, work_dir: str) -> str:
-    """Safely extract the release zip and return the path of the DeckHand
+def extract_addon(zip_path: str, work_dir: str, name: str = ADDON_NAME) -> str:
+    """Safely extract the release zip and return the path of the add-on
     folder inside it."""
     with zipfile.ZipFile(zip_path) as zf:
         total = 0
@@ -409,20 +431,20 @@ def extract_addon(zip_path: str, work_dir: str) -> str:
         if total > MAX_UNPACKED:
             raise InstallError("Zip unpacks too large")
         zf.extractall(work_dir)
-    addon = os.path.join(work_dir, ADDON_NAME)
-    if not os.path.isfile(os.path.join(addon, f"{ADDON_NAME}.toc")):
-        raise InstallError("Zip does not contain DeckHand/DeckHand.toc")
+    addon = os.path.join(work_dir, name)
+    if not os.path.isfile(os.path.join(addon, f"{name}.toc")):
+        raise InstallError(f"Zip does not contain {name}/{name}.toc")
     return addon
 
 
-def install_into(addon_src: str, addons_dir: str) -> None:
-    """Replace AddOns/DeckHand with addon_src, keeping the old copy until
+def install_into(addon_src: str, addons_dir: str, name: str = ADDON_NAME) -> None:
+    """Replace AddOns/<name> with addon_src, keeping the old copy until
     the new one is in place. A turned-off copy is updated where it is and
     stays off."""
     os.makedirs(addons_dir, exist_ok=True)
-    dest = os.path.join(addons_dir, ADDON_NAME)
-    if addon_state(addons_dir) == "disabled":
-        dest = disabled_path(addons_dir)
+    dest = os.path.join(addons_dir, name)
+    if addon_state(addons_dir, name) == "disabled":
+        dest = disabled_path(addons_dir, name)
     staging = dest + ".deckhand-new"
     backup = dest + ".deckhand-old"
     for leftover in (staging, backup):
@@ -442,17 +464,17 @@ def install_into(addon_src: str, addons_dir: str) -> None:
 
 
 def download_and_install(release: dict, addons_dirs: list, tmp_root: str,
-                         fetch=_get) -> list:
+                         fetch=_get, name: str = ADDON_NAME) -> list:
     results = []
     os.makedirs(tmp_root, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=tmp_root) as work:
-        zip_path = os.path.join(work, ASSET_NAME)
+        zip_path = os.path.join(work, "addon.zip")
         with open(zip_path, "wb") as f:
             f.write(fetch(release["url"], timeout=60))
-        addon = extract_addon(zip_path, os.path.join(work, "x"))
+        addon = extract_addon(zip_path, os.path.join(work, "x"), name)
         for d in addons_dirs:
             try:
-                install_into(addon, d)
+                install_into(addon, d, name)
                 results.append({"path": d, "ok": True, "error": None})
             except OSError as e:
                 results.append({"path": d, "ok": False, "error": str(e)})

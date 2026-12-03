@@ -34,15 +34,21 @@ def plugin(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "decky", fake)
 
     zip_bytes = make_zip("0.2.0")
+    fake.storm_version = "0.3.0"
 
     def fetch(url, timeout=20):
         import json
+        if url.endswith("stormglass-wow/releases/latest"):
+            return json.dumps(storm_release(fake.storm_version)).encode()
         if url.endswith("/releases/latest"):
             return json.dumps(RELEASE_JSON).encode()
+        if url == "https://x/Stormglass.zip":
+            return make_named_zip("Stormglass", fake.storm_version)
         return zip_bytes
     monkeypatch.setattr(core, "_get", fetch)
-    monkeypatch.setattr(core.fetch_latest_release, "__defaults__", (fetch,))
-    monkeypatch.setattr(core.download_and_install, "__defaults__", (fetch,))
+    monkeypatch.setattr(core.fetch_latest_release, "__defaults__",
+                        (fetch, core.ASSET_NAME, core.PLUGIN_ASSET_NAME))
+    monkeypatch.setattr(core.download_and_install, "__defaults__", (fetch, core.ADDON_NAME))
 
     main = importlib.import_module("main")
     main = importlib.reload(main)
@@ -51,6 +57,27 @@ def plugin(tmp_path, monkeypatch):
 
 def run(coro):
     return asyncio.run(coro)
+
+
+def storm_release(version):
+    return {
+        "tag_name": f"v{version}", "name": f"Stormglass {version}", "published_at": "", "body": "",
+        "assets": [{"name": "Stormglass.zip", "browser_download_url": "https://x/Stormglass.zip"}],
+    }
+
+
+def make_named_zip(name, version):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(f"{name}/{name}.toc", f"## Title: {name}\n## Version: {version}\n")
+        zf.writestr(f"{name}/Core.lua", "-- core")
+    return buf.getvalue()
+
+
+def storm(status):
+    return next(e for e in status["extras"] if e["name"] == "Stormglass")
 
 
 def test_status_and_install(tmp_path, plugin):
@@ -82,7 +109,7 @@ def test_auto_update_only_touches_installed_copies(tmp_path, plugin):
     after = {t["path"]: t["installed"] for t in core.list_targets(str(tmp_path), core.Settings())}
     assert after[old] == "0.2.0"
     assert after[targets[1]["path"]] is None
-    assert fake.emitted == [("deckhand_updated", ("0.2.0",))]
+    assert fake.emitted == [("deckhand_updated", ("0.2.0",))], "Stormglass not installed: not touched"
 
 
 def test_no_plugin_update_when_current(tmp_path, plugin):
@@ -152,3 +179,49 @@ def test_any_addon_toggle(tmp_path, plugin):
     assert not os.path.exists(os.path.join(addons, "Bagnon"))
     assert run(p.set_any_addon_enabled("Bagnon", True))["ok"]
     assert os.path.isdir(os.path.join(addons, "Bagnon"))
+
+
+def test_stormglass_listed_and_installed(tmp_path, plugin):
+    p, _ = plugin
+    make_wow(tmp_path)
+    s = storm(run(p.get_status(True)))
+    assert s["latest"]["version"] == "0.3.0" and s["installed"] is None and s["error"] is None
+    result = run(p.install_extra("Stormglass"))
+    assert result["ok"] and result["version"] == "0.3.0"
+    addons = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    assert os.path.isfile(os.path.join(addons, "Stormglass", "Stormglass.toc"))
+    assert storm(run(p.get_status(False)))["installed"] == "0.3.0"
+    # DeckHand itself is untouched
+    assert run(p.get_status(False))["targets"][0]["installed"] is None
+
+
+def test_stormglass_auto_updates_only_where_installed(tmp_path, plugin):
+    p, fake = plugin
+    make_wow(tmp_path, prefix="compatdata/1")
+    make_wow(tmp_path, prefix="compatdata/2")
+    targets = core.list_targets(str(tmp_path), core.Settings())
+    fake.storm_version = "0.1.0"
+    run(p.get_status(True))
+    run(p._install_extra("Stormglass", [targets[0]["path"]]))
+    fake.storm_version = "0.3.0"
+    run(p._main())
+    assert core.installed_version(targets[0]["path"], "Stormglass") == "0.3.0"
+    assert core.installed_version(targets[1]["path"], "Stormglass") is None
+    assert ("extra_updated", ("Stormglass", "0.3.0")) in fake.emitted
+
+
+def test_stormglass_turned_off_stays_off_when_updated(tmp_path, plugin):
+    p, _ = plugin
+    make_wow(tmp_path)
+    run(p.get_status(True))
+    run(p.install_extra("Stormglass"))
+    assert run(p.set_any_addon_enabled("Stormglass", False))["ok"]
+    assert run(p.install_extra("Stormglass"))["ok"]
+    addons = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    assert core.addon_state(addons, "Stormglass") == "disabled"
+
+
+def test_unknown_extra_is_refused(tmp_path, plugin):
+    p, _ = plugin
+    make_wow(tmp_path)
+    assert run(p.install_extra("../evil"))["ok"] is False

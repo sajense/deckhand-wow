@@ -14,6 +14,8 @@ class Plugin:
     def __init__(self):
         self.latest = None
         self.last_error = None
+        self.extra_latest = {}   # add-on name -> release dict
+        self.extra_errors = {}   # add-on name -> error text
         self.just_updated = None
         self._roots = None
         self._roots_at = 0.0
@@ -44,7 +46,43 @@ class Plugin:
         except Exception as e:  # network errors, rate limits, bad JSON
             decky.logger.warning(f"Release check failed: {e}")
             self.last_error = f"Could not check for updates: {e}"
+        await self._refresh_extras()
         return self.latest
+
+    async def _refresh_extras(self):
+        for e in core.EXTRAS:
+            name = e["name"]
+            try:
+                rel = await asyncio.to_thread(
+                    core.fetch_latest_release, e["repo"], core._get, e["asset"], None)
+                self.extra_latest[name] = rel
+                self.extra_errors[name] = None if rel else f"No release with {e['asset']} yet"
+            except Exception as err:  # network errors, rate limits, bad JSON
+                decky.logger.warning(f"Release check for {name} failed: {err}")
+                self.extra_errors[name] = f"Could not check for updates: {err}"
+
+    async def _install_extra(self, name, paths):
+        e = core.extra(name)
+        if not e:
+            return {"ok": False, "error": f"Unknown add-on {name}", "results": []}
+        if not self.extra_latest.get(name):
+            await self._refresh_extras()
+        rel = self.extra_latest.get(name)
+        if not rel:
+            return {"ok": False, "error": self.extra_errors.get(name), "results": []}
+        if not paths:
+            return {"ok": False, "error": "No WoW folder selected", "results": []}
+        try:
+            results = await asyncio.to_thread(
+                core.download_and_install, rel, paths,
+                os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "tmp"), core._get, name)
+        except Exception as err:
+            decky.logger.error(f"Install of {name} failed: {err}")
+            return {"ok": False, "error": str(err), "results": []}
+        ok = all(r["ok"] for r in results)
+        decky.logger.info(f"Installed {name} {rel['version']}: {results}")
+        return {"ok": ok, "error": None if ok else "Some folders failed",
+                "results": results, "version": rel["version"]}
 
     async def _install(self, paths):
         if not self.latest:
@@ -89,7 +127,31 @@ class Plugin:
             "justUpdated": self.just_updated,
             "template": core.template_status(decky.DECKY_USER_HOME, TEMPLATE_SOURCE),
             "addons": self._addons(settings, targets),
+            "extras": self._extras(targets),
         }
+
+    def _extras(self, targets):
+        """Each extra add-on with the newest version found in the folders
+        DeckHand manages."""
+        out = []
+        for e in core.EXTRAS:
+            installed = None
+            for t in targets:
+                if not t["enabled"]:
+                    continue
+                v = core.installed_version(t["path"], e["name"])
+                if v and (installed is None or core.is_newer(v, installed)):
+                    installed = v
+            out.append({
+                "name": e["name"],
+                "title": e["title"],
+                "description": e["description"],
+                "repo": e["repo"],
+                "latest": self.extra_latest.get(e["name"]),
+                "error": self.extra_errors.get(e["name"]),
+                "installed": installed,
+            })
+        return out
 
     def _addons(self, settings=None, targets=None):
         """Add-ons across all WoW folders, merged by name."""
@@ -128,6 +190,12 @@ class Plugin:
     async def install(self):
         paths = [t["path"] for t in await asyncio.to_thread(self._targets) if t["enabled"]]
         return await self._install(paths)
+
+    async def install_extra(self, name: str):
+        """Install or update another add-on (see core.EXTRAS) in every
+        selected WoW folder."""
+        paths = [t["path"] for t in await asyncio.to_thread(self._targets) if t["enabled"]]
+        return await self._install_extra(name, paths)
 
     async def set_addon_enabled(self, enabled: bool):
         """Turn the WoW add-on on or off in every folder it's installed in."""
@@ -193,9 +261,10 @@ class Plugin:
             await asyncio.sleep(30)
         if not self.latest:
             return
-        # Only update folders that already have DeckHand; fresh installs are
-        # always the user's choice.
-        stale = [t["path"] for t in await asyncio.to_thread(self._targets, settings)
+        targets = await asyncio.to_thread(self._targets, settings)
+        # Only update folders that already have the add-on; fresh installs
+        # are always the user's choice.
+        stale = [t["path"] for t in targets
                  if t["enabled"] and t["installed"]
                  and core.is_newer(self.latest["version"], t["installed"])]
         if stale:
@@ -203,6 +272,21 @@ class Plugin:
             if result["ok"]:
                 self.just_updated = self.latest["version"]
                 await decky.emit("deckhand_updated", self.latest["version"])
+        for e in core.EXTRAS:
+            rel = self.extra_latest.get(e["name"])
+            if not rel:
+                continue
+            stale = []
+            for t in targets:
+                if not t["enabled"]:
+                    continue
+                v = await asyncio.to_thread(core.installed_version, t["path"], e["name"])
+                if v and core.is_newer(rel["version"], v):
+                    stale.append(t["path"])
+            if stale:
+                result = await self._install_extra(e["name"], stale)
+                if result["ok"]:
+                    await decky.emit("extra_updated", e["title"], rel["version"])
 
     async def _unload(self):
         pass

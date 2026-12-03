@@ -20,6 +20,9 @@ the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever on
 - **Grip tester.** Shows which grips WoW receives, to check the setup.
 - **Add-on switches in Decky.** Turn any WoW add-on on or off without
   opening WoW.
+- **More add-ons in Decky.** Install
+  [Stormglass](https://github.com/sajense/stormglass-wow) (damage, healing
+  and threat meter) with one button; it updates along with DeckHand.
 - **Settings page.** Everything in game is under **Options → AddOns →
   DeckHand**, navigable with the gamepad.
 

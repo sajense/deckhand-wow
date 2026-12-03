@@ -272,3 +272,17 @@ def test_list_targets_reuses_given_roots(tmp_path):
     assert core.list_targets(str(tmp_path), core.Settings(), roots=[]) == []
     roots = core.find_wow_roots(str(tmp_path))
     assert len(core.list_targets(str(tmp_path), core.Settings(), roots=roots)) == 1
+
+
+def test_parse_release_for_another_addon():
+    data = {"tag_name": "v1.0.0", "assets": [
+        {"name": "Stormglass.zip", "browser_download_url": "https://x/s.zip"}]}
+    rel = core.parse_release(data, "Stormglass.zip", None)
+    assert rel["url"] == "https://x/s.zip" and rel["pluginUrl"] is None
+    assert core.parse_release(data) is None  # no DeckHand asset
+
+
+def test_extras_catalogue():
+    s = core.extra("Stormglass")
+    assert s["repo"] == "sajense/stormglass-wow" and s["asset"] == "Stormglass.zip"
+    assert core.extra("Nope") is None
