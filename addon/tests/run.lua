@@ -1267,6 +1267,19 @@ tests["macro editor: text boxes follow the line, not the last thing typed"] = fu
     assert(box.text == "harm")
 end
 
+tests["grips look pressed while held, like crossbar buttons"] = function()
+    boot(DEFAULT_CVARS)
+    local b = grip(1)
+    assert(b.pushedAtlas == nil or b.pushedAtlas == "gamepad-actionbar-squareslot-border-pressed")
+    b.hooks.PreClick(b, "LeftButton", true)          -- key down
+    assert(b.buttonState == "PUSHED")
+    b.hooks.PreClick(b, "LeftButton", false)         -- key up
+    assert(b.buttonState == "NORMAL")
+    b.hooks.PreClick(b, "LeftButton", true)
+    b:Hide()                                          -- e.g. the crossbar hides mid-press
+    assert(b.buttonState == "NORMAL", "never stuck pressed")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
