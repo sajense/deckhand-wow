@@ -357,12 +357,19 @@ local function createButton(g)
     button.count:SetPoint("BOTTOMRIGHT", -2, 2)
     button.count:SetJustifyH("RIGHT")
 
-    -- The border sits a little outside the icon so no icon edge shows.
-    button.border = button:CreateTexture(nil, "OVERLAY")
-    button.border:SetAtlas(ART.border)
-    button.border:SetPoint("CENTER")
-    button.border:SetSize(BUTTON_SIZE * 1.1, BUTTON_SIZE * 1.1)
+    -- The border is the button's own normal / pushed texture, as on the
+    -- crossbar (GamepadActionBarButtonMixin:SetShapeToSquare): while the
+    -- button is PUSHED the game swaps the normal border for the pressed
+    -- one. It sits a little outside the icon so no icon edge shows.
+    button:SetNormalAtlas(ART.border)
     button:SetPushedAtlas(ART.pushed)
+    for _, tex in ipairs({ button:GetNormalTexture(), button:GetPushedTexture() }) do
+        tex:ClearAllPoints()
+        tex:SetPoint("CENTER")
+        tex:SetSize(BUTTON_SIZE * 1.1, BUTTON_SIZE * 1.1)
+        tex:SetDrawLayer("OVERLAY")
+    end
+    button.border = button:GetNormalTexture()
 
     -- Button prompt badge (like the Y/B/A glyphs on the crossbar): a dark
     -- circle with a round rim and the grip's name. Blizzard has no glyph art
@@ -394,6 +401,20 @@ local function createButton(g)
     -- Tooltip for whatever the triggers you hold point at (mouse hover).
     button:HookScript("OnEnter", function(self) G:ShowGripTooltip(self) end)
     button:HookScript("OnLeave", function(self) G.HideTooltip(self) end)
+
+    -- Key bindings don't change a button's look by themselves: the crossbar
+    -- sets PUSHED on press and NORMAL on release
+    -- (GamepadMainActionBarFrameMixin:PressActionButton). A grip's binding
+    -- clicks once on press and once on release, so do the same from the
+    -- click's "down". Display only; SetButtonState isn't protected.
+    button:HookScript("PreClick", function(self, _, down)
+        if down == true then
+            self:SetButtonState("PUSHED")
+        elseif down == false then
+            self:SetButtonState("NORMAL")
+        end
+    end)
+    button:HookScript("OnHide", function(self) self:SetButtonState("NORMAL") end)
 
     -- Report each press to the grip tester (display only, not secure).
     button:HookScript("PostClick", function(self, _, down)

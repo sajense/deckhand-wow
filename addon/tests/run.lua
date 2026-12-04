@@ -1267,6 +1267,21 @@ tests["macro editor: text boxes follow the line, not the last thing typed"] = fu
     assert(box.text == "harm")
 end
 
+tests["grips look pressed while held, using the crossbar's border swap"] = function()
+    boot(DEFAULT_CVARS)
+    local b = grip(1)
+    assert(b:GetNormalTexture().atlas == "gamepad-actionbar-squareslot-border-normal")
+    assert(b:GetPushedTexture().atlas == "gamepad-actionbar-squareslot-border-pressed")
+    assert(b:GetPushedTexture().layer == "OVERLAY", "drawn above the icon, where the border is")
+    b.hooks.PreClick(b, "LeftButton", true)          -- grip pressed
+    assert(b:GetButtonState() == "PUSHED")
+    b.hooks.PreClick(b, "LeftButton", false)         -- released
+    assert(b:GetButtonState() == "NORMAL")
+    b.hooks.PreClick(b, "LeftButton", true)
+    b:Hide()                                          -- crossbar hidden mid-press
+    assert(b:GetButtonState() == "NORMAL", "never stuck pressed")
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
