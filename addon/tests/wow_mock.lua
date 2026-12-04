@@ -74,6 +74,19 @@ local function newRegion(kind)
     function methods:SetChecked(v) self.checked = v and true or false end
     function methods:GetChecked() return self.checked end
     function methods:SetID(i) self.id = i end
+    function methods:SetButtonState(state) self.buttonState = state end
+    function methods:GetButtonState() return self.buttonState or "NORMAL" end
+    function methods:SetNormalAtlas(a)
+        self.normalTex = rawget(self, "normalTex") or self:CreateTexture()
+        self.normalTex.atlas = a
+    end
+    function methods:SetPushedAtlas(a)
+        self.pushedTex = rawget(self, "pushedTex") or self:CreateTexture()
+        self.pushedTex.atlas = a
+    end
+    function methods:GetNormalTexture() return rawget(self, "normalTex") end
+    function methods:GetPushedTexture() return rawget(self, "pushedTex") end
+    function methods:SetDrawLayer(layer) self.layer = layer end
     function methods:SetFocus() self.focused = true end
     function methods:ClearFocus() self.focused = false end
     function methods:HasFocus() return self.focused == true end
