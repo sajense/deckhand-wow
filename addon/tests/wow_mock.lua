@@ -74,7 +74,6 @@ local function newRegion(kind)
     function methods:SetChecked(v) self.checked = v and true or false end
     function methods:GetChecked() return self.checked end
     function methods:SetID(i) self.id = i end
-    function methods:SetButtonState(state) self.buttonState = state end
     function methods:SetFocus() self.focused = true end
     function methods:ClearFocus() self.focused = false end
     function methods:HasFocus() return self.focused == true end

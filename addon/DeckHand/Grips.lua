@@ -395,19 +395,6 @@ local function createButton(g)
     button:HookScript("OnEnter", function(self) G:ShowGripTooltip(self) end)
     button:HookScript("OnLeave", function(self) G.HideTooltip(self) end)
 
-    -- Look pressed while the grip is held, like the crossbar does for its
-    -- buttons (GamepadMainActionBarFrame:PressActionButton). A key binding
-    -- clicks once on press and once on release, so the click's "down" says
-    -- which. Display only; SetButtonState isn't protected.
-    button:HookScript("PreClick", function(self, _, down)
-        if down == true then
-            self:SetButtonState("PUSHED")
-        elseif down == false then
-            self:SetButtonState("NORMAL")
-        end
-    end)
-    button:HookScript("OnHide", function(self) self:SetButtonState("NORMAL") end)
-
     -- Report each press to the grip tester (display only, not secure).
     button:HookScript("PostClick", function(self, _, down)
         if down == false then return end
