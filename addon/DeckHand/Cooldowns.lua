@@ -53,7 +53,7 @@ function C.Apply(cd, action)
     if not action then
         cd:Clear()
     elseif action.kind == "spell" then
-        spellCooldown(cd, action.id)
+        spellCooldown(cd, DH.Grips.EffectiveSpell(action))
     elseif action.kind == "item" then
         fromNumbers(cd, C_Item.GetItemCooldown(action.id))
     elseif action.kind == "macro" then
