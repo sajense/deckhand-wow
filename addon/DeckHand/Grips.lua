@@ -296,8 +296,17 @@ local PRE_CLICK = [[
     end
     local layer = (lt and rt) and 4 or (lt and 2) or (rt and 3) or 1
     local kind = self:GetAttribute("dh-type" .. layer)
+    local spell = kind == "spell" and self:GetAttribute("dh-value" .. layer) or nil
+    -- A stealth spell pressed while stealthed cancels it, like the crossbar.
+    -- IsStealthed is one of the restricted environment's own functions (the
+    -- [stealth] macro condition); "cancelaura" with a spell name is
+    -- SecureTemplates' CancelSpellByName.
+    local cancel = self:GetAttribute("dh-cancel" .. layer)
+    if kind == "spell" and cancel and IsStealthed() then
+        kind, spell = "cancelaura", cancel
+    end
     self:SetAttribute("type", kind)
-    self:SetAttribute("spell", kind == "spell" and self:GetAttribute("dh-value" .. layer) or nil)
+    self:SetAttribute("spell", spell)
     self:SetAttribute("item", kind == "item" and self:GetAttribute("dh-value" .. layer) or nil)
     self:SetAttribute("macro", kind == "macro" and self:GetAttribute("dh-value" .. layer) or nil)
 ]]
@@ -308,16 +317,21 @@ applyLayer = function(button, layer, action)
     if not action or action.missing then
         button:SetAttribute("dh-type" .. layer, nil)
         button:SetAttribute("dh-value" .. layer, nil)
+        button:SetAttribute("dh-cancel" .. layer, nil)
     elseif action.kind == "item" then
+        button:SetAttribute("dh-cancel" .. layer, nil)
         button:SetAttribute("dh-type" .. layer, "item")
         button:SetAttribute("dh-value" .. layer, "item:" .. action.id)
     elseif action.kind == "spell" then
         local id = effectiveSpell(action)
         button:SetAttribute("dh-type" .. layer, "spell")
         button:SetAttribute("dh-value" .. layer, id)
+        button:SetAttribute("dh-cancel" .. layer,
+            action.stealth and (action.name or C_Spell.GetSpellName(action.id)) or nil)
         button.applied = button.applied or {}
         button.applied[layer] = id
     else
+        button:SetAttribute("dh-cancel" .. layer, nil)
         button:SetAttribute("dh-type" .. layer, action.kind)
         button:SetAttribute("dh-value" .. layer, action.id)
     end
@@ -636,6 +650,50 @@ function G:RefreshOverrides()
     self:UpdateIcons()
 end
 
+-- Which grip spells are stealth spells. The game doesn't say which spell
+-- put you in stealth, so DeckHand notices: a grip spell whose aura
+-- (C_UnitAuras.GetPlayerAuraBySpellID) appears as you enter stealth
+-- (IsStealthed / UPDATE_STEALTH) is one, e.g. Stealth, Prowl, Shadowmeld.
+-- Remembered per slot, so it works from then on, also in combat.
+local aurasBefore, knowBefore = {}, false
+
+local function hasAura(id)
+    local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+    return ok and plain(aura) and aura ~= nil
+end
+
+local function eachGripSpell(fn)
+    for g = 1, #G.GRIPS do
+        for layer = 1, G.NUM_LAYERS do
+            local action = slots(g)[layer]
+            if action and action.kind == "spell" and not action.missing then fn(action) end
+        end
+    end
+end
+
+function G:WatchStealth()
+    if not self.buttons then return end
+    if not IsStealthed() then
+        wipe(aurasBefore)
+        eachGripSpell(function(action)
+            if hasAura(action.id) then aurasBefore[action.id] = true end
+        end)
+        knowBefore = true
+        return
+    end
+    if not knowBefore then return end
+    local learned = false
+    eachGripSpell(function(action)
+        if not action.stealth and not aurasBefore[action.id]
+            and (hasAura(action.id) or hasAura(effectiveSpell(action))) then
+            action.stealth = true
+            learned = true
+        end
+    end)
+    knowBefore = false
+    if learned then self:Refresh() end
+end
+
 -- Range, the way the crossbar shows it on its A/B/X/Y glyphs: bright
 -- ("pressable") when the action checks range and your target is in range,
 -- greyed ("disabled") when out of range or there's nothing to check.
@@ -826,10 +884,12 @@ local function refreshOverrides()
     overridesQueued = true
     C_Timer.After(0, function()
         overridesQueued = false
+        G:WatchStealth()
         G:RefreshOverrides()
     end)
 end
 DH:On("UPDATE_SHAPESHIFT_FORM", refreshOverrides)
+DH:On("UPDATE_STEALTH", function() G:WatchStealth() end)
 DH:On("SPELL_UPDATE_ICON", refreshOverrides)
 DH:On("UNIT_AURA", function(_, unit) if unit == "player" then refreshOverrides() end end)
 for _, event in ipairs({ "ACTIONBAR_UPDATE_STATE", "CURRENT_SPELL_CAST_CHANGED", "START_AUTOREPEAT_SPELL",
