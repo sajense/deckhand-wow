@@ -33,9 +33,6 @@ files["addon/DeckHand"] = {
         "GetNumMacros",
         "C_Timer",
         "C_SpellActivationOverlay",
-        "C_UnitAuras",
-        "IsStealthed",
-        "wipe",
         "UnitExists",
         "C_Container",
         "PanelTemplates_SetNumTabs",
@@ -60,6 +57,5 @@ files["addon/DeckHand"] = {
 
 files["addon/tests"] = {
     globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
-    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "DeckHandGripSetupCategory", "C_GamePad", "UIParent", "CreateFrame",
-        "IsStealthed" },
+    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "DeckHandGripSetupCategory", "C_GamePad", "UIParent", "CreateFrame" },
 }

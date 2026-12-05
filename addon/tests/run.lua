@@ -128,11 +128,10 @@ local casts
 local function press(g)
     local b = grip(g)
     local fn = assert(loadstring(b.wrapped.OnClick))
-    setfenv(fn, { self = b, GetGamePadState = C_GamePad.GetDeviceMappedState, IsStealthed = IsStealthed })
+    setfenv(fn, { self = b, GetGamePadState = C_GamePad.GetDeviceMappedState })
     fn()
     local t = b:GetAttribute("type")
-    local attr = t == "cancelaura" and "spell" or t
-    casts[#casts + 1] = t and (t .. ":" .. tostring(b:GetAttribute(attr))) or "nothing"
+    casts[#casts + 1] = t and (t .. ":" .. tostring(b:GetAttribute(t))) or "nothing"
 end
 
 local function drop(g, layer, cursor)
@@ -1298,31 +1297,6 @@ tests["grips follow spell overrides, like Stealth turning into its cancel"] = fu
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
     assert(grip(1):GetAttribute("dh-value1") == 1784, "follows once combat ends")
-end
-
-tests["pressing Stealth again while stealthed cancels it"] = function()
-    boot(DEFAULT_CVARS)
-    casts = {}
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
-    DeckHand.Grips:SetAction(2, 1, { kind = "spell", id = 5171, name = "Slice and Dice" })
-    wow.auras[5171] = true                              -- already up before stealth
-    wow.fire("UNIT_AURA", "player")
-    press(1)
-    assert(casts[1] == "spell:1784", casts[1])
-    wow.stealthed, wow.auras[1784] = true, true         -- Stealth went up
-    wow.fire("UPDATE_STEALTH")
-    press(1)
-    press(2)
-    assert(casts[2] == "cancelaura:Stealth", casts[2])
-    assert(casts[3] == "spell:5171", "other buffs aren't cancelled: " .. casts[3])
-    wow.stealthed, wow.auras[1784] = false, nil
-    wow.fire("UPDATE_STEALTH")
-    press(1)
-    assert(casts[4] == "spell:1784", "casts again once out of stealth")
-    wow.combat = true                                   -- remembered, works in combat too
-    wow.stealthed = true
-    press(1)
-    assert(casts[5] == "cancelaura:Stealth")
 end
 
 tests["a pinned rank isn't overridden into another rank"] = function()

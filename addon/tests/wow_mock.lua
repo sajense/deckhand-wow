@@ -351,12 +351,6 @@ function M.install(env)
     }
     -- Overrides (M.overrides[base] = override), active spells, procs, charges.
     M.overrides, M.current, M.procs, M.charges, M.equipped = {}, {}, {}, {}, {}
-    M.auras, M.stealthed = {}, false
-    env.IsStealthed = function() return M.stealthed end
-    env.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
-    env.C_UnitAuras = {
-        GetPlayerAuraBySpellID = function(id) return M.auras[id] and { spellId = id } or nil end,
-    }
     env.C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return M.procs[id] or false end }
     env.C_Spell = {
         GetOverrideSpell = function(id) return M.overrides[id] or id end,
