@@ -286,6 +286,19 @@ end
 
 -- Runs in the secure environment before each click: pick the layer from the
 -- triggers and copy that layer's action onto the button's normal attributes.
+-- The grip's secure pre-click snippet.
+--
+-- Blizzard compiles snippets with BuildRestrictedClosure
+-- (Blizzard_RestrictedAddOnEnvironment/RestrictedExecution.lua), which
+-- rejects the whole snippet if its text contains the word "function" or a
+-- curly brace anywhere, comments included. So comments about it live here,
+-- outside the snippet.
+--
+-- Stealth: a stealth spell pressed while stealthed cancels it, like the
+-- crossbar. IsStealthed is in the restricted environment's list of macro
+-- condition helpers (RestrictedEnvironment.lua, it backs [stealth]), and
+-- the "cancelaura" action with a spell name is SecureTemplates'
+-- CancelSpellByName, the same call /cancelaura makes.
 local PRE_CLICK = [[
     local lt, rt = false, false
     local state = GetGamePadState()
@@ -297,10 +310,6 @@ local PRE_CLICK = [[
     local layer = (lt and rt) and 4 or (lt and 2) or (rt and 3) or 1
     local kind = self:GetAttribute("dh-type" .. layer)
     local spell = kind == "spell" and self:GetAttribute("dh-value" .. layer) or nil
-    -- A stealth spell pressed while stealthed cancels it, like the crossbar.
-    -- IsStealthed is one of the restricted environment's own functions (the
-    -- [stealth] macro condition); "cancelaura" with a spell name is
-    -- SecureTemplates' CancelSpellByName.
     local cancel = self:GetAttribute("dh-cancel" .. layer)
     if kind == "spell" and cancel and IsStealthed() then
         kind, spell = "cancelaura", cancel

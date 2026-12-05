@@ -278,6 +278,11 @@ function M.install(env)
     env.UnregisterStateDriver = function(frame) M.stateDrivers[frame:GetName()] = nil end
     env.SecureHandlerWrapScript = function(frame, script, header, pre)
         assert(header, "header required")
+        -- The same checks Blizzard's BuildRestrictedClosure makes: any of
+        -- these and the snippet never runs in game.
+        assert(not pre:match("function"), "snippet contains the word 'function'")
+        assert(not pre:match("[{}]"), "snippet contains a curly brace")
+        assert(loadstring("return function (self, ...) " .. pre .. "\nend"), "snippet doesn't compile")
         frame.wrapped = rawget(frame, "wrapped") or {}
         frame.wrapped[script] = pre
     end
