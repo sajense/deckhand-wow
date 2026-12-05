@@ -1282,6 +1282,47 @@ tests["grips look pressed while held, using the crossbar's border swap"] = funct
     assert(b:GetButtonState() == "NORMAL", "never stuck pressed")
 end
 
+tests["grips follow spell overrides, like Stealth turning into its cancel"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
+    assert(grip(1):GetAttribute("dh-value1") == 1784)
+    wow.overrides[1784] = 1785                         -- stealthed: the game overrides it
+    wow.fire("UPDATE_SHAPESHIFT_FORM")
+    assert(grip(1):GetAttribute("dh-value1") == 1785, "pressing it again casts the override")
+    assert(grip(1).icon.texture == "spell-icon-1785", "shows the override's icon")
+    wow.overrides[1784] = nil
+    wow.combat = true
+    wow.fire("UNIT_AURA", "player")
+    assert(grip(1):GetAttribute("dh-value1") == 1785, "can't change in combat")
+    wow.combat = false
+    wow.fire("PLAYER_REGEN_ENABLED")
+    assert(grip(1):GetAttribute("dh-value1") == 1784, "follows once combat ends")
+end
+
+tests["a pinned rank isn't overridden into another rank"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt", pinned = true })
+    wow.overrides[50] = 51                              -- the game points rank 1 at rank 2
+    wow.fire("UPDATE_SHAPESHIFT_FORM")
+    assert(grip(1):GetAttribute("dh-value1") == 50)
+end
+
+tests["grips show active, equipped, proc glow and charges like action buttons"] = function()
+    boot(DEFAULT_CVARS)
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    DeckHand.Grips:SetAction(2, 1, { kind = "item", id = 6948, name = "Hearthstone" })
+    wow.current[51], wow.procs[51], wow.charges[51] = true, true, { currentCharges = 2, maxCharges = 3 }
+    wow.equipped[6948] = true
+    wow.fire("ACTIONBAR_UPDATE_STATE")
+    assert(grip(1).checked:IsShown(), "active")
+    assert(grip(1).procGlow:IsShown() and grip(1).procGlow.ProcStartAnim:IsPlaying(), "proc glow")
+    assert(grip(1).count.text == "2", "charges")
+    assert(grip(2).equipped:IsShown(), "equipped")
+    wow.current[51], wow.procs[51] = nil, nil
+    wow.fire("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 51)
+    assert(not grip(1).checked:IsShown() and not grip(1).procGlow:IsShown())
+end
+
 tests["/dh setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")

@@ -52,10 +52,27 @@ function G:GetAction(g, layer)
     return slots(g)[layer]
 end
 
+-- The spell a slot casts right now. The game can replace a spell while
+-- something is active (C_Spell.GetOverrideSpell), e.g. Stealth turning into
+-- its cancel while stealthed; the crossbar's action slots follow that, but a
+-- secure "spell" button casts exactly the ID it's given (SecureTemplates:
+-- CastSpellByID), so grips follow it themselves. A pinned lower rank isn't
+-- "overridden" to another rank of the same spell.
+local function effectiveSpell(action)
+    local ok, over = pcall(C_Spell.GetOverrideSpell, action.id)
+    if not ok or type(over) ~= "number" or over == action.id or over == 0 then return action.id end
+    if issecretvalue ~= nil and issecretvalue(over) then return action.id end
+    if action.pinned and C_Spell.GetSpellName(over) == (action.name or C_Spell.GetSpellName(action.id)) then
+        return action.id
+    end
+    return over
+end
+G.EffectiveSpell = effectiveSpell
+
 local function iconFor(action)
     if not action then return nil end
     if action.kind == "spell" then
-        return C_Spell.GetSpellTexture(action.id)
+        return C_Spell.GetSpellTexture(effectiveSpell(action))
     elseif action.kind == "item" then
         -- The saved icon covers items not cached yet (e.g. none left).
         return C_Item.GetItemIconByID(action.id) or action.icon
@@ -73,7 +90,7 @@ function G.ShowTooltip(owner, action, ...)
     G.tooltipOwner = owner
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     if action.kind == "spell" then
-        GameTooltip:SetSpellByID(action.id)
+        GameTooltip:SetSpellByID(effectiveSpell(action))
     elseif action.kind == "item" then
         GameTooltip:SetItemByID(action.id)
     else
@@ -294,6 +311,12 @@ applyLayer = function(button, layer, action)
     elseif action.kind == "item" then
         button:SetAttribute("dh-type" .. layer, "item")
         button:SetAttribute("dh-value" .. layer, "item:" .. action.id)
+    elseif action.kind == "spell" then
+        local id = effectiveSpell(action)
+        button:SetAttribute("dh-type" .. layer, "spell")
+        button:SetAttribute("dh-value" .. layer, id)
+        button.applied = button.applied or {}
+        button.applied[layer] = id
     else
         button:SetAttribute("dh-type" .. layer, action.kind)
         button:SetAttribute("dh-value" .. layer, action.id)
@@ -370,6 +393,29 @@ local function createButton(g)
         tex:SetDrawLayer("OVERLAY")
     end
     button.border = button:GetNormalTexture()
+
+    -- Action button feedback, with the crossbar's square art:
+    -- "checked" while the spell is active (a toggle, auto attack, a form),
+    button.checked = button:CreateTexture(nil, "OVERLAY", nil, 1)
+    button.checked:SetAtlas("gamepad-actionbar-squareslot-border-selected")
+    button.checked:SetPoint("CENTER")
+    button.checked:SetSize(BUTTON_SIZE * 1.1, BUTTON_SIZE * 1.1)
+    button.checked:Hide()
+    -- a green frame while the item is equipped (like action buttons),
+    button.equipped = button:CreateTexture(nil, "OVERLAY", nil, 2)
+    button.equipped:SetAtlas("UI-HUD-ActionBar-IconFrame-Border")
+    button.equipped:SetAllPoints()
+    button.equipped:SetVertexColor(0, 1, 0, 0.35)
+    button.equipped:Hide()
+    -- and Blizzard's proc glow when the spell lights up. DeckHand's own
+    -- instance of the template, not Blizzard's shared alert manager.
+    local okAlert, alert = pcall(CreateFrame, "Frame", nil, button, "ActionButtonSpellAlertTemplate")
+    if okAlert and alert then
+        alert:SetSize(BUTTON_SIZE * 1.4, BUTTON_SIZE * 1.4)
+        alert:SetPoint("CENTER")
+        alert:Hide()
+        button.procGlow = alert
+    end
 
     -- Button prompt badge (like the Y/B/A glyphs on the crossbar): a dark
     -- circle with a round rim and the grip's name. Blizzard has no glyph art
@@ -501,8 +547,14 @@ local function stateOf(action)
         local u, m = C_Item.IsUsableItem(action.id)
         if plain(u) then usable, noMana = u, m and true or false end
     elseif action.kind == "spell" then
-        local u, m = C_Spell.IsSpellUsable(action.id)
+        local id = effectiveSpell(action)
+        local u, m = C_Spell.IsSpellUsable(id)
         if plain(u) then usable, noMana = u, m and true or false end
+        -- Charges, like action buttons (maxCharges is never secret).
+        local charges = C_Spell.GetSpellCharges(id)
+        if charges and charges.maxCharges > 1 and plain(charges.currentCharges) then
+            count = tostring(charges.currentCharges)
+        end
     elseif action.kind == "macro" and action.missing then
         usable = false
     end
@@ -517,6 +569,7 @@ function G:UpdateState(button, action)
     end
     button.count:SetText(count)
     self:UpdateRange(button, action)
+    self:UpdateFeedback(button, action)
     if usable then
         button.icon:SetVertexColor(1, 1, 1)
     elseif noMana then
@@ -526,12 +579,69 @@ function G:UpdateState(button, action)
     end
 end
 
+-- Checked / equipped / proc glow, as action buttons show them.
+local function feedbackOf(action)
+    if action.kind == "spell" then
+        local id = effectiveSpell(action)
+        local active = C_Spell.IsCurrentSpell(id) or C_Spell.IsAutoRepeatSpell(id)
+        local glow = C_SpellActivationOverlay.IsSpellOverlayed(id)
+        return plain(active) and active or false, false, plain(glow) and glow or false
+    elseif action.kind == "item" then
+        local active = C_Item.IsCurrentItem(action.id)
+        local equipped = C_Item.IsEquippedItem(action.id)
+        return plain(active) and active or false, plain(equipped) and equipped or false, false
+    end
+    return false, false, false
+end
+
+function G:UpdateFeedback(button, action)
+    local active, equipped, glow = false, false, false
+    if action then
+        local ok, a, e, gl = pcall(feedbackOf, action)
+        if ok then active, equipped, glow = a, e, gl end
+    end
+    button.checked:SetShown(active and true or false)
+    button.equipped:SetShown(equipped and true or false)
+    local alert = button.procGlow
+    if alert and glow and not alert:IsShown() then
+        alert:Show()
+        alert.ProcStartAnim:Play()
+    elseif alert and not glow and alert:IsShown() then
+        alert.ProcStartAnim:Stop()
+        alert.ProcLoop:Stop()
+        alert:Hide()
+    end
+end
+
+-- Overrides changed (stealth, forms, talents...): point the grips at the
+-- spell the game would cast now. Out of combat only; in combat the change
+-- waits for combat to end.
+function G:RefreshOverrides()
+    if not self.buttons then return end
+    for g, button in ipairs(self.buttons) do
+        for layer = 1, G.NUM_LAYERS do
+            local action = slots(g)[layer]
+            if action and action.kind == "spell" then
+                local id = effectiveSpell(action)
+                if (button.applied or {})[layer] ~= id then
+                    if InCombatLockdown() then
+                        pending = true
+                    else
+                        applyLayer(button, layer, action)
+                    end
+                end
+            end
+        end
+    end
+    self:UpdateIcons()
+end
+
 -- Range, the way the crossbar shows it on its A/B/X/Y glyphs: bright
 -- ("pressable") when the action checks range and your target is in range,
 -- greyed ("disabled") when out of range or there's nothing to check.
 local function rangeOf(action)
     if action.kind == "spell" then
-        return C_Spell.IsSpellInRange(action.id, "target")
+        return C_Spell.IsSpellInRange(effectiveSpell(action), "target")
     elseif action.kind == "item" then
         return C_Item.IsItemInRange(action.id, "target")
     elseif action.kind == "macro" and not action.missing then
@@ -707,6 +817,26 @@ DH:On("BAG_UPDATE_DELAYED", updateStates)
 DH:On("SPELL_UPDATE_USABLE", updateStates)
 DH:On("ACTIONBAR_UPDATE_USABLE", updateStates)
 DH:On("PLAYER_TARGET_CHANGED", function() G:UpdateAllRanges() end)
+
+-- The events action buttons use for these (ActionButton.lua).
+-- Player auras change often in combat: look once per frame at most.
+local overridesQueued = false
+local function refreshOverrides()
+    if overridesQueued then return end
+    overridesQueued = true
+    C_Timer.After(0, function()
+        overridesQueued = false
+        G:RefreshOverrides()
+    end)
+end
+DH:On("UPDATE_SHAPESHIFT_FORM", refreshOverrides)
+DH:On("SPELL_UPDATE_ICON", refreshOverrides)
+DH:On("UNIT_AURA", function(_, unit) if unit == "player" then refreshOverrides() end end)
+for _, event in ipairs({ "ACTIONBAR_UPDATE_STATE", "CURRENT_SPELL_CAST_CHANGED", "START_AUTOREPEAT_SPELL",
+    "STOP_AUTOREPEAT_SPELL", "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "UNIT_INVENTORY_CHANGED",
+    "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", "SPELL_UPDATE_CHARGES" }) do
+    DH:On(event, updateStates)
+end
 
 -- Macros created or deleted: macro slots may have moved.
 DH:On("UPDATE_MACROS", function()

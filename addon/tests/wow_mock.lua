@@ -183,6 +183,9 @@ function M.install(env)
             f.EndBurst.GlowRing = newRegion("Texture")
             f.EndBurst.EndMask = newRegion("MaskTexture")
             f.EndBurst.FinishCastAnim = animGroup()
+        elseif template == "ActionButtonSpellAlertTemplate" then
+            f.ProcStartAnim = animGroup()
+            f.ProcLoop = animGroup()
         end
         M.frames[#M.frames + 1] = f
         if name then env[name] = f end
@@ -346,7 +349,14 @@ function M.install(env)
             return { spellID = s.spellID, overrideSpellID = 0, isKnown = s.isKnown, name = s.name }
         end,
     }
+    -- Overrides (M.overrides[base] = override), active spells, procs, charges.
+    M.overrides, M.current, M.procs, M.charges, M.equipped = {}, {}, {}, {}, {}
+    env.C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return M.procs[id] or false end }
     env.C_Spell = {
+        GetOverrideSpell = function(id) return M.overrides[id] or id end,
+        IsCurrentSpell = function(id) return M.current[id] or false end,
+        IsAutoRepeatSpell = function() return false end,
+        GetSpellCharges = function(id) return M.charges[id] end,
         GetSpellName = function(id)
             for _, L in ipairs(M.spellbook) do
                 for _, it in ipairs(L.items) do
@@ -393,6 +403,8 @@ function M.install(env)
         IsConsumableItem = function(id) return M.consumable[id] or false end,
         GetItemCount = function(id) return M.itemCounts[id] or 0 end,
         IsItemInRange = function(id) return M.range and M.range[id] end,
+        IsCurrentItem = function() return false end,
+        IsEquippedItem = function(id) return M.equipped[id] or false end,
         IsUsableItem = function(id) return (M.itemCounts[id] or 0) > 0, false end,
     }
     -- Macros: index -> name (M.macros overrides the default "macroN");

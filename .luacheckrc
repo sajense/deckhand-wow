@@ -32,6 +32,7 @@ files["addon/DeckHand"] = {
         "GetMacroInfo",
         "GetNumMacros",
         "C_Timer",
+        "C_SpellActivationOverlay",
         "UnitExists",
         "C_Container",
         "PanelTemplates_SetNumTabs",
