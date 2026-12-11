@@ -13,8 +13,9 @@ the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever on
 - **Macros on grips.** Any macro can go on a grip. To build macros with
   the gamepad, see [Knotwork](https://github.com/sajense/knotwork-wow),
   DeckHand's sister add-on (installed separately).
-- **Steam Input template.** The Decky plugin installs a ready-made layout
-  with the grips sending F6-F9.
+- **Steam Input template.** A ready-made layout with the grips sending
+  F6-F9. The Decky plugin installs it, or you can set it up by hand (see
+  [Setting up the grips without Decky](#setting-up-the-grips-without-decky)).
 - **Grip tester.** Shows which grips WoW receives, to check the setup.
 - **Add-on switches in Decky.** Turn any WoW add-on on or off without
   opening WoW.
@@ -60,6 +61,43 @@ Copy the `addon/DeckHand` folder into WoW's AddOns folder:
 - **Windows:** `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`
 
 WoW Forever shares the retail AddOns folder.
+
+### Setting up the grips without Decky
+
+If you installed DeckHand by hand or from CurseForge, Steam still needs to
+send F6-F9 from the back grips. Pick one:
+
+**A. Set the grips in your own layout (Gaming Mode, no files).**
+
+1. Open WoW's page in your Steam library (the Battle.net shortcut you
+   start WoW from) and press the controller icon → **Edit Layout**.
+2. Go to **Back Grips**.
+3. Select **L4**, choose the **Keyboard** tab and press **F6**. Do the
+   same for **R4 → F7**, **L5 → F8** and **R5 → F9**.
+4. Back out to save.
+
+**B. Install DeckHand's template (Desktop Mode).** This is the same file
+the Decky plugin installs: a normal gamepad layout (left trackpad = D-pad,
+right trackpad = mouse) with the grips on F6-F9.
+
+1. Switch to Desktop Mode and open **Konsole**.
+2. Run:
+
+   ```sh
+   mkdir -p ~/.local/share/Steam/controller_base/templates
+   curl -L -o ~/.local/share/Steam/controller_base/templates/deckhand_wow_forever_neptune.vdf \
+     https://github.com/sajense/deckhand-wow/releases/latest/download/deckhand_wow_forever_neptune.vdf
+   ```
+
+   Or download the file from the latest
+   [release](https://github.com/sajense/deckhand-wow/releases/latest) and
+   copy it into that folder (`.local` is hidden: press Ctrl+H in Dolphin).
+3. Go back to Gaming Mode. On WoW's page, press the controller icon →
+   **Edit Layout** → browse layouts → **Templates** → **DeckHand: WoW
+   Forever (back grips F6-F9)**. If it isn't listed yet, restart Steam.
+
+Either way, turn on the grip tester (`/dh show`) to check that WoW gets
+the keys. More in [docs/steam-input.md](docs/steam-input.md).
 
 ## Commands
 

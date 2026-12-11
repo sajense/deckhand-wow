@@ -3,6 +3,8 @@ name: Release
 # Publish a GitHub release with a tag like v0.2.0 and this attaches:
 #   DeckHand-addon.zip   - the WoW add-on (what the Decky plugin installs)
 #   deckhand-decky.zip   - the Decky plugin (for "Install plugin from URL")
+#   deckhand_wow_forever_neptune.vdf - the Steam Input template, for
+#                          installing it by hand (docs/steam-input.md)
 # and, once CurseForge is set up (see docs/curseforge.md), uploads the
 # add-on to CurseForge as a WoW Forever file.
 
@@ -66,7 +68,9 @@ jobs:
           (cd out/decky && zip -r ../deckhand-decky.zip deckhand)
 
       - name: Upload to release
-        run: gh release upload "$TAG" out/DeckHand-addon.zip out/deckhand-decky.zip --clobber
+        run: |
+          gh release upload "$TAG" out/DeckHand-addon.zip out/deckhand-decky.zip \
+            decky/defaults/deckhand_wow_forever_neptune.vdf --clobber
 
   curseforge:
     name: Upload to CurseForge

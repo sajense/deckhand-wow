@@ -61,9 +61,11 @@ GitHub releases and the Decky plugin work as before.
 > range and usability colours, proc glow and tooltips. They follow spell
 > overrides, and a stealth spell cancels stealth when pressed again.
 >
-> **Made for the Steam Deck.** The companion Decky plugin installs and
-> updates the add-on and a ready-made Steam Input template with the grips
-> on F6–F9. There's also a grip tester for checking the setup.
+> **Made for the Steam Deck.** Steam Input sends F6–F9 from the grips.
+> Set that up in your own controller layout, or use DeckHand's ready-made
+> template: the companion Decky plugin installs it (and keeps the add-on
+> updated), or you can copy it in by hand. The steps are in the README on
+> GitHub. There's also a grip tester for checking the setup.
 >
 > **Settings** are under Options → AddOns → DeckHand and work with the
 > gamepad. `/dh` opens them.
