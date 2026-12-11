@@ -3,6 +3,8 @@ name: Release
 # Publish a GitHub release with a tag like v0.2.0 and this attaches:
 #   DeckHand-addon.zip   - the WoW add-on (what the Decky plugin installs)
 #   deckhand-decky.zip   - the Decky plugin (for "Install plugin from URL")
+# and, once CurseForge is set up (see docs/curseforge.md), uploads the
+# add-on to CurseForge as a WoW Forever file.
 
 on:
   release:
@@ -65,3 +67,35 @@ jobs:
 
       - name: Upload to release
         run: gh release upload "$TAG" out/DeckHand-addon.zip out/deckhand-decky.zip --clobber
+
+  curseforge:
+    name: Upload to CurseForge
+    runs-on: ubuntu-latest
+    # Runs only once the project exists on CurseForge: the
+    # CURSEFORGE_PROJECT_ID variable and the CF_API_TOKEN secret are set.
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+    steps:
+      - name: Check CurseForge is set up
+        id: setup
+        run: |
+          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "CurseForge isn't set up yet (see docs/curseforge.md), skipping."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0   # the packager reads tags for the version and changelog
+
+      # Builds the zip from .pkgmeta (addon/DeckHand becomes DeckHand) and
+      # uploads it. ## Interface 16xxx in the TOC makes it a Forever file.
+      - uses: BigWigsMods/packager@v2
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          args: -p ${{ env.CF_PROJECT_ID }}
