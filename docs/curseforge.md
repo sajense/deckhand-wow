@@ -1,0 +1,75 @@
+# Publishing DeckHand on CurseForge
+
+Once this is set up, every GitHub release also uploads DeckHand to
+CurseForge as a **WoW Forever** file. The Release workflow's
+"Upload to CurseForge" job uses
+[BigWigsMods/packager](https://github.com/BigWigsMods/packager):
+
+- `.pkgmeta` turns `addon/DeckHand` into the zip's `DeckHand` folder and
+  leaves the Decky plugin, tests, tools and docs out.
+- `## Interface: 16001` in the TOC makes it a Forever file. The packager
+  maps 16xxx to Forever.
+- `## Version: @project-version@` is filled in with the release tag.
+- The changelog is made from the commits since the previous tag.
+
+Until the project ID and token below are set, the job just skips, so
+GitHub releases and the Decky plugin work as before.
+
+## One-time setup
+
+1. **Create the project.** Sign up as a mod author at
+   <https://authors.curseforge.com/> if you haven't, then create a new
+   World of Warcraft add-on project called **DeckHand**. Use the summary
+   and description below, pick a category (e.g. *Action Bars* or
+   *Miscellaneous*) and a license (the Decky plugin is BSD-3-Clause), and
+   upload a logo.
+2. **Note the project ID.** It's in the *About Project* box on the
+   project's page.
+3. **Make an API token.** In your CurseForge account settings, open
+   *API tokens* and create one, e.g. "DeckHand GitHub".
+4. **Give both to GitHub.** In the repo on GitHub, go to Settings → Secrets
+   and variables → Actions:
+   - **Secrets** tab: new secret `CF_API_TOKEN` with the token.
+   - **Variables** tab: new variable `CURSEFORGE_PROJECT_ID` with the
+     project ID.
+5. **Publish a release** as usual. The "Upload to CurseForge" job uploads
+   the add-on. To upload an existing release, run the Release workflow by
+   hand with its tag (Actions → Release → Run workflow).
+
+## Project page text
+
+**Summary** (one line):
+
+> Steam Deck back grips (L4/R4/L5/R5) as extra buttons with LT/RT layers, for WoW Forever's gamepad UI.
+
+**Description:**
+
+> DeckHand turns the Steam Deck's four back grips into extra buttons
+> beside WoW Forever's gamepad crossbar.
+>
+> **16 more slots.** L4, R4, L5 and R5 each have four layers: alone, with
+> LT, with RT, and with LT+RT. They work in combat like the crossbar's
+> own buttons.
+>
+> **Spells, macros and bag items.** Put any spell on a grip, either a
+> fixed rank or always your highest, as well as macros and usable bag
+> items. Set them up with the D-pad in the DeckHand window: pick a slot,
+> then a spell. No keyboard needed.
+>
+> **Looks and acts like the crossbar.** Grips use the crossbar's own
+> art, button press look, cooldown swipe, cast animation, item counts,
+> range and usability colours, proc glow and tooltips. They follow spell
+> overrides, and a stealth spell cancels stealth when pressed again.
+>
+> **Made for the Steam Deck.** The companion Decky plugin installs and
+> updates the add-on and a ready-made Steam Input template with the grips
+> on F6–F9. There's also a grip tester for checking the setup.
+>
+> **Settings** are under Options → AddOns → DeckHand and work with the
+> gamepad. `/dh` opens them.
+>
+> Want to build macros with the gamepad too? See DeckHand's sister add-on
+> **Knotwork**.
+>
+> WoW Forever only. Source and the Decky plugin:
+> <https://github.com/sajense/deckhand-wow>

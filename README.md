@@ -87,6 +87,9 @@ Create a GitHub release with a tag like `v0.2.0`. The Release workflow
 stamps that version into the add-on and attaches `DeckHand-addon.zip` and
 `deckhand-decky.zip`. Decky installs pick it up on their next check.
 
+Once CurseForge is set up, the same release is also uploaded there as a
+WoW Forever file. See [docs/curseforge.md](docs/curseforge.md).
+
 ## Development
 
 - `addon/DeckHand/` – the WoW add-on

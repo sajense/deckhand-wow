@@ -1,0 +1,15 @@
+# CurseForge packaging (BigWigsMods/packager), run by the Release workflow.
+# The add-on lives in addon/DeckHand; it becomes the zip's DeckHand folder.
+# Everything else in the repo stays out of the package.
+
+package-as: DeckHand
+
+move-folders:
+  DeckHand/addon/DeckHand: DeckHand
+
+ignore:
+  - addon/tests
+  - decky
+  - docs
+  - tools
+  - README.md

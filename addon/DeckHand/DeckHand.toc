@@ -2,7 +2,7 @@
 ## Title: DeckHand
 ## Notes: Steam Deck back grips (L4/R4/L5/R5) as extra buttons with LT/RT layers.
 ## Author: sajense
-## Version: 0.1.0
+## Version: @project-version@
 ## SavedVariables: DeckHandDB
 ## SavedVariablesPerCharacter: DeckHandCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
