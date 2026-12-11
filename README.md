@@ -10,11 +10,9 @@ the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever on
   that work in combat. Put spells (any rank, or always the highest), macros
   or bag items on them with the D-pad. Grips show cooldowns, the cast
   animation, item counts, range and usability like the crossbar.
-- **Macro editor.** The Macros tab of the DeckHand window builds and edits
-  macros without a keyboard: commands, units, conditions, spells with
-  their rank, cast sequences and more are all pickers. Every part also has
-  a text box (Steam + X for the on-screen keyboard), and existing macros
-  open as editable lines; lines it doesn't understand are kept as they are.
+- **Macros on grips.** Any macro can go on a grip. To build macros with
+  the gamepad, see [Knotwork](https://github.com/sajense/knotwork-wow),
+  DeckHand's sister add-on (installed separately).
 - **Steam Input template.** The Decky plugin installs a ready-made layout
   with the grips sending F6-F9.
 - **Grip tester.** Shows which grips WoW receives, to check the setup.

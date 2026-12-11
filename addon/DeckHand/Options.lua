@@ -12,7 +12,6 @@ local function var(name) return VAR_PREFIX .. name end
 function O.Refresh()
     Settings.NotifyUpdate(var("GRIPS_ENABLED"))
     Settings.NotifyUpdate(var("GRIPS_SETUP"))
-    Settings.NotifyUpdate(var("MACROS_SHOWN"))
     Settings.NotifyUpdate(var("TESTER_SHOWN"))
     Settings.NotifyUpdate(var("TESTER_LOCKED"))
 end
@@ -42,16 +41,12 @@ function O:Build()
         .. "both while pressing a grip for its other layers. Needs DeckHand's "
         .. "Steam Input template (installed from the DeckHand Decky plugin).")
 
-    -- Each opens the DeckHand window on its own tab.
-    local function windowOn(tab)
-        return function() return DH.GripSetup:IsShown() and DH.GripSetup.tab == tab end,
-            function(value)
-                if value then DH.GripSetup:ShowTab(tab) else DH.GripSetup:SetShown(false) end
-                O.Refresh()
-            end
-    end
-    local gripsGet, gripsSet = windowOn(1)
-    checkbox(category, "GRIPS_SETUP", "Show grip setup", false, gripsGet, gripsSet,
+    checkbox(category, "GRIPS_SETUP", "Show grip setup", false,
+        function() return DH.GripSetup:IsShown() end,
+        function(value)
+            DH.GripSetup:SetShown(value)
+            O.Refresh()
+        end,
         "Opens a grid of all 16 grip slots (4 grips x alone/LT/RT/LT+RT) next "
         .. "to your spells, macros and bag items. Pick a slot, then what goes there.")
 
@@ -110,18 +105,7 @@ function O:Build()
         "Move the grip tester back to its default spot.", true)
     SettingsPanel:GetLayout(category):AddInitializer(reset)
 
-    -- Macros: their own entry in the AddOns list. Not a subcategory: the
-    -- [+] that expands a subcategory can't be reached with the D-pad.
-    local macros = Settings.RegisterVerticalLayoutCategory("DeckHand Macros")
-    self.macroCategory = macros
-    local macroGet, macroSet = windowOn(2)
-    checkbox(macros, "MACROS_SHOWN", "Show macro editor", false, macroGet, macroSet,
-        "Create and edit macros with the D-pad: commands, targets, conditions "
-        .. "and spells are pickers, and text boxes cover the rest (Steam + X for "
-        .. "the keyboard). Existing macros open as editable lines.")
-
     Settings.RegisterAddOnCategory(category)
-    Settings.RegisterAddOnCategory(macros)
 end
 
 function O:Open()
