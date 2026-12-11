@@ -268,7 +268,10 @@ function G:UpgradeRanks()
                 local current = byID[action.id]
                 -- Only ever move up: never onto a rank that isn't higher.
                 if best and best.id ~= action.id and (not current or best.order > current.order) then
-                    slots(g)[layer] = { kind = "spell", id = best.id, name = name, rank = best.rank }
+                    -- A new rank is still the same spell: keep what was
+                    -- learned about it (stealth).
+                    slots(g)[layer] = { kind = "spell", id = best.id, name = name, rank = best.rank,
+                        stealth = action.stealth }
                     applyLayer(self.buttons[g], layer, slots(g)[layer])
                     local where = G.GRIPS[g].label .. (G.LAYERS[layer] ~= "" and (" " .. G.LAYERS[layer]) or "")
                     DH:Print("%s: %s upgraded to rank %d", where, name, best.rank)
@@ -675,7 +678,7 @@ local function eachGripSpell(fn)
     for g = 1, #G.GRIPS do
         for layer = 1, G.NUM_LAYERS do
             local action = slots(g)[layer]
-            if action and action.kind == "spell" and not action.missing then fn(action) end
+            if action and action.kind == "spell" and not action.missing then fn(action, g, layer) end
         end
     end
 end
@@ -691,16 +694,21 @@ function G:WatchStealth()
         return
     end
     if not knowBefore then return end
-    local learned = false
-    eachGripSpell(function(action)
+    eachGripSpell(function(action, g, layer)
         if not action.stealth and not aurasBefore[action.id]
             and (hasAura(action.id) or hasAura(effectiveSpell(action))) then
             action.stealth = true
-            learned = true
+            -- Just this slot's attributes: a full Refresh would also redo
+            -- the key bindings while the grip that cast Stealth is still
+            -- held, and its release would be lost.
+            if InCombatLockdown() then
+                pending = true
+            else
+                applyLayer(self.buttons[g], layer, action)
+            end
         end
     end)
     knowBefore = false
-    if learned then self:Refresh() end
 end
 
 -- Range, the way the crossbar shows it on its A/B/X/Y glyphs: bright

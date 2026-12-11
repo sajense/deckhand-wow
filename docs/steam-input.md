@@ -43,18 +43,25 @@ isn't active or the grips aren't sending F6-F9.
 2. Pick a slot in the grid: move with the **D-pad** and press **A**, or tap
    it. Rows are the grips, columns the layers: alone, LT, RT, LT+RT. The
    selected slot gets a highlighted border.
-3. Pick a spell in **Your spells** on the right the same way (`<` `>` for
-   more pages). The selection moves to the next slot, so you can fill a
-   row quickly. **B** closes the panel.
+3. On the right, choose **Spells**, **Macros** or **Bag items** in the
+   dropdown, then pick one the same way (`<` `>` for more pages). It goes
+   on the selected slot, and the slot stays selected so you can change
+   it again. **B** closes the panel.
 4. **Clear slot** empties the selected slot. **Done** closes the panel.
+
+A bag item stays on its grip when you run out: it shows 0 and dims, like
+on the crossbar. Macros are found by name: editing one (e.g. in
+Knotwork) keeps it on the grip, but after renaming or deleting it the grip
+does nothing until you put the macro on it again.
 
 **Spell ranks.** WoW Forever doesn't move new ranks onto bars for mana
 users, but grips do: each grip spell follows the highest rank you know, and
 switches when you train a new one (you'll see a chat message).
 
-Spells with several ranks open a **rank picker**: **Highest** follows new
-ranks; picking a lower rank pins it there (downranking). **Pin rank** /
-**Unpin rank** on the selected slot switches between the two later.
+Spells with several ranks pop out their ranks, highest first (each
+rank's tooltip says which it is). The highest follows new ranks; picking
+a lower rank pins it there (downranking). **Pin rank** / **Unpin rank**
+on the selected slot switches between the two later.
 
 Spells that pop out in the spellbook (flyouts, e.g. portals) are listed one
 by one.

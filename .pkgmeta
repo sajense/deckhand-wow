@@ -4,6 +4,13 @@
 
 package-as: DeckHand
 
+# The changelog on CurseForge is the GitHub release's notes (the Release
+# workflow writes them to this file). Without it, the packager would post
+# every commit message since the last tag.
+manual-changelog:
+  filename: CURSEFORGE_CHANGELOG.md
+  markup-type: markdown
+
 move-folders:
   DeckHand/addon/DeckHand: DeckHand
 
@@ -13,3 +20,4 @@ ignore:
   - docs
   - tools
   - README.md
+  - CURSEFORGE_CHANGELOG.md

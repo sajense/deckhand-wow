@@ -10,7 +10,8 @@ CurseForge as a **WoW Forever** file. The Release workflow's
 - `## Interface: 16001` in the TOC makes it a Forever file. The packager
   maps 16xxx to Forever.
 - `## Version: @project-version@` is filled in with the release tag.
-- The changelog is made from the commits since the previous tag.
+- The changelog on CurseForge is the GitHub release's notes, so write
+  them for players.
 
 Until the project ID and token below are set, the job just skips, so
 GitHub releases and the Decky plugin work as before.
