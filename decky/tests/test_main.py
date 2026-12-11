@@ -76,11 +76,13 @@ def test_auto_update_only_touches_installed_copies(tmp_path, plugin):
     old = targets[0]["path"]
     os.makedirs(os.path.join(old, "DeckHand"))
     with open(os.path.join(old, "DeckHand", "DeckHand.toc"), "w") as f:
-        f.write("## Version: 0.1.0\n")
+        f.write("## Author: sajense\n## Version: 0.1.0\n")   # before the folder rename
 
     run(p._main())
     after = {t["path"]: t["installed"] for t in core.list_targets(str(tmp_path), core.Settings())}
     assert after[old] == "0.2.0"
+    assert not os.path.exists(os.path.join(old, "DeckHand")), "the old folder is handed over"
+    assert os.path.isdir(os.path.join(old, "DeckHandSteam"))
     assert after[targets[1]["path"]] is None
     assert fake.emitted == [("deckhand_updated", ("0.2.0",))]
 

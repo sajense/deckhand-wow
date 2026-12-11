@@ -1,8 +1,9 @@
 # CurseForge packaging (BigWigsMods/packager), run by the Release workflow.
-# The add-on lives in addon/DeckHand; it becomes the zip's DeckHand folder.
+# The add-on lives in addon/DeckHandSteam; it becomes the zip's
+# DeckHandSteam folder (its in-game title is still "DeckHand").
 # Everything else in the repo stays out of the package.
 
-package-as: DeckHand
+package-as: DeckHandSteam
 
 # The changelog on CurseForge is the GitHub release's notes (the Release
 # workflow writes them to this file). Without it, the packager would post
@@ -12,7 +13,7 @@ manual-changelog:
   markup-type: markdown
 
 move-folders:
-  DeckHand/addon/DeckHand: DeckHand
+  DeckHandSteam/addon/DeckHandSteam: DeckHandSteam
 
 ignore:
   - addon/tests

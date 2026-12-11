@@ -4,12 +4,12 @@
 -- ADDON_ACTION_BLOCKED / ADDON_ACTION_FORBIDDEN events do: print it in chat
 -- and keep the last few, so problems can be pinned down.
 
-local _, DH = ...
+local ADDON_NAME, DH = ...
 local B = DH:RegisterModule("Blocked", {})
 DH.Blocked = B
 
 local function onBlocked(event, addon, func)
-    if addon ~= "DeckHand" then return end
+    if addon ~= ADDON_NAME then return end
     local list = DH.db and DH.db.blocked
     if list then
         table.insert(list, 1, {

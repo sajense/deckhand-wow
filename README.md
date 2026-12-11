@@ -52,7 +52,7 @@ URL install is only needed once.
 
 ### Manually
 
-Copy the `addon/DeckHand` folder into WoW's AddOns folder:
+Copy the `addon/DeckHandSteam` folder into WoW's AddOns folder:
 
 - **Steam Deck (Proton):** inside the Wine prefix of your Battle.net
   install, e.g.
@@ -61,6 +61,15 @@ Copy the `addon/DeckHand` folder into WoW's AddOns folder:
 - **Windows:** `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns\`
 
 WoW Forever shares the retail AddOns folder.
+
+**About the folder name.** In game it's called DeckHand, but its folder is
+`DeckHandSteam`: another WoW Forever add-on uses the folder `Deckhand`, and
+Windows sees the two as the same folder. Until v0.4.18 the folder was
+`DeckHand`. Updating carries your grips and settings over: the Decky
+plugin moves them for every character and removes the old folder. A
+hand-installed copy hands them over in game instead: each character asks
+you to `/reload` once at its first login. When all your characters have
+done that, you can delete the old `Interface/AddOns/DeckHand` folder.
 
 ### Setting up the grips without Decky
 
@@ -128,7 +137,7 @@ WoW Forever file. See [docs/curseforge.md](docs/curseforge.md).
 
 ## Development
 
-- `addon/DeckHand/` – the WoW add-on
+- `addon/DeckHandSteam/` – the WoW add-on
 - `addon/tests/` – headless tests with a mocked WoW API (`lua addon/tests/run.lua`, Lua 5.1)
 - `decky/` – the Decky Loader plugin (Python backend in `main.py` and
   `py_modules/`, React panel in `src/`; tests: `cd decky && pytest`)

@@ -2,7 +2,7 @@ std = "lua51"
 max_line_length = 120
 self = false  -- methods often ignore self
 
-files["addon/DeckHand"] = {
+files["addon/DeckHandSteam"] = {
     globals = {
         "DeckHand",
         "DeckHandDB",
@@ -49,11 +49,12 @@ files["addon/DeckHand"] = {
         "UIParent",
         "UnitCastingInfo",
         "UnitChannelInfo",
+        "UnitGUID",
     },
 }
 
 files["addon/tests"] = {
     globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
     read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "DeckHandGripSetupCategory", "C_GamePad", "UIParent", "CreateFrame",
-        "IsStealthed" },
+        "IsStealthed", "UnitGUID" },
 }

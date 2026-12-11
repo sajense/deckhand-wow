@@ -22,8 +22,8 @@ def make_wow(home, prefix="compatdata/123", flavors=("_retail_",)):
 def make_zip(version="0.2.0", extra=None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("DeckHand/DeckHand.toc", TOC.format(v=version))
-        zf.writestr("DeckHand/Core.lua", "-- core")
+        zf.writestr("DeckHandSteam/DeckHandSteam.toc", TOC.format(v=version))
+        zf.writestr("DeckHandSteam/Core.lua", "-- core")
         for name, data in (extra or {}).items():
             zf.writestr(name, data)
     return buf.getvalue()
@@ -147,12 +147,12 @@ def test_install_and_update(tmp_path):
     assert core.installed_version(target) == "0.2.0"
 
     # Old files are replaced, not merged.
-    stale = os.path.join(target, "DeckHand", "Stale.lua")
+    stale = os.path.join(target, "DeckHandSteam", "Stale.lua")
     open(stale, "w").close()
     core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
     assert not os.path.exists(stale)
-    assert not os.path.exists(os.path.join(target, "DeckHand.deckhand-old"))
-    assert not os.path.exists(os.path.join(target, "DeckHand.deckhand-new"))
+    assert not os.path.exists(os.path.join(target, "DeckHandSteam.deckhand-old"))
+    assert not os.path.exists(os.path.join(target, "DeckHandSteam.deckhand-new"))
 
 
 def test_rejects_unsafe_zip(tmp_path):
@@ -194,7 +194,7 @@ def test_disable_and_enable(tmp_path):
     assert core.addon_state(target) == "enabled"
 
     assert core.set_addon_enabled(target, False) == "disabled"
-    assert not os.path.exists(os.path.join(target, "DeckHand"))
+    assert not os.path.exists(os.path.join(target, "DeckHandSteam"))
     assert core.installed_version(target) == "0.2.0"
 
     # Updating a turned-off copy keeps it off
@@ -220,10 +220,89 @@ def test_legacy_disabled_location_is_migrated(tmp_path):
     legacy = os.path.join(os.path.dirname(target), "DeckHand.disabled")
     os.makedirs(legacy)
     with open(os.path.join(legacy, "DeckHand.toc"), "w") as f:
-        f.write("## Version: 0.2.0\n")
+        f.write("## Author: sajense\n## Version: 0.2.0\n")
     assert core.addon_state(target) == "disabled"
     assert core.installed_version(target) == "0.2.0"
     assert core.set_addon_enabled(target, True) == "enabled"
+
+
+def _old_deckhand(addons, author="sajense", where=None):
+    folder = os.path.join(where or addons, "DeckHand")
+    os.makedirs(folder)
+    with open(os.path.join(folder, "DeckHand.toc"), "w") as f:
+        f.write(f"## Title: DeckHand\n## Author: {author}\n## Version: 0.4.17\n")
+    return folder
+
+
+def _saved(flavor, *parts):
+    path = os.path.join(flavor, "WTF", "Account", "ACC", *parts, "SavedVariables")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def test_old_deckhand_folder_hands_over_to_deckhandsteam(tmp_path):
+    make_wow(tmp_path, flavors=("_forever_",))
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    flavor = os.path.dirname(os.path.dirname(target))
+    old = _old_deckhand(target)
+    account = _saved(flavor)
+    char = _saved(flavor, "Realm", "Hero")
+    for sv, text in ((account, "DeckHandDB = {}"), (char, "DeckHandCharDB = {slots={}}")):
+        with open(os.path.join(sv, "DeckHand.lua"), "w") as f:
+            f.write(text)
+    with open(os.path.join(char, "DeckHand.lua.bak"), "w") as f:
+        f.write("backup")
+
+    # Until the next install, the old folder counts as DeckHand.
+    assert core.installed_version(target) == "0.4.17"
+    assert core.addon_state(target) == "enabled"
+
+    fetch = fake_fetch(make_zip("0.4.18"))
+    release = core.fetch_latest_release("x/y", fetch=fetch)
+    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
+    assert not os.path.exists(old), "old folder removed"
+    assert core.installed_version(target) == "0.4.18"
+    assert open(os.path.join(account, "DeckHandSteam.lua")).read() == "DeckHandDB = {}"
+    assert open(os.path.join(char, "DeckHandSteam.lua")).read() == "DeckHandCharDB = {slots={}}"
+    assert os.path.exists(os.path.join(char, "DeckHandSteam.lua.bak"))
+
+
+def test_handover_keeps_a_turned_off_deckhand_off(tmp_path):
+    make_wow(tmp_path, flavors=("_forever_",))
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    old = _old_deckhand(target, where=core.disabled_dir(target))
+    assert core.addon_state(target) == "disabled"
+    fetch = fake_fetch(make_zip("0.4.18"))
+    release = core.fetch_latest_release("x/y", fetch=fetch)
+    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
+    assert not os.path.exists(old)
+    assert core.addon_state(target) == "disabled"
+    assert os.path.isdir(os.path.join(core.disabled_dir(target), "DeckHandSteam"))
+
+
+def test_handover_never_overwrites_newer_settings(tmp_path):
+    make_wow(tmp_path, flavors=("_forever_",))
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    flavor = os.path.dirname(os.path.dirname(target))
+    _old_deckhand(target)
+    sv = _saved(flavor)
+    for name, text in (("DeckHand.lua", "old"), ("DeckHandSteam.lua", "new")):
+        with open(os.path.join(sv, name), "w") as f:
+            f.write(text)
+    core.migrate_saved_variables(target)
+    assert open(os.path.join(sv, "DeckHandSteam.lua")).read() == "new"
+
+
+def test_another_addon_called_deckhand_is_left_alone(tmp_path):
+    make_wow(tmp_path, flavors=("_forever_",))
+    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
+    other = _old_deckhand(target, author="Spungus")
+    assert core.installed_version(target) is None and core.addon_state(target) == "missing"
+    fetch = fake_fetch(make_zip("0.4.18"))
+    release = core.fetch_latest_release("x/y", fetch=fetch)
+    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
+    assert os.path.isdir(other), "not ours: untouched"
+    assert core.installed_version(target) == "0.4.18"
 
 
 def test_rejects_bad_addon_names(tmp_path):

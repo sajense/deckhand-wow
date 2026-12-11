@@ -5,11 +5,11 @@
 package.path = "addon/tests/?.lua;" .. package.path
 local wow = require("wow_mock")
 
-local ADDON_DIR = "addon/DeckHand/"
+local ADDON_DIR = "addon/DeckHandSteam/"
 
 local function tocFiles()
     local files = {}
-    for line in io.lines(ADDON_DIR .. "DeckHand.toc") do
+    for line in io.lines(ADDON_DIR .. "DeckHandSteam.toc") do
         if line:match("%.lua%s*$") and not line:match("^#") then
             files[#files + 1] = line:gsub("%s+$", "")
         end
@@ -32,9 +32,9 @@ local function boot(cvars, savedDB, charDB, inCombat)
     local ns = {}
     for _, file in ipairs(tocFiles()) do
         local chunk = assert(loadfile(ADDON_DIR .. file))
-        chunk("DeckHand", ns)
+        chunk("DeckHandSteam", ns)
     end
-    wow.fire("ADDON_LOADED", "DeckHand")
+    wow.fire("ADDON_LOADED", "DeckHandSteam")
     wow.fire("PLAYER_LOGIN")
     return ns
 end
@@ -622,7 +622,7 @@ end
 tests["blocked actions are reported with the function name"] = function()
     boot(DEFAULT_CVARS)
     wow.combat = true
-    wow.fire("ADDON_ACTION_FORBIDDEN", "DeckHand", "SomeProtectedThing()")
+    wow.fire("ADDON_ACTION_FORBIDDEN", "DeckHandSteam", "SomeProtectedThing()")
     wow.fire("ADDON_ACTION_BLOCKED", "OtherAddon", "Nope()")
     assert(#DeckHandDB.blocked == 1)
     assert(DeckHandDB.blocked[1].func == "SomeProtectedThing()" and DeckHandDB.blocked[1].combat)
@@ -1007,6 +1007,43 @@ tests["the macro editor has moved to Knotwork"] = function()
     assert(_G.DeckHandGripsPane:IsShown())
     slash("macros")                                     -- not a command any more: shows help
     assert(wow.output[#wow.output]:find("/dh reset", 1, true))
+end
+
+-- The folder rename (DeckHand -> DeckHandSteam) ------------------------------
+
+local function bootWith(addons)
+    wow.reset()
+    wow.install(_G)
+    for name, a in pairs(addons) do wow.addons[name] = a end
+    _G.DeckHandDB, _G.DeckHandCharDB, _G.DeckHand = nil, nil, nil
+    _G.SLASH_DECKHAND1, _G.SLASH_DECKHAND2, _G.SlashCmdList.DECKHAND = nil, nil, nil
+    for g = 1, 4 do _G["DeckHandGrip" .. g] = nil end
+    _G.DeckHandGripHeader = nil
+    local ns = {}
+    for _, file in ipairs(tocFiles()) do
+        assert(loadfile(ADDON_DIR .. file))("DeckHandSteam", ns)
+    end
+    wow.fire("ADDON_LOADED", "DeckHandSteam")
+    wow.fire("PLAYER_LOGIN")
+    return ns
+end
+
+tests["with the old DeckHand folder still running, this copy steps aside"] = function()
+    local ns = bootWith({ DeckHand = { loaded = true, author = "sajense" } })
+    assert(ns.dormant, "dormant")
+    assert(_G.DeckHandGrip1 == nil and _G.DeckHandGripHeader == nil, "no second set of grips")
+    assert(_G.SlashCmdList.DECKHAND == nil, "/dh stays the old one's")
+    assert(_G.DeckHand == nil)
+    assert(wow.disabledAddOns[1][1] == "DeckHand" and wow.disabledAddOns[1][2] == UnitGUID("player"),
+        "old folder turned off for this character, so the others can still hand over")
+    assert(wow.output[#wow.output]:find("/reload", 1, true))
+    wow.fire("BAG_UPDATE_DELAYED")                      -- events are ignored while dormant
+end
+
+tests["the card battler Deckhand is left alone"] = function()
+    local ns = bootWith({ DeckHand = { loaded = true, author = "Spungus" } })
+    assert(not ns.dormant and #wow.disabledAddOns == 0)
+    assert(_G.DeckHandGrip1 and _G.SlashCmdList.DECKHAND)
 end
 
 tests["/dh setup toggles the grid"] = function()

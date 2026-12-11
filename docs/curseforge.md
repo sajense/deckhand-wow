@@ -5,7 +5,7 @@ CurseForge as a **WoW Forever** file. The Release workflow's
 "Upload to CurseForge" job uses
 [BigWigsMods/packager](https://github.com/BigWigsMods/packager):
 
-- `.pkgmeta` turns `addon/DeckHand` into the zip's `DeckHand` folder and
+- `.pkgmeta` turns `addon/DeckHandSteam` into the zip's `DeckHandSteam` folder and
   leaves the Decky plugin, tests, tools and docs out.
 - `## Interface: 16001` in the TOC makes it a Forever file. The packager
   maps 16xxx to Forever.
@@ -20,7 +20,9 @@ GitHub releases and the Decky plugin work as before.
 
 1. **Create the project.** Sign up as a mod author at
    <https://authors.curseforge.com/> if you haven't, then create a new
-   World of Warcraft add-on project called **DeckHand**. Use the summary
+   World of Warcraft add-on project called **DeckHand for Steam Deck**
+   (the name DeckHand is taken on CurseForge, and the add-on's folder is
+   `DeckHandSteam`; in game it's still called DeckHand). Use the summary
    and description below, pick a category (e.g. *Action Bars* or
    *Miscellaneous*) and a license (the Decky plugin is BSD-3-Clause), and
    upload a logo.

@@ -14,7 +14,11 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass, field
 
-ADDON_NAME = "DeckHand"
+ADDON_NAME = "DeckHandSteam"
+# The add-on's folder until v0.4.18. Renamed because another WoW Forever
+# add-on uses the folder "Deckhand", which Windows sees as the same folder.
+LEGACY_NAME = "DeckHand"
+LEGACY_AUTHOR = "sajense"
 ASSET_NAME = "DeckHand-addon.zip"
 PLUGIN_ASSET_NAME = "deckhand-decky.zip"
 DEFAULT_REPO = "sajense/deckhand-wow"
@@ -189,16 +193,41 @@ def disabled_path(addons_dir: str, name: str = ADDON_NAME) -> str:
 
 def _migrate_legacy_disabled(addons_dir: str) -> None:
     # v0.2 kept a turned-off DeckHand at Interface/DeckHand.disabled.
-    legacy = os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), f"{ADDON_NAME}.disabled")
+    legacy = os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), f"{LEGACY_NAME}.disabled")
     if os.path.isdir(legacy):
-        target = os.path.join(disabled_dir(addons_dir), ADDON_NAME)
+        target = os.path.join(disabled_dir(addons_dir), LEGACY_NAME)
         os.makedirs(disabled_dir(addons_dir), exist_ok=True)
         if not os.path.exists(target):
             os.rename(legacy, target)
 
 
+def legacy_folder(addons_dir: str) -> str | None:
+    """The old DeckHand folder in this AddOns folder (on or turned off), if
+    it's this add-on: its TOC must say Author sajense, so another add-on
+    called Deckhand is never touched."""
+    for folder in (os.path.join(addons_dir, LEGACY_NAME), disabled_path(addons_dir, LEGACY_NAME)):
+        meta = _read_toc(folder, LEGACY_NAME) if os.path.isdir(folder) else None
+        if meta and meta.get("author", "").strip() == LEGACY_AUTHOR:
+            return folder
+    return None
+
+
+def _addon_name_here(addons_dir: str) -> str:
+    """DeckHandSteam, or the old DeckHand folder if only that is here."""
+    if _addon_state_of(addons_dir, ADDON_NAME) == "missing" and legacy_folder(addons_dir):
+        return LEGACY_NAME
+    return ADDON_NAME
+
+
 def addon_state(addons_dir: str, name: str = ADDON_NAME) -> str:
-    """'enabled', 'disabled' or 'missing'."""
+    """'enabled', 'disabled' or 'missing'. For DeckHand itself, an old
+    DeckHand folder counts until the next install moves it."""
+    if name == ADDON_NAME:
+        name = _addon_name_here(addons_dir)
+    return _addon_state_of(addons_dir, name)
+
+
+def _addon_state_of(addons_dir: str, name: str) -> str:
     if os.path.isdir(os.path.join(addons_dir, name)):
         return "enabled"
     if os.path.isdir(disabled_path(addons_dir, name)):
@@ -214,7 +243,9 @@ def set_addon_enabled(addons_dir: str, enabled: bool, name: str = ADDON_NAME) ->
     """Move an add-on into or out of AddOns. Returns the new state."""
     if not _valid_addon_name(name):
         raise ValueError(f"bad add-on name: {name!r}")
-    state = addon_state(addons_dir, name)
+    if name == ADDON_NAME:
+        name = _addon_name_here(addons_dir)
+    state = _addon_state_of(addons_dir, name)
     live = os.path.join(addons_dir, name)
     off = disabled_path(addons_dir, name)
     if enabled and state == "disabled":
@@ -225,7 +256,7 @@ def set_addon_enabled(addons_dir: str, enabled: bool, name: str = ADDON_NAME) ->
         if os.path.exists(off):
             shutil.rmtree(off)
         os.rename(live, off)
-    return addon_state(addons_dir, name)
+    return _addon_state_of(addons_dir, name)
 
 
 def _read_toc(folder: str, name: str) -> dict | None:
@@ -277,11 +308,12 @@ def list_addons(addons_dir: str) -> list:
 
 
 def installed_version(addons_dir: str) -> str | None:
-    folder = os.path.join(addons_dir, ADDON_NAME)
+    name = _addon_name_here(addons_dir)
+    folder = os.path.join(addons_dir, name)
     _migrate_legacy_disabled(addons_dir)
-    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir)):
-        folder = disabled_path(addons_dir)
-    toc = os.path.join(folder, f"{ADDON_NAME}.toc")
+    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir, name)):
+        folder = disabled_path(addons_dir, name)
+    toc = os.path.join(folder, f"{name}.toc")
     try:
         with open(toc, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -411,15 +443,37 @@ def extract_addon(zip_path: str, work_dir: str) -> str:
         zf.extractall(work_dir)
     addon = os.path.join(work_dir, ADDON_NAME)
     if not os.path.isfile(os.path.join(addon, f"{ADDON_NAME}.toc")):
-        raise InstallError("Zip does not contain DeckHand/DeckHand.toc")
+        raise InstallError(f"Zip does not contain {ADDON_NAME}/{ADDON_NAME}.toc")
     return addon
 
 
+def migrate_saved_variables(addons_dir: str) -> list:
+    """Copy the old folder's saved settings (WTF/.../SavedVariables/
+    DeckHand.lua, account-wide and per character) to DeckHandSteam.lua, so
+    grips and settings carry over. The variables inside keep their names.
+    Never overwrites a DeckHandSteam file. Returns the files written."""
+    flavor = os.path.dirname(os.path.dirname(addons_dir.rstrip(os.sep)))
+    account = os.path.join(glob.escape(flavor), "WTF", "Account", "*")
+    written = []
+    for pattern in (os.path.join(account, "SavedVariables"),
+                    os.path.join(account, "*", "*", "SavedVariables")):
+        for sv in glob.glob(pattern):
+            for ext in (".lua", ".lua.bak"):
+                src = os.path.join(sv, LEGACY_NAME + ext)
+                dst = os.path.join(sv, ADDON_NAME + ext)
+                if os.path.isfile(src) and not os.path.exists(dst):
+                    shutil.copyfile(src, dst)
+                    written.append(dst)
+    return written
+
+
 def install_into(addon_src: str, addons_dir: str) -> None:
-    """Replace AddOns/DeckHand with addon_src, keeping the old copy until
-    the new one is in place. A turned-off copy is updated where it is and
-    stays off."""
+    """Replace AddOns/DeckHandSteam with addon_src, keeping the old copy
+    until the new one is in place. A turned-off copy is updated where it is
+    and stays off. An old DeckHand folder (before the rename) hands over
+    its on/off state and saved settings, then is removed."""
     os.makedirs(addons_dir, exist_ok=True)
+    legacy = legacy_folder(addons_dir)
     dest = os.path.join(addons_dir, ADDON_NAME)
     if addon_state(addons_dir) == "disabled":
         dest = disabled_path(addons_dir)
@@ -439,6 +493,9 @@ def install_into(addon_src: str, addons_dir: str) -> None:
         raise
     if os.path.exists(backup):
         shutil.rmtree(backup)
+    if legacy:
+        migrate_saved_variables(addons_dir)
+        shutil.rmtree(legacy)
 
 
 def download_and_install(release: dict, addons_dirs: list, tmp_root: str,

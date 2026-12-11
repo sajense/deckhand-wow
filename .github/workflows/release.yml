@@ -38,9 +38,11 @@ jobs:
       - name: Build add-on zip
         run: |
           mkdir -p out/addon
-          cp -r addon/DeckHand out/addon/
-          sed -i "s/^## Version:.*/## Version: ${VERSION}/" out/addon/DeckHand/DeckHand.toc
-          (cd out/addon && zip -r ../DeckHand-addon.zip DeckHand)
+          cp -r addon/DeckHandSteam out/addon/
+          sed -i "s/^## Version:.*/## Version: ${VERSION}/" out/addon/DeckHandSteam/DeckHandSteam.toc
+          # The asset keeps its old name so Decky plugins from before the
+          # folder rename still find the release and offer their own update.
+          (cd out/addon && zip -r ../DeckHand-addon.zip DeckHandSteam)
 
       # ---- Decky plugin --------------------------------------------------
       - uses: pnpm/action-setup@v4
@@ -109,7 +111,7 @@ jobs:
           } > CURSEFORGE_CHANGELOG.md
           cat CURSEFORGE_CHANGELOG.md
 
-      # Builds the zip from .pkgmeta (addon/DeckHand becomes DeckHand) and
+      # Builds the zip from .pkgmeta (addon/DeckHandSteam becomes DeckHandSteam) and
       # uploads it. ## Interface 16xxx in the TOC makes it a Forever file.
       - uses: BigWigsMods/packager@v2
         if: steps.setup.outputs.ready == 'true'

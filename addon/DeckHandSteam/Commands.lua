@@ -49,6 +49,10 @@ commands.reset = function()
     DH:Print("grip tester position reset")
 end
 
+-- While the old DeckHand folder is still running (see Core.lua), /dh is
+-- its command.
+if DH.dormant then return end
+
 SLASH_DECKHAND1 = "/deckhand"
 SLASH_DECKHAND2 = "/dh"
 SlashCmdList.DECKHAND = function(msg)
