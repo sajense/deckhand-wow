@@ -25,8 +25,10 @@ The template is a normal gamepad (left trackpad = D-pad, right trackpad =
 mouse) with the grips sending F6-F9. You can change anything else in it
 afterwards; just keep the grips on F6-F9.
 
-Without Decky: in your existing layout, set each grip to **Keyboard** and the
-key from the table above.
+Without Decky (installed by hand or from CurseForge), either set the grips
+in your own layout or copy the template file in yourself. Both ways are
+step by step in the README:
+[Setting up the grips without Decky](../README.md#setting-up-the-grips-without-decky).
 
 ## 2. Check the grips reach WoW
 
