@@ -946,6 +946,35 @@ tests["pressing Stealth again while stealthed cancels it"] = function()
     assert(casts[5] == "cancelaura:Stealth")
 end
 
+tests["learning a stealth spell doesn't redo the key bindings mid-press"] = function()
+    boot(DEFAULT_CVARS)
+    casts = {}
+    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
+    wow.fire("UNIT_AURA", "player")
+    local bindings = wow.bindings
+    wow.stealthed, wow.auras[1784] = true, true
+    wow.fire("UPDATE_STEALTH")
+    assert(wow.bindings == bindings, "bindings left alone while the grip is held")
+    press(1)
+    assert(casts[1] == "cancelaura:Stealth", casts[1])
+end
+
+tests["a stealth spell keeps cancelling after a new rank or a pin"] = function()
+    boot(DEFAULT_CVARS)
+    casts = {}
+    DeckHandCharDB.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt", stealth = true } }
+    DeckHand.Grips:Refresh()
+    learn(52, "Frostbolt", 3)                           -- stands in for Stealth (Rank 2)
+    assert(DeckHandCharDB.slots[1][1].id == 52 and DeckHandCharDB.slots[1][1].stealth, "kept on upgrade")
+    DeckHand.GripSetup:SetShown(true)
+    tap(setupSlot(1, 1))
+    DeckHand.GripSetup:TogglePinned()
+    assert(DeckHandCharDB.slots[1][1].pinned and DeckHandCharDB.slots[1][1].stealth, "kept on pin")
+    wow.stealthed = true
+    press(1)
+    assert(casts[1] == "cancelaura:Frostbolt", casts[1])
+end
+
 tests["a pinned rank isn't overridden into another rank"] = function()
     boot(DEFAULT_CVARS)
     DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt", pinned = true })

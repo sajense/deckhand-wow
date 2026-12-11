@@ -81,6 +81,7 @@ jobs:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check CurseForge is set up
         id: setup
@@ -95,7 +96,18 @@ jobs:
         if: steps.setup.outputs.ready == 'true'
         with:
           ref: ${{ env.TAG }}
-          fetch-depth: 0   # the packager reads tags for the version and changelog
+          fetch-depth: 0   # the packager reads tags for the version
+
+      # The release notes you wrote become the CurseForge changelog.
+      - name: Write the changelog
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          {
+            echo "## DeckHand ${TAG}"
+            echo
+            gh release view "$TAG" --json body --jq .body
+          } > CURSEFORGE_CHANGELOG.md
+          cat CURSEFORGE_CHANGELOG.md
 
       # Builds the zip from .pkgmeta (addon/DeckHand becomes DeckHand) and
       # uploads it. ## Interface 16xxx in the TOC makes it a Forever file.

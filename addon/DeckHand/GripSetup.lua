@@ -197,6 +197,7 @@ function S:TogglePinned()
     if not action or action.kind ~= "spell" then return end
     local copy = {
         kind = "spell", id = action.id, name = action.name, rank = action.rank, pinned = not action.pinned or nil,
+        stealth = action.stealth,
     }
     G:SetAction(g, layer, copy)
     if not copy.pinned then G:UpgradeRanks() end
