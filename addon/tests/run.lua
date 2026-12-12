@@ -338,13 +338,11 @@ tests["the Boilerdeck window has no gold focus glow"] = function()
     assert(not glow:IsShown())
 end
 
-tests["the grip tester is off by default, also for existing installs"] = function()
+tests["the grip tester is off by default and remembers when it's on"] = function()
     boot(DEFAULT_CVARS)
     assert(not tester():IsShown())
     boot(DEFAULT_CVARS, { tester = { shown = true } })
-    assert(not tester():IsShown(), "turned off once on upgrade")
-    boot(DEFAULT_CVARS, { testerOffByDefault = true, tester = { shown = true } })
-    assert(tester():IsShown(), "stays on if you turned it on again")
+    assert(tester():IsShown(), "stays on if you turned it on")
 end
 
 tests["the spell list shows each spell once, at its highest rank"] = function()
