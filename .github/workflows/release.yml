@@ -5,7 +5,8 @@ name: Release
 #   boilerdeck-decky.zip   - the Decky plugin (for "Install plugin from URL")
 #   boilerdeck_wow_forever_neptune.vdf - the Steam Input template, for
 #                          installing it by hand (docs/steam-input.md)
-# and, once CurseForge is set up (see docs/curseforge.md), uploads the
+# and, once CurseForge is set up (the CF_API_TOKEN secret and the
+# CURSEFORGE_PROJECT_ID variable), uploads the
 # add-on to CurseForge as a WoW Forever file.
 
 on:
@@ -90,7 +91,7 @@ jobs:
           if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_PROJECT_ID" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "CurseForge isn't set up yet (see docs/curseforge.md), skipping."
+            echo "CurseForge isn't set up yet (CF_API_TOKEN / CURSEFORGE_PROJECT_ID), skipping."
           fi
 
       - uses: actions/checkout@v4

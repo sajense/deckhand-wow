@@ -126,7 +126,7 @@ stamps that version into the add-on and attaches `Boilerdeck-addon.zip` and
 `boilerdeck-decky.zip`. Decky installs pick it up on their next check.
 
 Once CurseForge is set up, the same release is also uploaded there as a
-WoW Forever file. See [docs/curseforge.md](docs/curseforge.md).
+WoW Forever file.
 
 ### Stable and preview releases
 
