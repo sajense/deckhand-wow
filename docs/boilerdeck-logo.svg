@@ -1,71 +1,118 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
-      <stop offset="0" stop-color="#3b2a17"/><stop offset="0.6" stop-color="#1c130b"/><stop offset="1" stop-color="#0a0705"/>
-    </radialGradient>
-    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="380">
-      <stop offset="0" stop-color="#fff0b8"/><stop offset="0.45" stop-color="#e0aa45"/><stop offset="1" stop-color="#7a4d12"/>
-    </linearGradient>
-    <linearGradient id="brass" gradientUnits="userSpaceOnUse" x1="80" y1="50" x2="320" y2="310">
-      <stop offset="0" stop-color="#f6d58a"/><stop offset="0.45" stop-color="#c58f3a"/><stop offset="1" stop-color="#6e4515"/>
-    </linearGradient>
-    <radialGradient id="face" cx="45%" cy="40%" r="65%">
-      <stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e3d3ad"/>
-    </radialGradient>
-    <radialGradient id="arcane" cx="50%" cy="40%" r="60%">
-      <stop offset="0" stop-color="#e8fbff"/><stop offset="0.45" stop-color="#5fd0ff"/><stop offset="1" stop-color="#1a5fae"/>
-    </radialGradient>
-    <radialGradient id="steam" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="parch" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f3e2b4"/><stop offset="1" stop-color="#c9a76a"/>
-    </linearGradient>
-    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="b"/>
-      <feFlood flood-color="#57c8ff" flood-opacity="0.95"/>
-      <feComposite in2="b" operator="in" result="g"/>
-      <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000" flood-opacity="0.6"/>
-    </filter>
-    <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
-  </defs>
-  <rect width="400" height="400" fill="url(#bg)"/>
-  <rect x="10" y="10" width="380" height="380" rx="26" fill="none" stroke="url(#gold)" stroke-width="5"/>
-  <rect x="19" y="19" width="362" height="362" rx="20" fill="none" stroke="#7a4d12" stroke-width="1.5" opacity="0.8"/>
+<defs>
+  <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+    <stop offset="0" stop-color="#3a3530"/><stop offset="0.55" stop-color="#1e1b18"/><stop offset="1" stop-color="#070606"/>
+  </radialGradient>
+  <linearGradient id="frame" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="400">
+    <stop offset="0" stop-color="#d79a5b"/><stop offset="0.5" stop-color="#8a4f25"/><stop offset="1" stop-color="#3d200c"/>
+  </linearGradient>
+  <linearGradient id="brass" gradientUnits="userSpaceOnUse" x1="70" y1="40" x2="330" y2="310">
+    <stop offset="0" stop-color="#f3cf7e"/><stop offset="0.35" stop-color="#c48a33"/><stop offset="0.7" stop-color="#8a5a1d"/><stop offset="1" stop-color="#3f2608"/>
+  </linearGradient>
+  <linearGradient id="iron" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="400">
+    <stop offset="0" stop-color="#7d7a76"/><stop offset="0.5" stop-color="#45423f"/><stop offset="1" stop-color="#1c1b1a"/>
+  </linearGradient>
+  <linearGradient id="copper" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="400">
+    <stop offset="0" stop-color="#e3a06a"/><stop offset="0.5" stop-color="#a8582a"/><stop offset="1" stop-color="#4f230c"/>
+  </linearGradient>
+  <radialGradient id="rivet" cx="35%" cy="35%" r="70%">
+    <stop offset="0" stop-color="#f1d9a8"/><stop offset="0.6" stop-color="#8a6230"/><stop offset="1" stop-color="#2a1a08"/>
+  </radialGradient>
+  <radialGradient id="face" cx="42%" cy="38%" r="70%">
+    <stop offset="0" stop-color="#f7ecd2"/><stop offset="0.8" stop-color="#cbb383"/><stop offset="1" stop-color="#8d7448"/>
+  </radialGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="arcane" cx="50%" cy="40%" r="60%">
+    <stop offset="0" stop-color="#eafcff"/><stop offset="0.45" stop-color="#55c9ff"/><stop offset="1" stop-color="#14549e"/>
+  </radialGradient>
+  <radialGradient id="steam" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#f4f1ea" stop-opacity="0.9"/><stop offset="1" stop-color="#f4f1ea" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="vignette" cx="50%" cy="45%" r="70%">
+    <stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/>
+  </radialGradient>
+  <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#9a5a2c"/><stop offset="0.5" stop-color="#6e3a17"/><stop offset="1" stop-color="#3b1d09"/>
+  </linearGradient>
+  <filter id="glow" x="-120%" y="-120%" width="340%" height="340%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="5.5" result="b"/>
+    <feFlood flood-color="#4fc3ff" flood-opacity="1"/><feComposite in2="b" operator="in" result="g"/>
+    <feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="deep" x="-25%" y="-25%" width="150%" height="150%">
+    <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#000" flood-opacity="0.85"/>
+  </filter>
+  <filter id="emboss" x="-10%" y="-30%" width="120%" height="160%">
+    <feDropShadow dx="0" dy="2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.9"/>
+  </filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="4"/></filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncA type="table" tableValues="0 0.18"/></feComponentTransfer>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+</defs>
 
-  <!-- steam rising behind the gear -->
-  <g filter="url(#soft)" opacity="0.9">
-    <circle cx="268" cy="62" r="26" fill="url(#steam)"/>
-    <circle cx="292" cy="40" r="20" fill="url(#steam)"/>
-    <circle cx="132" cy="58" r="22" fill="url(#steam)"/>
-    <circle cx="112" cy="38" r="16" fill="url(#steam)"/>
-  </g>
+<!-- iron plate with copper frame and rivets -->
+<rect width="400" height="400" fill="url(#bg)"/>
+<rect width="400" height="400" fill="#000" filter="url(#grain)"/>
+<rect x="8" y="8" width="384" height="384" rx="22" fill="none" stroke="url(#frame)" stroke-width="10"/>
+<rect x="15" y="15" width="370" height="370" rx="17" fill="none" stroke="#120b05" stroke-width="2"/>
+<circle cx="34" cy="34" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/><circle cx="366" cy="34" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/><circle cx="34" cy="366" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/><circle cx="366" cy="366" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/><circle cx="200" cy="28" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/><circle cx="28" cy="200" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/><circle cx="372" cy="200" r="5" fill="url(#rivet)" stroke="#0d0905" stroke-width="1.2"/>
 
-  <!-- brass gear -->
-  <g filter="url(#shadow)">
-    <path d="M200.0,68.0 L209.7,48.4 L227.4,50.9 L231.2,72.4 L256.0,83.0 L274.2,70.8 L288.3,81.9 L280.8,102.5 L297.0,124.0 L318.8,122.5 L325.5,139.2 L308.8,153.3 L312.0,180.0 L331.6,189.7 L329.1,207.4 L307.6,211.2 L297.0,236.0 L309.2,254.2 L298.1,268.3 L277.5,260.8 L256.0,277.0 L257.5,298.8 L240.8,305.5 L226.7,288.8 L200.0,292.0 L190.3,311.6 L172.6,309.1 L168.8,287.6 L144.0,277.0 L125.8,289.2 L111.7,278.1 L119.2,257.5 L103.0,236.0 L81.2,237.5 L74.5,220.8 L91.2,206.7 L88.0,180.0 L68.4,170.3 L70.9,152.6 L92.4,148.8 L103.0,124.0 L90.8,105.8 L101.9,91.7 L122.5,99.2 L144.0,83.0 L142.5,61.2 L159.2,54.5 L173.3,71.2 Z" fill="url(#brass)" stroke="#3a1f0b" stroke-width="4" stroke-linejoin="round"/>
-    <circle cx="200" cy="180" r="100" fill="none" stroke="#5a3510" stroke-width="3" opacity="0.7"/>
-    <circle cx="292.0" cy="180.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="279.7" cy="226.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="246.0" cy="259.7" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="200.0" cy="272.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="154.0" cy="259.7" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="120.3" cy="226.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="108.0" cy="180.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="120.3" cy="134.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="154.0" cy="100.3" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="200.0" cy="88.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="246.0" cy="100.3" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/><circle cx="279.7" cy="134.0" r="4" fill="#fff0b8" stroke="#5a3510" stroke-width="1"/>
-    <circle cx="265.1" cy="245.1" r="9" fill="url(#arcane)" filter="url(#glow)" stroke="#123" stroke-width="1.5"/><circle cx="134.9" cy="245.1" r="9" fill="url(#arcane)" filter="url(#glow)" stroke="#123" stroke-width="1.5"/><circle cx="134.9" cy="114.9" r="9" fill="url(#arcane)" filter="url(#glow)" stroke="#123" stroke-width="1.5"/><circle cx="265.1" cy="114.9" r="9" fill="url(#arcane)" filter="url(#glow)" stroke="#123" stroke-width="1.5"/>
-    <!-- boiler pressure gauge -->
-    <circle cx="200" cy="180" r="72" fill="url(#gold)" stroke="#3a1f0b" stroke-width="4"/>
-    <circle cx="200" cy="180" r="62" fill="url(#face)" stroke="#5a3510" stroke-width="3"/>
-    <path d="M226.9 153.1 A38 38 0 0 1 226.9 206.9" fill="none" stroke="#c0392b" stroke-width="6" opacity="0.55"/>
-    <line x1="167.5" y1="212.5" x2="159.0" y2="221.0" stroke="#3a1f0b" stroke-width="3" stroke-linecap="round"/><line x1="152.4" y1="195.5" x2="144.8" y2="197.9" stroke="#3a1f0b" stroke-width="2" stroke-linecap="round"/><line x1="154.6" y1="172.8" x2="142.7" y2="170.9" stroke="#3a1f0b" stroke-width="3" stroke-linecap="round"/><line x1="159.5" y1="150.6" x2="153.1" y2="145.9" stroke="#3a1f0b" stroke-width="2" stroke-linecap="round"/><line x1="179.1" y1="139.0" x2="173.7" y2="128.3" stroke="#3a1f0b" stroke-width="3" stroke-linecap="round"/><line x1="200.0" y1="130.0" x2="200.0" y2="122.0" stroke="#3a1f0b" stroke-width="2" stroke-linecap="round"/><line x1="220.9" y1="139.0" x2="226.3" y2="128.3" stroke="#3a1f0b" stroke-width="3" stroke-linecap="round"/><line x1="240.5" y1="150.6" x2="246.9" y2="145.9" stroke="#3a1f0b" stroke-width="2" stroke-linecap="round"/><line x1="245.4" y1="172.8" x2="257.3" y2="170.9" stroke="#3a1f0b" stroke-width="3" stroke-linecap="round"/><line x1="247.6" y1="195.5" x2="255.2" y2="197.9" stroke="#3a1f0b" stroke-width="2" stroke-linecap="round"/><line x1="232.5" y1="212.5" x2="241.0" y2="221.0" stroke="#3a1f0b" stroke-width="3" stroke-linecap="round"/>
-    <line x1="200" y1="180" x2="233.7" y2="151.7" stroke="#a3201b" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="200" cy="180" r="7" fill="#3a1f0b"/>
-    <circle cx="200" cy="180" r="3" fill="#e0aa45"/>
-  </g>
+<!-- pipes along the sides -->
+<g filter="url(#deep)">
+  <rect x="40" y="110" width="16" height="200" rx="6" fill="url(#copper)" stroke="#2a1306" stroke-width="2"/>
+  <rect x="344" y="150" width="16" height="160" rx="6" fill="url(#copper)" stroke="#2a1306" stroke-width="2"/>
+  <rect x="36" y="150" width="24" height="10" rx="3" fill="url(#iron)"/>
+  <rect x="340" y="200" width="24" height="10" rx="3" fill="url(#iron)"/>
+</g>
 
-  <!-- banner -->
-  <g filter="url(#shadow)">
-    <path d="M30 320 L70 312 L62 336 L70 360 L30 352 L44 336 Z" fill="#a8844a" stroke="#4e2a10" stroke-width="2"/>
-    <path d="M370 320 L330 312 L338 336 L330 360 L370 352 L356 336 Z" fill="#a8844a" stroke="#4e2a10" stroke-width="2"/>
-    <path d="M62 306 Q200 290 338 306 L338 358 Q200 342 62 358 Z" fill="url(#parch)" stroke="#4e2a10" stroke-width="2.5"/>
-  </g>
-  <text x="200" y="343" font-family="Cardo, Crimson Text, serif" font-weight="bold" font-size="35"
-        text-anchor="middle" fill="#3a1f0b" letter-spacing="1.5">Boilerdeck</text>
+<!-- steam -->
+<g filter="url(#soft)">
+  <circle cx="48" cy="92" r="20" fill="url(#steam)"/><circle cx="60" cy="66" r="16" fill="url(#steam)"/>
+  <circle cx="352" cy="138" r="18" fill="url(#steam)"/><circle cx="340" cy="44" r="14" fill="url(#steam)" opacity="0.6"/>
+  <circle cx="150" cy="40" r="16" fill="url(#steam)" opacity="0.7"/>
+</g>
+
+<!-- dark iron gears behind -->
+<g filter="url(#deep)">
+  <path d="M326.7,46.8 L334.3,36.2 L345.2,40.3 L343.9,53.2 L356.3,63.9 L368.9,60.6 L374.6,70.8 L365.3,79.9 L368.0,96.0 L379.7,101.6 L377.6,113.1 L364.6,114.1 L356.3,128.1 L361.7,140.0 L352.7,147.4 L342.1,139.8 L326.7,145.2 L323.2,157.8 L311.5,157.7 L308.3,145.0 L293.0,139.3 L282.3,146.7 L273.4,139.1 L279.0,127.3 L271.0,113.1 L258.1,111.8 L256.2,100.3 L268.0,95.0 L271.0,78.9 L261.9,69.6 L267.8,59.6 L280.4,63.1 L293.0,52.7 L292.0,39.7 L303.0,35.8 L310.4,46.6 Z" fill="url(#iron)" stroke="#0c0b0a" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="318" cy="96" r="18" fill="#141312" stroke="#5c5955" stroke-width="3"/>
+  <path d="M97.0,226.3 L104.9,218.8 L113.6,224.2 L110.3,234.6 L118.4,245.9 L129.3,246.3 L131.6,256.2 L122.0,261.2 L119.7,275.0 L127.2,282.9 L121.8,291.6 L111.4,288.3 L100.1,296.4 L99.7,307.3 L89.8,309.6 L84.8,300.0 L71.0,297.7 L63.1,305.2 L54.4,299.8 L57.7,289.4 L49.6,278.1 L38.7,277.7 L36.4,267.8 L46.0,262.8 L48.3,249.0 L40.8,241.1 L46.2,232.4 L56.6,235.7 L67.9,227.6 L68.3,216.7 L78.2,214.4 L83.2,224.0 Z" fill="url(#iron)" stroke="#0c0b0a" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="84" cy="262" r="13" fill="#141312" stroke="#5c5955" stroke-width="3"/>
+</g>
+
+<!-- main brass gear -->
+<g filter="url(#deep)">
+  <path d="M200.0,68.0 L208.7,48.3 L226.6,50.8 L229.6,72.1 L254.0,82.5 L271.4,69.8 L285.6,80.9 L277.6,100.8 L293.5,122.0 L314.9,119.7 L321.7,136.4 L304.7,149.7 L308.0,176.0 L327.7,184.7 L325.2,202.6 L303.9,205.6 L293.5,230.0 L306.2,247.4 L295.1,261.6 L275.2,253.6 L254.0,269.5 L256.3,290.9 L239.6,297.7 L226.3,280.7 L200.0,284.0 L191.3,303.7 L173.4,301.2 L170.4,279.9 L146.0,269.5 L128.6,282.2 L114.4,271.1 L122.4,251.2 L106.5,230.0 L85.1,232.3 L78.3,215.6 L95.3,202.3 L92.0,176.0 L72.3,167.3 L74.8,149.4 L96.1,146.4 L106.5,122.0 L93.8,104.6 L104.9,90.4 L124.8,98.4 L146.0,82.5 L143.7,61.1 L160.4,54.3 L173.7,71.3 Z" fill="url(#brass)" stroke="#1d1006" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="200" cy="176" r="100" fill="none" stroke="#2c1a08" stroke-width="4" opacity="0.8"/>
+  <circle cx="200" cy="176" r="80" fill="none" stroke="#f3cf7e" stroke-width="1.5" opacity="0.5"/>
+  <circle cx="290.0" cy="176.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="277.9" cy="221.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="245.0" cy="253.9" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="200.0" cy="266.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="155.0" cy="253.9" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="122.1" cy="221.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="110.0" cy="176.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="122.1" cy="131.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="155.0" cy="98.1" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="200.0" cy="86.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="245.0" cy="98.1" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="277.9" cy="131.0" r="3.6" fill="#d9c08a" stroke="#1a0f06" stroke-width="1.2"/>
+  <circle cx="263.6" cy="239.6" r="9.5" fill="url(#arcane)" filter="url(#glow)" stroke="#0c1a26" stroke-width="2"/><circle cx="136.4" cy="239.6" r="9.5" fill="url(#arcane)" filter="url(#glow)" stroke="#0c1a26" stroke-width="2"/><circle cx="136.4" cy="112.4" r="9.5" fill="url(#arcane)" filter="url(#glow)" stroke="#0c1a26" stroke-width="2"/><circle cx="263.6" cy="112.4" r="9.5" fill="url(#arcane)" filter="url(#glow)" stroke="#0c1a26" stroke-width="2"/>
+  <!-- pressure gauge -->
+  <circle cx="200" cy="176" r="70" fill="url(#copper)" stroke="#1d1006" stroke-width="4"/>
+  <circle cx="264.0" cy="176.0" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="245.3" cy="221.3" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="200.0" cy="240.0" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="154.7" cy="221.3" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="136.0" cy="176.0" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="154.7" cy="130.7" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="200.0" cy="112.0" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/><circle cx="245.3" cy="130.7" r="2.6" fill="#e8c48a" stroke="#1a0f06" stroke-width="1.2"/>
+  <circle cx="200" cy="176" r="58" fill="url(#face)" stroke="#2c1a08" stroke-width="3"/>
+  <path d="M225.5 150.5 A36 36 0 0 1 227.6 199.1" fill="none" stroke="#a3201b" stroke-width="7" opacity="0.75"/>
+  <line x1="168.9" y1="207.1" x2="160.4" y2="215.6" stroke="#1d120a" stroke-width="3" stroke-linecap="round"/><line x1="154.3" y1="190.8" x2="146.7" y2="193.3" stroke="#1d120a" stroke-width="2" stroke-linecap="round"/><line x1="156.5" y1="169.1" x2="144.7" y2="167.2" stroke="#1d120a" stroke-width="3" stroke-linecap="round"/><line x1="161.2" y1="147.8" x2="154.7" y2="143.1" stroke="#1d120a" stroke-width="2" stroke-linecap="round"/><line x1="180.0" y1="136.8" x2="174.6" y2="126.1" stroke="#1d120a" stroke-width="3" stroke-linecap="round"/><line x1="200.0" y1="128.0" x2="200.0" y2="120.0" stroke="#1d120a" stroke-width="2" stroke-linecap="round"/><line x1="220.0" y1="136.8" x2="225.4" y2="126.1" stroke="#1d120a" stroke-width="3" stroke-linecap="round"/><line x1="238.8" y1="147.8" x2="245.3" y2="143.1" stroke="#1d120a" stroke-width="2" stroke-linecap="round"/><line x1="243.5" y1="169.1" x2="255.3" y2="167.2" stroke="#1d120a" stroke-width="3" stroke-linecap="round"/><line x1="245.7" y1="190.8" x2="253.3" y2="193.3" stroke="#1d120a" stroke-width="2" stroke-linecap="round"/><line x1="231.1" y1="207.1" x2="239.6" y2="215.6" stroke="#1d120a" stroke-width="3" stroke-linecap="round"/>
+  <line x1="191.8" y1="181.7" x2="236.0" y2="150.8" stroke="#7d130f" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="200" cy="176" r="7.5" fill="url(#rivet)" stroke="#1d1006" stroke-width="1.5"/>
+  <ellipse cx="194" cy="150" rx="40" ry="22" fill="url(#glass)"/>
+</g>
+
+<rect width="400" height="400" fill="url(#vignette)"/>
+
+<!-- riveted nameplate -->
+<g filter="url(#deep)">
+  <rect x="58" y="306" width="284" height="56" rx="8" fill="url(#plate)" stroke="#1d0e04" stroke-width="3"/>
+  <rect x="64" y="312" width="272" height="44" rx="5" fill="none" stroke="#c9844a" stroke-width="1.5" opacity="0.7"/>
+  <circle cx="74" cy="334" r="4.5" fill="url(#rivet)" stroke="#120a03" stroke-width="1"/>
+  <circle cx="326" cy="334" r="4.5" fill="url(#rivet)" stroke="#120a03" stroke-width="1"/>
+</g>
+<text x="200" y="346" font-family="Cardo, Crimson Text, serif" font-weight="bold" font-size="34"
+      text-anchor="middle" fill="#f3cf7e" letter-spacing="2" filter="url(#emboss)">Boilerdeck</text>
 </svg>
