@@ -118,6 +118,12 @@ def test_disabled_target(tmp_path):
     ("0.10.0", "0.9.0", True),
     ("0.1.0", None, True),
     ("0.1.0", "unknown", True),
+    # Pre-releases (preview channel) sort before their stable version.
+    ("0.6.0", "0.6.0-beta2", True),
+    ("0.6.0-beta2", "0.6.0", False),
+    ("0.6.0-beta2", "0.6.0-beta1", True),
+    ("0.6.0-beta1", "0.5.1", True),
+    ("v0.6.0-beta1", "0.6.0-beta1", False),
 ])
 def test_is_newer(latest, installed, expected):
     assert core.is_newer(latest, installed) is expected
@@ -173,6 +179,16 @@ def test_rejects_zip_without_toc(tmp_path):
 
 
 # ---- settings --------------------------------------------------------------
+
+def test_settings_channel(tmp_path):
+    p = str(tmp_path / "s.json")
+    assert core.Settings().channel == "stable"
+    core.Settings(channel="preview").save(p)
+    assert core.Settings.load(p).channel == "preview"
+    with open(p, "w") as f:
+        f.write('{"channel": "nightly"}')
+    assert core.Settings.load(p).channel == "stable", "unknown channels fall back to stable"
+
 
 def test_settings_roundtrip(tmp_path):
     p = str(tmp_path / "s" / "settings.json")

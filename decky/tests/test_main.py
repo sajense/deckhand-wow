@@ -39,9 +39,12 @@ def plugin(tmp_path, monkeypatch):
         import json
         if url.endswith("/releases/latest"):
             return json.dumps(RELEASE_JSON).encode()
+        if "/releases?" in url:
+            return json.dumps(fake.release_list).encode()
         return zip_bytes
+    fake.release_list = [RELEASE_JSON]
     monkeypatch.setattr(core, "_get", fetch)
-    monkeypatch.setattr(core.fetch_latest_release, "__defaults__", (fetch,))
+    monkeypatch.setattr(core.fetch_latest_release, "__defaults__", (fetch, "stable"))
     monkeypatch.setattr(core.download_and_install, "__defaults__", (fetch,))
 
     main = importlib.import_module("main")
@@ -156,3 +159,28 @@ def test_any_addon_toggle(tmp_path, plugin):
     assert not os.path.exists(os.path.join(addons, "Bagnon"))
     assert run(p.set_any_addon_enabled("Bagnon", True))["ok"]
     assert os.path.isdir(os.path.join(addons, "Bagnon"))
+
+
+def test_preview_channel(tmp_path, plugin):
+    p, fake = plugin
+    beta = dict(RELEASE_JSON, tag_name="v0.3.0-beta1", name="Boilerdeck 0.3.0 beta 1", prerelease=True)
+    fake.release_list = [beta, RELEASE_JSON]
+    status = run(p.get_status(True))
+    assert status["channel"] == "stable" and status["latest"]["version"] == "0.2.0", "stable by default"
+
+    assert run(p.set_channel("preview")) == "preview"
+    status = run(p.get_status(False))
+    assert status["channel"] == "preview"
+    assert status["latest"]["version"] == "0.3.0-beta1" and status["latest"]["prerelease"] is True
+    assert status["pluginUpdate"] is True, "the plugin follows the channel too"
+
+    # Once the stable release is out it wins over the beta it came from.
+    final = dict(RELEASE_JSON, tag_name="v0.3.0")
+    drafted = dict(RELEASE_JSON, tag_name="v9.9.9", draft=True)
+    fake.release_list = [drafted, final, beta, RELEASE_JSON]
+    assert run(p.get_status(True))["latest"]["version"] == "0.3.0"
+
+    assert run(p.set_channel("stable")) == "stable"
+    with pytest.raises(ValueError):
+        run(p.set_channel("nightly"))
+
