@@ -1,7 +1,12 @@
-# DeckHand
+# Boilerdeck
+
+<img src="docs/boilerdeck-logo.png" alt="Boilerdeck logo" width="160">
 
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
 the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever only).
+
+Boilerdeck was called **DeckHand** until v0.4.18. See
+[Coming from DeckHand](#coming-from-deckhand).
 
 ## Features
 
@@ -12,7 +17,7 @@ the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever on
   animation, item counts, range and usability like the crossbar.
 - **Macros on grips.** Any macro can go on a grip. To build macros with
   the gamepad, see [Knotwork](https://github.com/sajense/knotwork-wow),
-  DeckHand's sister add-on (installed separately).
+  Boilerdeck's sister add-on (installed separately).
 - **Steam Input template.** A ready-made layout with the grips sending
   F6-F9. The Decky plugin installs it, or you can set it up by hand (see
   [Setting up the grips without Decky](#setting-up-the-grips-without-decky)).
@@ -20,7 +25,7 @@ the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever on
 - **Add-on switches in Decky.** Turn any WoW add-on on or off without
   opening WoW.
 - **Settings page.** Everything in game is under **Options → AddOns →
-  DeckHand**, navigable with the gamepad.
+  Boilerdeck**, navigable with the gamepad.
 
 Setup guide: [docs/steam-input.md](docs/steam-input.md).
 
@@ -28,31 +33,50 @@ Setup guide: [docs/steam-input.md](docs/steam-input.md).
 
 ### Steam Deck (Decky Loader)
 
-The DeckHand Decky plugin installs the add-on for you and keeps it updated.
+The Boilerdeck Decky plugin installs the add-on for you and keeps it updated.
 
 1. Install [Decky Loader](https://decky.xyz) if you haven't.
 2. Quick Access (`...`) → Decky → gear icon → **General → Developer Mode** on.
 3. Open the new **Developer** tab → **Install Plugin From URL** and enter:
-   `https://github.com/sajense/deckhand-wow/releases/latest/download/deckhand-decky.zip`
-4. Open DeckHand in the Decky menu, check your WoW folder is listed, and
+   `https://github.com/sajense/boilerdeck-wow/releases/latest/download/boilerdeck-decky.zip`
+4. Open Boilerdeck in the Decky menu, check your WoW folder is listed, and
    press **Install**.
 
 **WoW add-ons** lists every add-on with an on/off switch. Turning one off
 moves it to `Interface/AddOns.disabled`, so it's off for every character;
-`/reload` in WoW to apply. Updates still reach a turned-off DeckHand.
+`/reload` in WoW to apply. Updates still reach a turned-off Boilerdeck.
 
-**Back grips** installs DeckHand's Steam Input template into Steam's
+**Back grips** installs Boilerdeck's Steam Input template into Steam's
 template list.
 
 With **Update automatically** on, the plugin updates installed copies of
 the add-on whenever the Deck starts and a newer release exists, and offers
 to update itself (Decky asks you to confirm). The panel also shows an
-**Update DeckHand plugin** button whenever a newer plugin is out, so the
+**Update Boilerdeck plugin** button whenever a newer plugin is out, so the
 URL install is only needed once.
+
+### Coming from DeckHand
+
+Boilerdeck is DeckHand under a new name (another WoW Forever add-on is
+called Deckhand). Your grips and settings come along:
+
+- **Decky:** the DeckHand plugin can't update itself into a plugin with a
+  new name, so install the **Boilerdeck** plugin from the URL above, then
+  uninstall the DeckHand plugin (Decky → gear icon → Plugins). In the
+  Boilerdeck panel, press **Install**: it replaces the DeckHand add-on
+  folder, moves your grips and settings over for every character, and
+  keeps it on or off as it was. Install the Steam Input template again
+  from **Back grips**; it replaces DeckHand's in the Templates list (a
+  layout you already applied keeps working).
+- **By hand or from CurseForge:** install Boilerdeck next to DeckHand and
+  log in. Boilerdeck sits out that session, turns DeckHand off for that
+  character and asks you to `/reload`; your grips come along. Do this
+  once on each character, then delete `Interface/AddOns/DeckHand`.
+- The command is now `/bd` (or `/boilerdeck`) instead of `/dh`.
 
 ### Manually
 
-Copy the `addon/DeckHand` folder into WoW's AddOns folder:
+Copy the `addon/Boilerdeck` folder into WoW's AddOns folder:
 
 - **Steam Deck (Proton):** inside the Wine prefix of your Battle.net
   install, e.g.
@@ -64,7 +88,7 @@ WoW Forever shares the retail AddOns folder.
 
 ### Setting up the grips without Decky
 
-If you installed DeckHand by hand or from CurseForge, Steam still needs to
+If you installed Boilerdeck by hand or from CurseForge, Steam still needs to
 send F6-F9 from the back grips. Pick one:
 
 **A. Set the grips in your own layout (Gaming Mode, no files).**
@@ -76,7 +100,7 @@ send F6-F9 from the back grips. Pick one:
    same for **R4 → F7**, **L5 → F8** and **R5 → F9**.
 4. Back out to save.
 
-**B. Install DeckHand's template (Desktop Mode).** This is the same file
+**B. Install Boilerdeck's template (Desktop Mode).** This is the same file
 the Decky plugin installs: a normal gamepad layout (left trackpad = D-pad,
 right trackpad = mouse) with the grips on F6-F9.
 
@@ -85,33 +109,33 @@ right trackpad = mouse) with the grips on F6-F9.
 
    ```sh
    mkdir -p ~/.local/share/Steam/controller_base/templates
-   curl -L -o ~/.local/share/Steam/controller_base/templates/deckhand_wow_forever_neptune.vdf \
-     https://github.com/sajense/deckhand-wow/releases/latest/download/deckhand_wow_forever_neptune.vdf
+   curl -L -o ~/.local/share/Steam/controller_base/templates/boilerdeck_wow_forever_neptune.vdf \
+     https://github.com/sajense/boilerdeck-wow/releases/latest/download/boilerdeck_wow_forever_neptune.vdf
    ```
 
    Or download the file from the latest
-   [release](https://github.com/sajense/deckhand-wow/releases/latest) and
+   [release](https://github.com/sajense/boilerdeck-wow/releases/latest) and
    copy it into that folder (`.local` is hidden: press Ctrl+H in Dolphin).
 3. Go back to Gaming Mode. On WoW's page, press the controller icon →
-   **Edit Layout** → browse layouts → **Templates** → **DeckHand: WoW
+   **Edit Layout** → browse layouts → **Templates** → **Boilerdeck: WoW
    Forever (back grips F6-F9)**. If it isn't listed yet, restart Steam.
 
-Either way, turn on the grip tester (`/dh show`) to check that WoW gets
+Either way, turn on the grip tester (`/bd show`) to check that WoW gets
 the keys. More in [docs/steam-input.md](docs/steam-input.md).
 
 ## Commands
 
-Everything is also on the settings page. `/dh` on its own opens it.
+Everything is also on the settings page. `/bd` on its own opens it.
 
 | Command | What it does |
 |---|---|
-| `/dh` | Open the settings page |
-| `/dh setup` | Show or hide the grip setup grid |
-| `/dh show` / `/dh hide` | Toggle the grip tester |
-| `/dh unlock` / `/dh lock` | Move or lock the grip tester |
-| `/dh reset` | Reset the grip tester position |
+| `/bd` | Open the settings page |
+| `/bd setup` | Show or hide the grip setup grid |
+| `/bd show` / `/bd hide` | Toggle the grip tester |
+| `/bd unlock` / `/bd lock` | Move or lock the grip tester |
+| `/bd reset` | Reset the grip tester position |
 
-`/deckhand` works too.
+`/boilerdeck` works too.
 
 ## Roadmap
 
@@ -120,15 +144,15 @@ Everything is also on the settings page. `/dh` on its own opens it.
 ## Releasing
 
 Create a GitHub release with a tag like `v0.2.0`. The Release workflow
-stamps that version into the add-on and attaches `DeckHand-addon.zip` and
-`deckhand-decky.zip`. Decky installs pick it up on their next check.
+stamps that version into the add-on and attaches `Boilerdeck-addon.zip` and
+`boilerdeck-decky.zip`. Decky installs pick it up on their next check.
 
 Once CurseForge is set up, the same release is also uploaded there as a
 WoW Forever file. See [docs/curseforge.md](docs/curseforge.md).
 
 ## Development
 
-- `addon/DeckHand/` – the WoW add-on
+- `addon/Boilerdeck/` – the WoW add-on
 - `addon/tests/` – headless tests with a mocked WoW API (`lua addon/tests/run.lua`, Lua 5.1)
 - `decky/` – the Decky Loader plugin (Python backend in `main.py` and
   `py_modules/`, React panel in `src/`; tests: `cd decky && pytest`)
@@ -138,7 +162,7 @@ CI runs on every push:
 
 - luacheck and the headless Lua tests
 - an API check (`tools/check_api.py`) that every WoW function, method and
-  event DeckHand uses exists in Blizzard's API docs and UI code for WoW
+  event Boilerdeck uses exists in Blizzard's API docs and UI code for WoW
   Forever (from the [wow-ui-source](https://github.com/Gethe/wow-ui-source)
   mirror)
 - the Python tests and a full Decky plugin build

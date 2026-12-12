@@ -4,7 +4,7 @@ import time
 
 import decky  # provided by Decky Loader at runtime
 
-import deckhand_core as core
+import boilerdeck_core as core
 
 SETTINGS_FILE = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
 TEMPLATE_SOURCE = os.path.join(decky.DECKY_PLUGIN_DIR, "defaults", core.TEMPLATE_FILE)
@@ -181,7 +181,7 @@ class Plugin:
     # ---- lifecycle --------------------------------------------------------
 
     async def _main(self):
-        decky.logger.info("DeckHand installer loaded")
+        decky.logger.info("Boilerdeck installer loaded")
         settings = self._settings()
         if not settings.auto_update:
             return
@@ -193,7 +193,7 @@ class Plugin:
             await asyncio.sleep(30)
         if not self.latest:
             return
-        # Only update folders that already have DeckHand; fresh installs are
+        # Only update folders that already have Boilerdeck; fresh installs are
         # always the user's choice.
         stale = [t["path"] for t in await asyncio.to_thread(self._targets, settings)
                  if t["enabled"] and t["installed"]
@@ -202,7 +202,7 @@ class Plugin:
             result = await self._install(stale)
             if result["ok"]:
                 self.just_updated = self.latest["version"]
-                await decky.emit("deckhand_updated", self.latest["version"])
+                await decky.emit("boilerdeck_updated", self.latest["version"])
 
     async def _unload(self):
         pass

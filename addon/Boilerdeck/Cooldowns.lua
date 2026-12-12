@@ -1,4 +1,4 @@
--- DeckHand: cooldown swipes on grip buttons, like the crossbar's.
+-- Boilerdeck: cooldown swipes on grip buttons, like the crossbar's.
 --
 -- Each grip shows the cooldown (and global cooldown) of the action on the
 -- layer you're holding. Under Forever's add-on restrictions cooldown

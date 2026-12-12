@@ -2,13 +2,13 @@ std = "lua51"
 max_line_length = 120
 self = false  -- methods often ignore self
 
-files["addon/DeckHand"] = {
+files["addon/Boilerdeck"] = {
     globals = {
-        "DeckHand",
+        "Boilerdeck",
         "DeckHandDB",
         "DeckHandCharDB",
-        "SLASH_DECKHAND1",
-        "SLASH_DECKHAND2",
+        "SLASH_BOILERDECK1",
+        "SLASH_BOILERDECK2",
         "SlashCmdList",
     },
     read_globals = {
@@ -49,11 +49,12 @@ files["addon/DeckHand"] = {
         "UIParent",
         "UnitCastingInfo",
         "UnitChannelInfo",
+        "UnitGUID",
     },
 }
 
 files["addon/tests"] = {
-    globals = { "DeckHand", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_DECKHAND1", "SLASH_DECKHAND2", "SlashCmdList", "_G" },
-    read_globals = { "DeckHandGripTester", "DeckHandGripSetup", "DeckHandGripRankPicker", "DeckHandGripRankPickerButton1", "DeckHandGripRankPickerButton2", "DeckHandGripSetupCategory", "C_GamePad", "UIParent", "CreateFrame",
-        "IsStealthed" },
+    globals = { "Boilerdeck", "DeckHandDB", "DeckHandCharDB", "UnitCastingInfo", "SLASH_BOILERDECK1", "SLASH_BOILERDECK2", "SlashCmdList", "_G" },
+    read_globals = { "BoilerdeckGripTester", "BoilerdeckGripSetup", "BoilerdeckGripRankPicker", "BoilerdeckGripRankPickerButton1", "BoilerdeckGripRankPickerButton2", "BoilerdeckGripSetupCategory", "C_GamePad", "UIParent", "CreateFrame",
+        "IsStealthed", "UnitGUID" },
 }

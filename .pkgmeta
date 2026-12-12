@@ -1,8 +1,8 @@
 # CurseForge packaging (BigWigsMods/packager), run by the Release workflow.
-# The add-on lives in addon/DeckHand; it becomes the zip's DeckHand folder.
+# The add-on lives in addon/Boilerdeck; it becomes the zip's Boilerdeck folder.
 # Everything else in the repo stays out of the package.
 
-package-as: DeckHand
+package-as: Boilerdeck
 
 # The changelog on CurseForge is the GitHub release's notes (the Release
 # workflow writes them to this file). Without it, the packager would post
@@ -12,7 +12,7 @@ manual-changelog:
   markup-type: markdown
 
 move-folders:
-  DeckHand/addon/DeckHand: DeckHand
+  Boilerdeck/addon/Boilerdeck: Boilerdeck
 
 ignore:
   - addon/tests

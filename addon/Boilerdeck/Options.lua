@@ -1,4 +1,4 @@
--- DeckHand: in-game settings page (Options → AddOns → DeckHand).
+-- Boilerdeck: in-game settings page (Options → AddOns → Boilerdeck).
 -- Uses Blizzard's own settings controls, so it works with gamepad
 -- navigation just like the rest of the options menu.
 
@@ -6,7 +6,7 @@ local _, DH = ...
 local O = DH:RegisterModule("Options", {})
 DH.Options = O
 
-local VAR_PREFIX = "DECKHAND_"
+local VAR_PREFIX = "BOILERDECK_"
 local function var(name) return VAR_PREFIX .. name end
 
 function O.Refresh()
@@ -29,7 +29,7 @@ function O:Build()
     end
     local T = DH.GripTester
     local G = DH.Grips
-    local category = Settings.RegisterVerticalLayoutCategory("DeckHand")
+    local category = Settings.RegisterVerticalLayoutCategory("Boilerdeck")
     self.category = category
 
     -- Grips -----------------------------------------------------------------
@@ -38,8 +38,8 @@ function O:Build()
         function() return DH.db.grips.enabled end,
         function(value) G:SetEnabled(value) end,
         "L4, R4, L5 and R5 cast the spells you put on them. Hold LT, RT or "
-        .. "both while pressing a grip for its other layers. Needs DeckHand's "
-        .. "Steam Input template (installed from the DeckHand Decky plugin).")
+        .. "both while pressing a grip for its other layers. Needs Boilerdeck's "
+        .. "Steam Input template (installed from the Boilerdeck Decky plugin).")
 
     checkbox(category, "GRIPS_SETUP", "Show grip setup", false,
         function() return DH.GripSetup:IsShown() end,
@@ -89,7 +89,7 @@ function O:Build()
             DH.db.tester.shown = value
             T:ApplySettings()
         end,
-        "Lights up L4, R4, L5 and R5 while held (keys F6-F9 from DeckHand's "
+        "Lights up L4, R4, L5 and R5 while held (keys F6-F9 from Boilerdeck's "
         .. "Steam Input template) and shows the last key WoW received.")
 
     checkbox(category, "TESTER_LOCKED", "Lock grip tester position", false,
