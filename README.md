@@ -12,9 +12,7 @@ the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever on
   that work in combat. Put spells (any rank, or always the highest), macros
   or bag items on them with the D-pad. Grips show cooldowns, the cast
   animation, item counts, range and usability like the crossbar.
-- **Macros on grips.** Any macro can go on a grip. To build macros with
-  the gamepad, see [Knotwork](https://github.com/sajense/knotwork-wow),
-  Boilerdeck's sister add-on (installed separately).
+- **Macros on grips.** Any macro can go on a grip.
 - **Steam Input template.** A ready-made layout with the grips sending
   F6-F9. The Decky plugin installs it, or you can set it up by hand (see
   [Setting up the grips without Decky](#setting-up-the-grips-without-decky)).
@@ -118,50 +116,6 @@ Everything is also on the settings page. `/bd` on its own opens it.
 ## Roadmap
 
 - Submit the Decky plugin to the Decky Plugin Store
-
-## Releasing
-
-Create a GitHub release with a tag like `v0.2.0`. The Release workflow
-stamps that version into the add-on and attaches `Boilerdeck-addon.zip` and
-`boilerdeck-decky.zip`. Decky installs pick it up on their next check.
-
-Once CurseForge is set up, the same release is also uploaded there as a
-WoW Forever file.
-
-### Stable and preview releases
-
-- **Stable:** a plain tag like `v0.6.0`. Everyone gets it.
-- **Preview:** a tag with `beta` (or `alpha`) in it, like `v0.6.0-beta1`,
-  and tick **Set as a pre-release** on GitHub.
-  - Decky: only players who turned on **Preview releases** in the
-    Boilerdeck panel get it (the plugin updates itself on that channel
-    too). When `v0.6.0` comes out, they move to it, since a stable
-    release is newer than its betas.
-  - CurseForge: uploaded as a **Beta** (or **Alpha**) file, which players
-    only get if they chose that release type in the CurseForge app.
-
-Number previews so they sort: `-beta1`, `-beta2`, ... then the stable tag.
-
-## Development
-
-- `addon/Boilerdeck/` – the WoW add-on
-- `addon/tests/` – headless tests with a mocked WoW API (`lua addon/tests/run.lua`, Lua 5.1)
-- `decky/` – the Decky Loader plugin (Python backend in `main.py` and
-  `py_modules/`, React panel in `src/`; tests: `cd decky && pytest`)
-- `docs/` – setup guides
-
-CI runs on every push:
-
-- luacheck and the headless Lua tests
-- an API check (`tools/check_api.py`) that every WoW function, method and
-  event Boilerdeck uses exists in Blizzard's API docs and UI code for WoW
-  Forever (from the [wow-ui-source](https://github.com/Gethe/wow-ui-source)
-  mirror)
-- the Python tests and a full Decky plugin build
-
-The **API watch** workflow also runs the API check daily against the newest
-docs, including whether `## Interface` in the TOC still matches the current
-game version. If a patch breaks something it opens a GitHub issue.
 
 ## License
 

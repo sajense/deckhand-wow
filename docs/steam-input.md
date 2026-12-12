@@ -50,8 +50,8 @@ isn't active or the grips aren't sending F6-F9.
 4. **Clear slot** empties the selected slot. **Done** closes the panel.
 
 A bag item stays on its grip when you run out: it shows 0 and dims, like
-on the crossbar. Macros are found by name: editing one (e.g. in
-Knotwork) keeps it on the grip, but after renaming or deleting it the grip
+on the crossbar. Macros are found by name: editing one keeps it on
+the grip, but after renaming or deleting it the grip
 does nothing until you put the macro on it again.
 
 **Spell ranks.** WoW Forever doesn't move new ranks onto bars for mana
