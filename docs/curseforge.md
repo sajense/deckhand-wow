@@ -46,34 +46,60 @@ GitHub releases and the Decky plugin work as before.
 
 **Description:**
 
-> Boilerdeck turns the Steam Deck's four back grips into extra buttons
-> beside WoW Forever's gamepad crossbar.
+> # Boilerdeck
 >
-> **16 more slots.** L4, R4, L5 and R5 each have four layers: alone, with
-> LT, with RT, and with LT+RT. They work in combat like the crossbar's
-> own buttons.
+> **Four more buttons for WoW Forever on the Steam Deck.**
 >
-> **Spells, macros and bag items.** Put any spell on a grip, either a
-> fixed rank or always your highest, as well as macros and usable bag
-> items. Set them up with the D-pad in the Boilerdeck window: pick a slot,
-> then a spell. No keyboard needed.
+> The Steam Deck has four back grips, L4, R4, L5 and R5, that the game
+> never uses. Boilerdeck turns them into real action buttons that sit
+> right beside the gamepad crossbar and look and behave just like it.
 >
-> **Looks and acts like the crossbar.** Grips use the crossbar's own
-> art, button press look, cooldown swipe, cast animation, item counts,
-> range and usability colours, proc glow and tooltips. They follow spell
-> overrides, and a stealth spell cancels stealth when pressed again.
+> ## 16 extra slots
 >
-> **Made for the Steam Deck.** Steam Input sends F6–F9 from the grips.
-> Set that up in your own controller layout, or use Boilerdeck's ready-made
-> template: the companion Decky plugin installs it (and keeps the add-on
-> updated), or you can copy it in by hand. The steps are in the README on
-> GitHub. There's also a grip tester for checking the setup.
+> Each grip has four layers: on its own, with LT, with RT, and with
+> LT + RT. That's 16 more spells, macros or items within reach of your
+> fingers, and they work in combat like any other button.
 >
-> **Settings** are under Options → AddOns → Boilerdeck and work with the
-> gamepad. `/bd` opens them.
+> ## Feels like part of the game
 >
-> Want to build macros with the gamepad too? See Boilerdeck's sister add-on
-> **Knotwork**.
+> - The crossbar's own button art, press-down look and cast animation
+> - Cooldown swipes, charges and item counts (a potion you run out of
+>   stays on its grip and shows 0)
+> - Out of range and not usable colours, just like the crossbar
+> - Proc glows, active and equipped highlights, and tooltips
+> - Spells that change while something is active follow along, and
+>   pressing Stealth again cancels it
 >
-> WoW Forever only. Source and the Decky plugin:
+> ## Set up with the D-pad
+>
+> Open the Boilerdeck window, pick a slot, then pick a spell, macro or
+> bag item. No keyboard needed. Spells with ranks let you choose: always
+> your highest rank, or pin a lower one for downranking. Your grips are
+> saved per character.
+>
+> ## Getting the grips to WoW
+>
+> Steam Input sends F6 to F9 from the back grips, and Boilerdeck listens
+> for those keys. Set it up in a minute:
+>
+> - **Easiest:** the free Boilerdeck Decky plugin installs a ready-made
+>   Steam Input template and keeps the add-on up to date.
+> - **By hand:** in your controller layout, set L4, R4, L5 and R5 to
+>   F6, F7, F8 and F9. The README on GitHub walks you through it.
+>
+> A built-in grip tester shows each grip light up as you press it, so
+> you can check that everything is connected.
+>
+> ## Settings
+>
+> Everything is under **Options → AddOns → Boilerdeck** and works with
+> the gamepad. You can also type `/bd`.
+>
+> ## Requirements
+>
+> - World of Warcraft: Forever, with the gamepad UI
+> - A Steam Deck, or any controller whose extra buttons Steam Input can
+>   send as F6 to F9
+>
+> Source, the Decky plugin and setup guides:
 > <https://github.com/sajense/boilerdeck-wow>
