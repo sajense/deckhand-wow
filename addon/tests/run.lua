@@ -82,12 +82,6 @@ tests["other keys only show as last key"] = function()
     assert(tester().last.text == "Last key: SHIFT")
 end
 
-tests["data from older versions is removed"] = function()
-    boot(DEFAULT_CVARS, { modifiers = {}, manageModifiers = true, gripBars = {}, indicator = {} })
-    assert(DeckHandDB.modifiers == nil and DeckHandDB.gripBars == nil and DeckHandDB.indicator == nil)
-    assert(#wow.setCVarCalls == 0)
-end
-
 tests["hide, show, lock and reset"] = function()
     boot(DEFAULT_CVARS)
     slash("hide")
@@ -100,11 +94,6 @@ tests["hide, show, lock and reset"] = function()
     assert(tester().mouse == true)
     DeckHandDB.tester.point = { "LEFT", "UIParent", "LEFT", 1, 2 }
     slash("reset")
-    assert(DeckHandDB.tester.point[1] == "TOP")
-end
-
-tests["the old tester position is moved off the crossbar"] = function()
-    boot(DEFAULT_CVARS, { tester = { shown = true, point = { "CENTER", "UIParent", "CENTER", 0, -180 } } })
     assert(DeckHandDB.tester.point[1] == "TOP")
 end
 
@@ -434,15 +423,6 @@ tests["grip spells are per character"] = function()
     -- Back to A.
     boot(DEFAULT_CVARS, account, charA)
     assert(grip(1):GetAttribute("dh-value1") == 3)
-end
-
-tests["account-wide grips from v0.3.3 move to the first character"] = function()
-    local old = { grips = { slots = { [2] = { [1] = { kind = "spell", id = 3 } } } } }
-    boot(DEFAULT_CVARS, old, nil)
-    assert(DeckHandCharDB.slots[2][1].id == 3, "first character gets them")
-    assert(DeckHandDB.grips.slots == nil)
-    boot(DEFAULT_CVARS, DeckHandDB, nil)
-    assert((DeckHandCharDB.slots[2] or {})[1] == nil, "the next character starts empty")
 end
 
 local function castEvent(event, spellID)
@@ -1008,52 +988,6 @@ tests["the macro editor has moved to Knotwork"] = function()
     assert(_G.BoilerdeckGripsPane:IsShown())
     slash("macros")                                     -- not a command any more: shows help
     assert(wow.output[#wow.output]:find("/bd reset", 1, true))
-end
-
--- The rename (DeckHand -> Boilerdeck) -------------------------------------------
-
--- addons: other add-ons at file load; later: ones that load after Boilerdeck.
-local function bootWith(addons, later)
-    wow.reset()
-    wow.install(_G)
-    for name, a in pairs(addons) do wow.addons[name] = a end
-    _G.DeckHandDB, _G.DeckHandCharDB, _G.Boilerdeck = nil, nil, nil
-    _G.SLASH_BOILERDECK1, _G.SLASH_BOILERDECK2, _G.SlashCmdList.BOILERDECK = nil, nil, nil
-    for g = 1, 4 do _G["BoilerdeckGrip" .. g] = nil end
-    _G.BoilerdeckGripHeader = nil
-    local ns = {}
-    for _, file in ipairs(tocFiles()) do
-        assert(loadfile(ADDON_DIR .. file))("Boilerdeck", ns)
-    end
-    wow.fire("ADDON_LOADED", "Boilerdeck")
-    for name, a in pairs(later or {}) do wow.addons[name] = a end
-    wow.fire("PLAYER_LOGIN")
-    return ns
-end
-
-local OLD = { loaded = true, author = "sajense" }
-
-tests["with the old DeckHand folder loading after it, Boilerdeck steps aside"] = function()
-    local ns = bootWith({}, { DeckHand = OLD })        -- B loads before D
-    assert(ns.dormant, "dormant")
-    assert(_G.BoilerdeckGrip1 == nil and _G.BoilerdeckGripHeader == nil, "no second set of grips")
-    assert(wow.disabledAddOns[1][1] == "DeckHand" and wow.disabledAddOns[1][2] == UnitGUID("player"),
-        "old folder turned off for this character, so the others can still hand over")
-    assert(wow.output[#wow.output]:find("/reload", 1, true))
-    _G.SlashCmdList.BOILERDECK("setup")                  -- /bd just repeats the handover note
-    assert(wow.output[#wow.output]:find("/reload", 1, true))
-    wow.fire("BAG_UPDATE_DELAYED")                      -- events are ignored while dormant
-end
-
-tests["with the old DeckHand folder loaded first, Boilerdeck steps aside"] = function()
-    local ns = bootWith({ DeckHand = OLD })
-    assert(ns.dormant and _G.BoilerdeckGrip1 == nil and #wow.disabledAddOns == 1)
-end
-
-tests["the card battler Deckhand is left alone"] = function()
-    local ns = bootWith({}, { DeckHand = { loaded = true, author = "Spungus" } })
-    assert(not ns.dormant and #wow.disabledAddOns == 0)
-    assert(_G.BoilerdeckGrip1 and _G.SlashCmdList.BOILERDECK)
 end
 
 tests["/bd setup toggles the grid"] = function()

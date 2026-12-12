@@ -52,7 +52,6 @@ end
 SLASH_BOILERDECK1 = "/boilerdeck"
 SLASH_BOILERDECK2 = "/bd"
 SlashCmdList.BOILERDECK = function(msg)
-    if DH.dormant then return DH:HandoverMessage() end
     local cmd = (msg or ""):match("^%s*(%S*)")
     cmd = (cmd or ""):lower()
     if cmd == "" then cmd = "options" end

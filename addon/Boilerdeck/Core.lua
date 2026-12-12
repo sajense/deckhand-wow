@@ -3,28 +3,6 @@
 local ADDON_NAME, DH = ...
 _G.Boilerdeck = DH
 
--- Boilerdeck was called DeckHand until v0.4.18 (folder Interface/AddOns/
--- DeckHand), renamed because another WoW Forever add-on uses "Deckhand".
--- If the old folder is still installed and loaded, Boilerdeck stays out of
--- the way for the session: the old one keeps running, and as both use the
--- same saved variables (DeckHandDB, DeckHandCharDB), WoW saves its settings
--- under Boilerdeck too. The old one is then turned off for this character,
--- the way the AddOns list does it; each character hands over at its first
--- login. (The Decky plugin does all of this itself when it updates.)
-local LEGACY_NAME = "DeckHand"
-local function legacyLoaded()
-    if not (C_AddOns and C_AddOns.IsAddOnLoaded) then return false end
-    if not C_AddOns.IsAddOnLoaded(LEGACY_NAME) then return false end
-    return C_AddOns.GetAddOnMetadata(LEGACY_NAME, "Author") == "sajense"
-end
-DH.dormant = legacyLoaded()
-
-function DH:HandoverMessage()
-    print("|cffe0aa45Boilerdeck|r: DeckHand is now called Boilerdeck. This character's grips and "
-        .. "settings come along: type /reload to finish. Once all your characters have logged in "
-        .. "once, you can delete Interface\\AddOns\\DeckHand.")
-end
-
 DH.version = (C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")) or "dev"
 
 local DEFAULTS = {
@@ -82,8 +60,6 @@ function DH:On(event, fn)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
-    -- Dormant (the old DeckHand folder is running): nothing but the handover.
-    if DH.dormant and event ~= "PLAYER_LOGIN" then return end
     local list = DH.handlers[event]
     if list then
         for i = 1, #list do list[i](event, ...) end
@@ -91,30 +67,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 DH:On("ADDON_LOADED", function(_, name)
-    if name ~= ADDON_NAME or DH.dormant then return end
+    if name ~= ADDON_NAME then return end
+    -- The saved variables keep the names from when Boilerdeck was DeckHand.
     DeckHandDB = DeckHandDB or {}
-    -- Data from earlier versions (modifier CVars, grip bars, indicator).
-    DeckHandDB.modifiers, DeckHandDB.manageModifiers = nil, nil
-    DeckHandDB.gripBars, DeckHandDB.indicator = nil, nil
-    -- The grip tester is a setup aid; from v0.3.2 it's off unless turned on.
-    if DeckHandDB.tester and not DeckHandDB.testerOffByDefault then
-        DeckHandDB.tester.shown = false
-    end
-    DeckHandDB.testerOffByDefault = true
-    -- v0.3.0's tester default sat on top of the crossbar; move it if unchanged.
-    local t = DeckHandDB.tester
-    if t and t.point and t.point[1] == "CENTER" and t.point[4] == 0 and t.point[5] == -180 then
-        t.point = nil
-    end
-    -- Grip spells used to be account-wide; give them to the first character
-    -- that logs in with this version, and start everyone else empty.
     DeckHandCharDB = DeckHandCharDB or {}
-    local old = DeckHandDB.grips and DeckHandDB.grips.slots
-    if old and next(old) and DeckHandCharDB.slots == nil then
-        DeckHandCharDB.slots = old
-    end
-    if DeckHandDB.grips then DeckHandDB.grips.slots = nil end
-
     copyDefaults(DEFAULTS, DeckHandDB)
     copyDefaults(CHAR_DEFAULTS, DeckHandCharDB)
     DH.db = DeckHandDB
@@ -125,20 +81,6 @@ DH:On("ADDON_LOADED", function(_, name)
 end)
 
 DH:On("PLAYER_LOGIN", function()
-    -- DeckHand loads after Boilerdeck (alphabetical order), so look again.
-    DH.dormant = DH.dormant or legacyLoaded()
-    if DH.dormant then
-        -- This character only, as the AddOns list does (with the player's
-        -- GUID): other characters still have their grips in the old
-        -- folder's saved variables and hand over when they log in. A secret
-        -- GUID (identity restrictions) leaves it on; this repeats next login.
-        local guid = UnitGUID("player")
-        if guid and not (issecretvalue and issecretvalue(guid)) then
-            C_AddOns.DisableAddOn(LEGACY_NAME, guid)
-        end
-        DH:HandoverMessage()
-        return
-    end
     for _, module in pairs(DH.modules) do
         if module.OnLogin then module:OnLogin() end
     end

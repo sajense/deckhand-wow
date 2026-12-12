@@ -128,13 +128,9 @@ def test_toggle_addon_from_decky(tmp_path, plugin):
 def test_steam_template_install(tmp_path, plugin):
     p, _ = plugin
     assert run(p.get_status(False))["template"] == "no-steam"
-    templates = tmp_path / ".local/share/Steam/controller_base/templates"
-    templates.mkdir(parents=True)
-    old_template = templates / core.LEGACY_TEMPLATE_FILE        # DeckHand's, from before the rename
-    old_template.write_text("old")
+    (tmp_path / ".local/share/Steam/controller_base/templates").mkdir(parents=True)
     assert run(p.get_status(False))["template"] == "missing"
     assert run(p.install_template())["ok"]
-    assert not old_template.exists(), "replaced, so the Templates list doesn't show both"
     assert run(p.get_status(False))["template"] == "installed"
     dest = tmp_path / ".local/share/Steam/controller_base/templates" / core.TEMPLATE_FILE
     assert b"key_press F6" in dest.read_bytes()

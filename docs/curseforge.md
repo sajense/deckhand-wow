@@ -72,9 +72,6 @@ GitHub releases and the Decky plugin work as before.
 > **Settings** are under Options → AddOns → Boilerdeck and work with the
 > gamepad. `/bd` opens them.
 >
-> Boilerdeck was called DeckHand until v0.4.18. Your grips and settings
-> carry over (see "Coming from DeckHand" on GitHub).
->
 > Want to build macros with the gamepad too? See Boilerdeck's sister add-on
 > **Knotwork**.
 >

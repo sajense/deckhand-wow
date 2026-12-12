@@ -5,9 +5,6 @@
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
 the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever only).
 
-Boilerdeck was called **DeckHand** until v0.4.18. See
-[Coming from DeckHand](#coming-from-deckhand).
-
 ## Features
 
 - **Back grip buttons.** L4, R4, L5 and R5 become four extra buttons beside
@@ -54,25 +51,6 @@ the add-on whenever the Deck starts and a newer release exists, and offers
 to update itself (Decky asks you to confirm). The panel also shows an
 **Update Boilerdeck plugin** button whenever a newer plugin is out, so the
 URL install is only needed once.
-
-### Coming from DeckHand
-
-Boilerdeck is DeckHand under a new name (another WoW Forever add-on is
-called Deckhand). Your grips and settings come along:
-
-- **Decky:** the DeckHand plugin can't update itself into a plugin with a
-  new name, so install the **Boilerdeck** plugin from the URL above, then
-  uninstall the DeckHand plugin (Decky → gear icon → Plugins). In the
-  Boilerdeck panel, press **Install**: it replaces the DeckHand add-on
-  folder, moves your grips and settings over for every character, and
-  keeps it on or off as it was. Install the Steam Input template again
-  from **Back grips**; it replaces DeckHand's in the Templates list (a
-  layout you already applied keeps working).
-- **By hand or from CurseForge:** install Boilerdeck next to DeckHand and
-  log in. Boilerdeck sits out that session, turns DeckHand off for that
-  character and asks you to `/reload`; your grips come along. Do this
-  once on each character, then delete `Interface/AddOns/DeckHand`.
-- The command is now `/bd` (or `/boilerdeck`) instead of `/dh`.
 
 ### Manually
 
