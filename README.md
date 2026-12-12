@@ -28,10 +28,10 @@ Setup guide: [docs/steam-input.md](docs/steam-input.md).
 
 | | |
 |---|---|
-| <a href="docs/screenshots/01-options.jpg"><img src="docs/screenshots/01-options.jpg" alt="Settings page under Options → AddOns" width="400"></a><br>Settings page under Options → AddOns | <a href="docs/screenshots/02-grip-setup.jpg"><img src="docs/screenshots/02-grip-setup.jpg" alt="Grip setup: pick a slot, then a spell" width="400"></a><br>Grip setup: pick a slot, then a spell |
-| <a href="docs/screenshots/03-grip-setup-picker.jpg"><img src="docs/screenshots/03-grip-setup-picker.jpg" alt="Spells, macros or bag items" width="400"></a><br>Spells, macros or bag items | <a href="docs/screenshots/04-back-grips.jpg"><img src="docs/screenshots/04-back-grips.jpg" alt="Back grips beside the crossbar" width="400"></a><br>Back grips beside the crossbar |
-| <a href="docs/screenshots/05-rt-layer.jpg"><img src="docs/screenshots/05-rt-layer.jpg" alt="Hold RT for another layer" width="400"></a><br>Hold RT for another layer | <a href="docs/screenshots/06-in-combat.jpg"><img src="docs/screenshots/06-in-combat.jpg" alt="Cooldowns, range and counts in combat" width="400"></a><br>Cooldowns, range and counts in combat |
-| <a href="docs/screenshots/07-questing.jpg"><img src="docs/screenshots/07-questing.jpg" alt="Out in the world" width="400"></a><br>Out in the world |   |
+| <a href="docs/screenshots/shot-01-options.jpg"><img src="docs/screenshots/shot-01-options.jpg" alt="Settings page under Options → AddOns" width="400"></a><br>Settings page under Options → AddOns | <a href="docs/screenshots/shot-02-grip-setup.jpg"><img src="docs/screenshots/shot-02-grip-setup.jpg" alt="Grip setup: pick a slot, then a spell" width="400"></a><br>Grip setup: pick a slot, then a spell |
+| <a href="docs/screenshots/shot-03-grip-setup-picker.jpg"><img src="docs/screenshots/shot-03-grip-setup-picker.jpg" alt="Spells, macros or bag items" width="400"></a><br>Spells, macros or bag items | <a href="docs/screenshots/shot-04-back-grips.jpg"><img src="docs/screenshots/shot-04-back-grips.jpg" alt="Back grips beside the crossbar" width="400"></a><br>Back grips beside the crossbar |
+| <a href="docs/screenshots/shot-05-rt-layer.jpg"><img src="docs/screenshots/shot-05-rt-layer.jpg" alt="Hold RT for another layer" width="400"></a><br>Hold RT for another layer | <a href="docs/screenshots/shot-06-in-combat.jpg"><img src="docs/screenshots/shot-06-in-combat.jpg" alt="Cooldowns, range and counts in combat" width="400"></a><br>Cooldowns, range and counts in combat |
+| <a href="docs/screenshots/shot-07-questing.jpg"><img src="docs/screenshots/shot-07-questing.jpg" alt="Out in the world" width="400"></a><br>Out in the world |   |
 
 ## Install
 
