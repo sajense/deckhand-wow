@@ -170,3 +170,9 @@ CI runs on every push:
 The **API watch** workflow also runs the API check daily against the newest
 docs, including whether `## Interface` in the TOC still matches the current
 game version. If a patch breaks something it opens a GitHub issue.
+
+## License
+
+Copyright (c) 2026 sajense. All rights reserved. You may install and use
+Boilerdeck for personal use; anything else needs permission. See
+[LICENSE](LICENSE).
