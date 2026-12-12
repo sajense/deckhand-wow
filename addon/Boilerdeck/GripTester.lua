@@ -1,7 +1,7 @@
--- DeckHand: grip tester.
+-- Boilerdeck: grip tester.
 --
 -- The Steam Deck's back grips reach WoW only as keyboard keys that Steam
--- Input sends (DeckHand's Steam Input template uses F6-F9). This small
+-- Input sends (Boilerdeck's Steam Input template uses F6-F9). This small
 -- on-screen panel lights up L4 / R4 / L5 / R5 while their key is held and
 -- shows the last key WoW received, so you can check the Steam Input side
 -- works before setting the grips up in an add-on such as Easy Controller.
@@ -31,7 +31,7 @@ end
 function T:Build()
     if self.frame then return end
 
-    local f = CreateFrame("Frame", "DeckHandGripTester", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "BoilerdeckGripTester", UIParent, "BackdropTemplate")
     f:SetSize(240, 64)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)

@@ -1,4 +1,4 @@
--- DeckHand: cast animation on grip buttons, like the crossbar's.
+-- Boilerdeck: cast animation on grip buttons, like the crossbar's.
 --
 -- Uses Blizzard's own ActionButtonCastingAnimFrameTemplate (the fill sweep,
 -- inner glow and finishing burst every action button has), with the art

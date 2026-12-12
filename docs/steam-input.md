@@ -1,7 +1,7 @@
 # Setting up the back grips
 
 WoW can't see the Steam Deck's back grips (L4, R4, L5, R5). Steam Input turns
-them into keyboard keys, and the DeckHand add-on turns those keys into four
+them into keyboard keys, and the Boilerdeck add-on turns those keys into four
 extra buttons with trigger layers:
 
 | Grip | Key | Alone | + LT | + RT | + LT + RT |
@@ -15,11 +15,11 @@ That's 16 extra slots next to the crossbar. L2/R2 keep working as usual.
 
 ## 1. Install the Steam Input template (Decky)
 
-1. Open the DeckHand panel in the Decky menu.
+1. Open the Boilerdeck panel in the Decky menu.
 2. Under **Back grips**, press **Install template**.
 3. Open WoW's controller settings (the controller icon on the Battle.net
    shortcut) → **Edit Layout** → browse layouts → **Templates** →
-   **DeckHand: WoW Forever**.
+   **Boilerdeck: WoW Forever**.
 
 The template is a normal gamepad (left trackpad = D-pad, right trackpad =
 mouse) with the grips sending F6-F9. You can change anything else in it
@@ -32,14 +32,14 @@ step by step in the README:
 
 ## 2. Check the grips reach WoW
 
-Turn on DeckHand's **grip tester** (Options → AddOns → DeckHand → Show grip
-tester, or `/dh show`). It lights up L4, R4, L5 and R5 while
+Turn on Boilerdeck's **grip tester** (Options → AddOns → Boilerdeck → Show grip
+tester, or `/bd show`). It lights up L4, R4, L5 and R5 while
 held and shows the last key WoW received. If nothing lights up, the layout
 isn't active or the grips aren't sending F6-F9.
 
 ## 3. Put spells on the grips
 
-1. Options → AddOns → DeckHand → tick **Show grip setup** (or `/dh setup`).
+1. Options → AddOns → Boilerdeck → tick **Show grip setup** (or `/bd setup`).
 2. Pick a slot in the grid: move with the **D-pad** and press **A**, or tap
    it. Rows are the grips, columns the layers: alone, LT, RT, LT+RT. The
    selected slot gets a highlighted border.
@@ -87,6 +87,6 @@ combat.
 
 ## Settings
 
-Options → AddOns → DeckHand: turn the grips on or off, change the space
+Options → AddOns → Boilerdeck: turn the grips on or off, change the space
 between them and the crossbar, move them up or down, or resize them. You can also hide the
 grip tester (it's off by default).

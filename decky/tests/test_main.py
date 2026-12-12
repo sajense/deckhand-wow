@@ -13,7 +13,7 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "py_modules"))
 
-import deckhand_core as core  # noqa: E402
+import boilerdeck_core as core  # noqa: E402
 from test_core import RELEASE_JSON, make_wow, make_zip  # noqa: E402
 
 
@@ -74,15 +74,15 @@ def test_auto_update_only_touches_installed_copies(tmp_path, plugin):
     make_wow(tmp_path, prefix="compatdata/2")
     targets = core.list_targets(str(tmp_path), core.Settings())
     old = targets[0]["path"]
-    os.makedirs(os.path.join(old, "DeckHand"))
-    with open(os.path.join(old, "DeckHand", "DeckHand.toc"), "w") as f:
+    os.makedirs(os.path.join(old, "Boilerdeck"))
+    with open(os.path.join(old, "Boilerdeck", "Boilerdeck.toc"), "w") as f:
         f.write("## Version: 0.1.0\n")
 
     run(p._main())
     after = {t["path"]: t["installed"] for t in core.list_targets(str(tmp_path), core.Settings())}
     assert after[old] == "0.2.0"
     assert after[targets[1]["path"]] is None
-    assert fake.emitted == [("deckhand_updated", ("0.2.0",))]
+    assert fake.emitted == [("boilerdeck_updated", ("0.2.0",))]
 
 
 def test_no_plugin_update_when_current(tmp_path, plugin):
@@ -128,9 +128,13 @@ def test_toggle_addon_from_decky(tmp_path, plugin):
 def test_steam_template_install(tmp_path, plugin):
     p, _ = plugin
     assert run(p.get_status(False))["template"] == "no-steam"
-    (tmp_path / ".local/share/Steam/controller_base/templates").mkdir(parents=True)
+    templates = tmp_path / ".local/share/Steam/controller_base/templates"
+    templates.mkdir(parents=True)
+    old_template = templates / core.LEGACY_TEMPLATE_FILE        # DeckHand's, from before the rename
+    old_template.write_text("old")
     assert run(p.get_status(False))["template"] == "missing"
     assert run(p.install_template())["ok"]
+    assert not old_template.exists(), "replaced, so the Templates list doesn't show both"
     assert run(p.get_status(False))["template"] == "installed"
     dest = tmp_path / ".local/share/Steam/controller_base/templates" / core.TEMPLATE_FILE
     assert b"key_press F6" in dest.read_bytes()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every WoW API DeckHand uses exists in a given game client.
+"""Check that every WoW API Boilerdeck uses exists in a given game client.
 
 Sources, both from github.com/Gethe/wow-ui-source (one branch per flavor):
   * Blizzard_APIDocumentationGenerated - the C API: global and namespaced
@@ -32,13 +32,13 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADDON_DIR = os.path.join(ROOT, "addon", "DeckHand")
+ADDON_DIR = os.path.join(ROOT, "addon", "Boilerdeck")
 LUACHECKRC = os.path.join(ROOT, ".luacheckrc")
 
 # Engine globals that exist in every client but appear in neither source.
 CORE_GLOBALS = {"CreateFrame", "UIParent", "SlashCmdList", "Enum", "Constants"}
 
-# Method calls on DeckHand's own tables, not WoW objects.
+# Method calls on Boilerdeck's own tables, not WoW objects.
 OWN_METHOD_RECEIVERS = {"DH", "M", "I", "O", "module", "self"}
 
 # Lua string methods ("abc"):lower() etc.
@@ -115,9 +115,9 @@ FOREVER_ONLY = "dh:forever-only"
 def read_globals_from_luacheckrc(flavor="forever"):
     with open(LUACHECKRC, encoding="utf-8") as f:
         text = f.read()
-    block = re.search(r'files\["addon/DeckHand"\]\s*=\s*\{(.*?)\n\}', text, re.S)
+    block = re.search(r'files\["addon/Boilerdeck"\]\s*=\s*\{(.*?)\n\}', text, re.S)
     if not block:
-        sys.exit("Could not find the addon/DeckHand section in .luacheckrc")
+        sys.exit("Could not find the addon/Boilerdeck section in .luacheckrc")
     rg = re.search(r"read_globals\s*=\s*\{(.*?)\}", block.group(1), re.S)
     names = []
     for line in (rg.group(1).splitlines() if rg else []):
@@ -128,7 +128,7 @@ def read_globals_from_luacheckrc(flavor="forever"):
 
 
 # --------------------------------------------------------------------------
-# Reading DeckHand
+# Reading Boilerdeck
 # --------------------------------------------------------------------------
 
 def strip_lua_comments(src):
@@ -187,12 +187,12 @@ def check_toc_interface(version, flavor):
     if wanted is None:
         print(f"warning: could not read a version from '{version}', skipping TOC check")
         return None
-    with open(os.path.join(ADDON_DIR, "DeckHand.toc"), encoding="utf-8") as f:
+    with open(os.path.join(ADDON_DIR, "Boilerdeck.toc"), encoding="utf-8") as f:
         m = re.search(r"^## Interface:\s*(.+)$", f.read(), re.M)
     listed = {int(x) for x in re.findall(r"\d+", m.group(1))} if m else set()
     if wanted not in listed:
-        return (f"DeckHand.toc ## Interface lists {sorted(listed)}, but {flavor} is now "
-                f"{version} ({wanted}). Add {wanted} or WoW will mark DeckHand out of date.")
+        return (f"Boilerdeck.toc ## Interface lists {sorted(listed)}, but {flavor} is now "
+                f"{version} ({wanted}). Add {wanted} or WoW will mark Boilerdeck out of date.")
     return None
 
 

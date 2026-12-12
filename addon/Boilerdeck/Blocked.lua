@@ -1,4 +1,4 @@
--- DeckHand: report blocked actions.
+-- Boilerdeck: report blocked actions.
 --
 -- When WoW blocks an add-on, the popup doesn't say what was blocked. The
 -- ADDON_ACTION_BLOCKED / ADDON_ACTION_FORBIDDEN events do: print it in chat
@@ -9,7 +9,7 @@ local B = DH:RegisterModule("Blocked", {})
 DH.Blocked = B
 
 local function onBlocked(event, addon, func)
-    if addon ~= "DeckHand" then return end
+    if addon ~= "Boilerdeck" then return end
     local list = DH.db and DH.db.blocked
     if list then
         table.insert(list, 1, {

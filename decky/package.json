@@ -1,7 +1,7 @@
 {
-  "name": "deckhand",
+  "name": "boilerdeck",
   "version": "0.1.0",
-  "description": "Installs and updates the DeckHand WoW add-on on the Steam Deck",
+  "description": "Installs and updates the Boilerdeck WoW add-on on the Steam Deck",
   "type": "module",
   "scripts": {
     "build": "rollup -c",
@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sajense/deckhand-wow.git"
+    "url": "git+https://github.com/sajense/boilerdeck-wow.git"
   },
   "keywords": [
     "decky",
@@ -21,9 +21,9 @@
   "author": "sajense",
   "license": "BSD-3-Clause",
   "bugs": {
-    "url": "https://github.com/sajense/deckhand-wow/issues"
+    "url": "https://github.com/sajense/boilerdeck-wow/issues"
   },
-  "homepage": "https://github.com/sajense/deckhand-wow#readme",
+  "homepage": "https://github.com/sajense/boilerdeck-wow#readme",
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
     "@decky/ui": "^4.11.0",

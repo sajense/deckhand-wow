@@ -1,6 +1,6 @@
--- DeckHand: back grip buttons with trigger layers.
+-- Boilerdeck: back grip buttons with trigger layers.
 --
--- Steam Input sends a keyboard key for each Steam Deck back grip (DeckHand's
+-- Steam Input sends a keyboard key for each Steam Deck back grip (Boilerdeck's
 -- template uses F6-F9). Each grip is a secure action button with four
 -- layers, picked by the triggers at the moment you press the grip:
 --
@@ -371,7 +371,7 @@ end
 
 local function createButton(g)
     local grip = G.GRIPS[g]
-    local button = CreateFrame("Button", "DeckHandGrip" .. g, UIParent, "SecureActionButtonTemplate")
+    local button = CreateFrame("Button", "BoilerdeckGrip" .. g, UIParent, "SecureActionButtonTemplate")
     button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
     button:RegisterForClicks("AnyDown", "AnyUp")
     button:SetAttribute("useOnKeyDown", true)
@@ -433,7 +433,7 @@ local function createButton(g)
     button.equipped:SetAllPoints()
     button.equipped:SetVertexColor(0, 1, 0, 0.35)
     button.equipped:Hide()
-    -- and Blizzard's proc glow when the spell lights up. DeckHand's own
+    -- and Blizzard's proc glow when the spell lights up. Boilerdeck's own
     -- instance of the template, not Blizzard's shared alert manager.
     local okAlert, alert = pcall(CreateFrame, "Frame", nil, button, "ActionButtonSpellAlertTemplate")
     if okAlert and alert then
@@ -512,7 +512,7 @@ function G:CurrentLayer()
 end
 
 -- Follow the crossbar's "show button prompts" option (Edit Mode). It lives
--- on the crossbar frame; DeckHand only reads it.
+-- on the crossbar frame; Boilerdeck only reads it.
 function G:PromptsShown()
     local bar = _G.GamepadMainActionBarFrame
     if bar and bar.showButtonIcons ~= nil then
@@ -663,7 +663,7 @@ function G:RefreshOverrides()
 end
 
 -- Which grip spells are stealth spells. The game doesn't say which spell
--- put you in stealth, so DeckHand notices: a grip spell whose aura
+-- put you in stealth, so Boilerdeck notices: a grip spell whose aura
 -- (C_UnitAuras.GetPlayerAuraBySpellID) appears as you enter stealth
 -- (IsStealthed / UPDATE_STEALTH) is one, e.g. Stealth, Prowl, Shadowmeld.
 -- Remembered per slot, so it works from then on, also in combat.
@@ -834,7 +834,7 @@ function G:OnLogin()
         return
     end
     self.buildPending = nil
-    self.header = CreateFrame("Frame", "DeckHandGripHeader", UIParent, "SecureHandlerBaseTemplate")
+    self.header = CreateFrame("Frame", "BoilerdeckGripHeader", UIParent, "SecureHandlerBaseTemplate")
     self.ltIndex = triggerIndex("PADLTRIGGER")
     self.rtIndex = triggerIndex("PADRTRIGGER")
     self.buttons = {}
@@ -864,7 +864,7 @@ function G:OnLogin()
     end)
 
     self:Refresh()
-    -- Catch up on ranks learned while DeckHand was off or before login.
+    -- Catch up on ranks learned while Boilerdeck was off or before login.
     self:UpgradeRanks()
 end
 
@@ -920,7 +920,7 @@ DH:On("UPDATE_MACROS", function()
     G:Refresh()
 end)
 
--- If the gamepad bars load after DeckHand, move the grips onto them.
+-- If the gamepad bars load after Boilerdeck, move the grips onto them.
 DH:On("ADDON_LOADED", function(_, name)
     if name == "Blizzard_GamepadActionBars" then G:Refresh() end
 end)

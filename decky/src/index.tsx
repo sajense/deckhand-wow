@@ -81,7 +81,7 @@ const removeCustomPath = callable<[path: string], boolean>("remove_custom_path")
 // Decky's own InstallType.UPDATE (decky-loader frontend/src/plugin.ts)
 const DECKY_INSTALL_TYPE_UPDATE = 2;
 
-// Ask Decky to reinstall DeckHand from the release zip, exactly like
+// Ask Decky to reinstall Boilerdeck from the release zip, exactly like
 // Developer → "Install Plugin From URL". Decky shows its own confirmation
 // prompt before anything is installed.
 async function updatePlugin(url: string): Promise<void> {
@@ -91,7 +91,7 @@ async function updatePlugin(url: string): Promise<void> {
   }
   // version "dev" makes Decky read the plugin name from the zip, as the
   // URL installer does.
-  await backend.call("utilities/install_plugin", url, "DeckHand", "dev", "", DECKY_INSTALL_TYPE_UPDATE);
+  await backend.call("utilities/install_plugin", url, "Boilerdeck", "dev", "", DECKY_INSTALL_TYPE_UPDATE);
 }
 
 function versionKey(v: string): number[] {
@@ -145,7 +145,7 @@ function Content() {
     !!latest && enabled.some((t) => isNewer(latest.version, t.installed));
   const anyInstalled = enabled.some((t) => t.installed);
 
-  let actionLabel = "Install DeckHand";
+  let actionLabel = "Install Boilerdeck";
   if (latest && anyInstalled) {
     actionLabel = needsUpdate ? `Update to v${latest.version}` : "Reinstall";
   } else if (latest) {
@@ -159,7 +159,7 @@ function Content() {
       const r = await install();
       if (r.ok) {
         toaster.toast({
-          title: "DeckHand",
+          title: "Boilerdeck",
           body: `Installed v${r.version}. Type /reload in WoW if it's running.`,
         });
       } else {
@@ -202,7 +202,7 @@ function Content() {
               description="Decky will ask you to confirm"
               onClick={onUpdatePlugin}
             >
-              {`Update DeckHand plugin to v${latest.version}`}
+              {`Update Boilerdeck plugin to v${latest.version}`}
             </ButtonItem>
           </PanelSectionRow>
         </PanelSection>
@@ -252,7 +252,7 @@ function Content() {
         <PanelSectionRow>
           <Field
             label="Steam Input template"
-            description="Grips send F6–F9 for DeckHand's grip buttons"
+            description="Grips send F6–F9 for Boilerdeck's grip buttons"
           >
             {TEMPLATE_TEXT[status.template]}
           </Field>
@@ -263,7 +263,7 @@ function Content() {
             disabled={busy || status.template === "no-steam"}
             description={
               status.template === "installed"
-                ? "In WoW's controller settings: Edit Layout → Templates → DeckHand"
+                ? "In WoW's controller settings: Edit Layout → Templates → Boilerdeck"
                 : undefined
             }
             onClick={async () => {
@@ -272,7 +272,7 @@ function Content() {
                 const r = await installTemplate();
                 if (r.ok) {
                   toaster.toast({
-                    title: "DeckHand",
+                    title: "Boilerdeck",
                     body: "Template installed. Pick it under Templates in WoW's controller layout.",
                   });
                 } else {
@@ -405,7 +405,7 @@ async function offerPluginUpdateOnStartup() {
     pluginUpdateOffered = true;
     await updatePlugin(status.latest.pluginUrl);
   } catch (e) {
-    console.warn("DeckHand: plugin update check failed", e);
+    console.warn("Boilerdeck: plugin update check failed", e);
   }
 }
 
@@ -414,20 +414,20 @@ export default definePlugin(() => {
   const startupTimer = setTimeout(offerPluginUpdateOnStartup, 20000);
 
   const listener = addEventListener<[version: string]>(
-    "deckhand_updated",
+    "boilerdeck_updated",
     (version) => {
-      toaster.toast({ title: "DeckHand", body: `Add-on updated to v${version}` });
+      toaster.toast({ title: "Boilerdeck", body: `Add-on updated to v${version}` });
     }
   );
 
   return {
-    name: "DeckHand",
-    titleView: <div className={staticClasses.Title}>DeckHand</div>,
+    name: "Boilerdeck",
+    titleView: <div className={staticClasses.Title}>Boilerdeck</div>,
     content: <Content />,
     icon: <FaAnchor />,
     onDismount() {
       clearTimeout(startupTimer);
-      removeEventListener("deckhand_updated", listener);
+      removeEventListener("boilerdeck_updated", listener);
     },
   };
 });

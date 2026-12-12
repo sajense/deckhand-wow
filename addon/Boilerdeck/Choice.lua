@@ -1,7 +1,7 @@
--- DeckHand: dropdown-style choosers.
+-- Boilerdeck: dropdown-style choosers.
 --
 -- Look like Blizzard's dropdowns (the same textholder, arrow, list
--- background and radio art) but are DeckHand's own frames. Blizzard's menu
+-- background and radio art) but are Boilerdeck's own frames. Blizzard's menu
 -- system can't be opened from add-on code in Forever's gamepad mode: the
 -- menu sets up gamepad bindings, which then run tainted and get
 -- Blizzard's own crossbar blocked (SetPreferredGamepadInteractTarget), and
@@ -73,7 +73,7 @@ local function popupFocus(frame, shown)
 end
 
 local function buildList()
-    local p = CreateFrame("Frame", "DeckHandChoiceList", UIParent)
+    local p = CreateFrame("Frame", "BoilerdeckChoiceList", UIParent)
     p:SetFrameStrata("FULLSCREEN_DIALOG")
     p:SetClampedToScreen(true)
     p:EnableMouse(true)
@@ -92,7 +92,7 @@ local function buildList()
     end
     p.rows = {}
     for i = 1, ROWS do
-        local r = CreateFrame("Button", "DeckHandChoiceRow" .. i, p)
+        local r = CreateFrame("Button", "BoilerdeckChoiceRow" .. i, p)
         r:SetHeight(ROW_H)
         r:SetPoint("TOPLEFT", 4, -6 - (i - 1) * ROW_H)
         r:SetPoint("TOPRIGHT", -4, -6 - (i - 1) * ROW_H)

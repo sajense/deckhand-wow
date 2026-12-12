@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate DeckHand's Steam Input template for the Steam Deck.
+"""Generate Boilerdeck's Steam Input template for the Steam Deck.
 
 A plain gamepad layout (what WoW Forever's gamepad UI expects) with the four
-back grips sending keyboard keys DeckHand binds:
+back grips sending keyboard keys Boilerdeck binds:
 
     L4 -> F6    R4 -> F7    L5 -> F8    R5 -> F9
 
@@ -15,9 +15,9 @@ Usage: python3 tools/make_steam_template.py [output.vdf]
 
 import sys
 
-TITLE = "DeckHand: WoW Forever (back grips F6-F9)"
+TITLE = "Boilerdeck: WoW Forever (back grips F6-F9)"
 DESCRIPTION = ("Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 "
-               "(L4, R4, L5, R5) for the DeckHand add-on.")
+               "(L4, R4, L5, R5) for the Boilerdeck add-on.")
 
 GRIP_KEYS = {
     "button_back_left_upper": "F6",   # L4
@@ -68,7 +68,7 @@ GROUPS = [
         "button_menu": xinput("select"),
         "left_bumper": xinput("shoulder_left"),
         "right_bumper": xinput("shoulder_right"),
-        **{src: key(k, f"DeckHand {k}") for src, k in GRIP_KEYS.items()},
+        **{src: key(k, f"Boilerdeck {k}") for src, k in GRIP_KEYS.items()},
     }, None),
 ]
 

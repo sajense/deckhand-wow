@@ -1,15 +1,15 @@
--- Headless tests for DeckHand. Run from the repo root:
+-- Headless tests for Boilerdeck. Run from the repo root:
 --   lua addon/tests/run.lua
 -- Uses Lua 5.1, the same version WoW embeds.
 
 package.path = "addon/tests/?.lua;" .. package.path
 local wow = require("wow_mock")
 
-local ADDON_DIR = "addon/DeckHand/"
+local ADDON_DIR = "addon/Boilerdeck/"
 
 local function tocFiles()
     local files = {}
-    for line in io.lines(ADDON_DIR .. "DeckHand.toc") do
+    for line in io.lines(ADDON_DIR .. "Boilerdeck.toc") do
         if line:match("%.lua%s*$") and not line:match("^#") then
             files[#files + 1] = line:gsub("%s+$", "")
         end
@@ -26,26 +26,26 @@ local function boot(cvars, savedDB, charDB, inCombat)
     wow.install(_G)
     _G.DeckHandDB = savedDB
     _G.DeckHandCharDB = charDB
-    _G.DeckHand = nil
+    _G.Boilerdeck = nil
     _G.GamepadMainActionBarFrame = nil
-    _G.SLASH_DECKHAND1, _G.SLASH_DECKHAND2 = nil, nil
+    _G.SLASH_BOILERDECK1, _G.SLASH_BOILERDECK2 = nil, nil
     local ns = {}
     for _, file in ipairs(tocFiles()) do
         local chunk = assert(loadfile(ADDON_DIR .. file))
-        chunk("DeckHand", ns)
+        chunk("Boilerdeck", ns)
     end
-    wow.fire("ADDON_LOADED", "DeckHand")
+    wow.fire("ADDON_LOADED", "Boilerdeck")
     wow.fire("PLAYER_LOGIN")
     return ns
 end
 
 local function slash(msg)
-    _G.SlashCmdList.DECKHAND(msg)
+    _G.SlashCmdList.BOILERDECK(msg)
 end
 
 local DEFAULT_CVARS = {}
 
-local function tester() return _G.DeckHandGripTester end
+local function tester() return _G.BoilerdeckGripTester end
 local function key(k, down)
     local c = tester().catcher
     c.scripts[down and "OnKeyDown" or "OnKeyUp"](c, k)
@@ -117,9 +117,9 @@ end
 
 -- Grips ---------------------------------------------------------------------------
 
-local function grip(g) return _G["DeckHandGrip" .. g] end
+local function grip(g) return _G["BoilerdeckGrip" .. g] end
 local function setupSlot(g, layer)
-    return _G[string.format("DeckHandGripSetupSlot%d_%d", g, layer)]
+    return _G[string.format("BoilerdeckGripSetupSlot%d_%d", g, layer)]
 end
 
 -- Run the grip's secure pre-click snippet the way the restricted
@@ -143,15 +143,15 @@ end
 
 tests["grips bind F6-F9 to secure buttons"] = function()
     boot(DEFAULT_CVARS)
-    assert(wow.bindings.F6 == "DeckHandGrip1" and wow.bindings.F7 == "DeckHandGrip2")
-    assert(wow.bindings.F8 == "DeckHandGrip3" and wow.bindings.F9 == "DeckHandGrip4")
+    assert(wow.bindings.F6 == "BoilerdeckGrip1" and wow.bindings.F7 == "BoilerdeckGrip2")
+    assert(wow.bindings.F8 == "BoilerdeckGrip3" and wow.bindings.F9 == "BoilerdeckGrip4")
     assert(grip(1).template == "SecureActionButtonTemplate")
     assert(grip(1):GetAttribute("dh-lt") == 7 and grip(1):GetAttribute("dh-rt") == 8)
 end
 
 tests["the triggers pick the layer when a grip is pressed"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     drop(1, 1, { "spell", 1, "spell", 100 })
     drop(1, 2, { "spell", 1, "spell", 200 })
     drop(1, 3, { "item", 6948 })
@@ -176,7 +176,7 @@ end
 
 tests["grip icons follow the triggers"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     drop(3, 1, { "spell", 1, "spell", 11 })
     drop(3, 2, { "spell", 1, "spell", 22 })
     assert(grip(3).icon.texture == "spell-icon-11")
@@ -187,7 +187,7 @@ end
 
 tests["setup: swap, drag off, and the grid shows icons"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     drop(2, 1, { "spell", 1, "spell", 100 })
     assert(setupSlot(2, 1).icon.texture == "spell-icon-100")
     drop(2, 1, { "macro", 3 })
@@ -202,7 +202,7 @@ end
 
 tests["grip slots can't change in combat"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     wow.combat = true
     drop(1, 1, { "spell", 1, "spell", 100 })
     assert(DeckHandCharDB.slots[1][1] == nil)
@@ -212,7 +212,7 @@ end
 tests["turning grips off removes bindings, after combat if needed"] = function()
     boot(DEFAULT_CVARS)
     wow.combat = true
-    DeckHand.Grips:SetEnabled(false)
+    Boilerdeck.Grips:SetEnabled(false)
     assert(wow.bindings.F6 ~= nil)
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
@@ -252,12 +252,12 @@ tests["grips use the crossbar's square art"] = function()
 end
 
 local function tap(frame) frame.scripts.OnClick(frame, "LeftButton") end
-local function spellButton(i) return _G["DeckHandGripSetupSpell" .. i] end
+local function spellButton(i) return _G["BoilerdeckGripSetupSpell" .. i] end
 
 tests["setup lists castable spells only"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    local spells = DeckHand.GripSetup.spells
+    Boilerdeck.GripSetup:SetShown(true)
+    local spells = Boilerdeck.GripSetup.spells
     assert(#spells == 44, "2 general + Frostbolt (one entry) + flyout portal + 40 class, got " .. #spells)
     for _, sp in ipairs(spells) do
         assert(sp.id ~= 2 and sp.id ~= 900 and sp.id ~= 901, "skipped passive/hidden/off-spec")
@@ -267,38 +267,38 @@ end
 
 tests["tap a slot, then tap a spell"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(2, 3))                         -- R4 with RT
     tap(spellButton(2))                          -- Hearth (id 3)
     assert(DeckHandCharDB.slots[2][3].id == 3)
     assert(grip(2):GetAttribute("dh-type3") == "spell" and grip(2):GetAttribute("dh-value3") == 3)
-    local sel = DeckHand.GripSetup.selected
+    local sel = Boilerdeck.GripSetup.selected
     assert(sel[1] == 2 and sel[2] == 3, "stays on the slot just set")
 end
 
 tests["clear the selected slot"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 1))
     tap(spellButton(1))
     tap(setupSlot(1, 1))
-    DeckHand.GripSetup:ClearSelected()
+    Boilerdeck.GripSetup:ClearSelected()
     assert(DeckHandCharDB.slots[1][1] == nil)
 end
 
 tests["spell list pages"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    DeckHand.GripSetup:SetPage(2)
+    Boilerdeck.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetPage(2)
     assert(spellButton(1).spell.id == 127, "page 2 starts at the 31st spell")
-    DeckHand.GripSetup:SetPage(9)
-    assert(DeckHand.GripSetup.page == 2, "clamped to the last page")
+    Boilerdeck.GripSetup:SetPage(9)
+    assert(Boilerdeck.GripSetup.page == 2, "clamped to the last page")
     assert(not spellButton(15):IsShown(), "only 14 spells on page 2")
 end
 
 tests["tapping a spell in combat changes nothing"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     wow.combat = true
     tap(spellButton(1))
     assert(DeckHandCharDB.slots[1][1] == nil)
@@ -307,7 +307,7 @@ end
 tests["the tester shows what a grip press did"] = function()
     boot(DEFAULT_CVARS)
     slash("show")
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 2))
     tap(spellButton(5))                          -- Class Spell 1 (id 101)
     wow.pad.lt = true
@@ -322,15 +322,15 @@ tests["the tester hides while the setup panel is open"] = function()
     boot(DEFAULT_CVARS)
     slash("show")
     assert(tester():IsShown())
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     assert(not tester():IsShown())
-    DeckHand.GripSetup:SetShown(false)
+    Boilerdeck.GripSetup:SetShown(false)
     assert(tester():IsShown())
 end
 
 tests["setup slots use the crossbar's square art and mark the selection"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-selected")
     assert(setupSlot(1, 2).border.atlas == "gamepad-actionbar-squareslot-border-normal")
     tap(setupSlot(3, 4))
@@ -338,11 +338,11 @@ tests["setup slots use the crossbar's square art and mark the selection"] = func
     assert(setupSlot(1, 1).border.atlas == "gamepad-actionbar-squareslot-border-normal")
 end
 
-tests["the DeckHand window has no gold focus glow"] = function()
+tests["the Boilerdeck window has no gold focus glow"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     local glow = CreateFrame("Frame")
-    local f = _G.DeckHandGripSetup
+    local f = _G.BoilerdeckGripSetup
     f.GetFocusFrameGlow = function() return glow end
     glow:Show()
     f:RefreshFocus()                                  -- what StartFocus calls
@@ -360,9 +360,9 @@ end
 
 tests["the spell list shows each spell once, at its highest rank"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     local frost
-    for _, sp in ipairs(DeckHand.GripSetup.spells) do
+    for _, sp in ipairs(Boilerdeck.GripSetup.spells) do
         if sp.name == "Frostbolt" then
             assert(not frost, "Frostbolt listed once")
             frost = sp
@@ -380,7 +380,7 @@ end
 tests["grip spells follow new ranks"] = function()
     boot(DEFAULT_CVARS)
     DeckHandCharDB.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt" } }
-    DeckHand.Grips:Refresh()
+    Boilerdeck.Grips:Refresh()
     learn(52, "Frostbolt", 3)
     assert(DeckHandCharDB.slots[1][1].id == 52, "upgraded to rank 3")
     assert(grip(1):GetAttribute("dh-value1") == 52)
@@ -388,23 +388,23 @@ end
 
 tests["a pinned rank stays put (downranking)"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 1))
     DeckHandCharDB.slots[1][1] = nil
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt" })
-    DeckHand.GripSetup:Select(1, 1)
-    DeckHand.GripSetup:TogglePinned()
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt" })
+    Boilerdeck.GripSetup:Select(1, 1)
+    Boilerdeck.GripSetup:TogglePinned()
     assert(DeckHandCharDB.slots[1][1].pinned and DeckHandCharDB.slots[1][1].id == 50)
     learn(52, "Frostbolt", 3)
     assert(DeckHandCharDB.slots[1][1].id == 50, "pinned rank 1 not upgraded")
-    DeckHand.GripSetup:TogglePinned()
+    Boilerdeck.GripSetup:TogglePinned()
     assert(DeckHandCharDB.slots[1][1].id == 52, "unpinned: back to highest")
 end
 
 tests["new ranks learned in combat apply after combat"] = function()
     boot(DEFAULT_CVARS)
     DeckHandCharDB.slots[2] = { [3] = { kind = "spell", id = 50, name = "Frostbolt" } }
-    DeckHand.Grips:Refresh()
+    Boilerdeck.Grips:Refresh()
     wow.combat = true
     learn(53, "Frostbolt", 4)
     assert(DeckHandCharDB.slots[2][3].id == 50)
@@ -415,16 +415,16 @@ end
 
 tests["the setup panel joins gamepad navigation while open"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    assert(wow.navFrames[DeckHandGripSetup], "registered with FrameControlsManager")
-    DeckHand.GripSetup:SetShown(false)
-    assert(not wow.navFrames[DeckHandGripSetup], "released on close")
+    Boilerdeck.GripSetup:SetShown(true)
+    assert(wow.navFrames[BoilerdeckGripSetup], "registered with FrameControlsManager")
+    Boilerdeck.GripSetup:SetShown(false)
+    assert(not wow.navFrames[BoilerdeckGripSetup], "released on close")
 end
 
 tests["grip spells are per character"] = function()
     -- Character A sets L4.
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
     local account, charA = DeckHandDB, DeckHandCharDB
     assert(account.grips.slots == nil, "nothing account-wide")
     -- Character B logs in with the same account data and no character data.
@@ -446,13 +446,13 @@ tests["account-wide grips from v0.3.3 move to the first character"] = function()
 end
 
 local function castEvent(event, spellID)
-    local f = DeckHand.CastAnim.eventFrame
+    local f = Boilerdeck.CastAnim.eventFrame
     f.scripts.OnEvent(f, event, "player", "cast-guid", spellID)
 end
 
 tests["grips play the crossbar's cast animation"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     local anim = grip(1).castAnim
     assert(anim and anim.template == "ActionButtonCastingAnimFrameTemplate")
     wow.cast = { 1000, 3500 }
@@ -468,7 +468,7 @@ end
 
 tests["cast animation follows other ranks of the same spell"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(2, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(2, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     wow.cast = { 0, 1000 }
     castEvent("UNIT_SPELLCAST_START", 50)       -- rank 1 cast from elsewhere
     assert(grip(2).castAnim:IsShown())
@@ -476,7 +476,7 @@ end
 
 tests["channels drain from the right; interrupts stop without a burst"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(3, 1, { kind = "spell", id = 3, name = "Hearth" })
+    Boilerdeck.Grips:SetAction(3, 1, { kind = "spell", id = 3, name = "Hearth" })
     local anim = grip(3).castAnim
     wow.cast = { 0, 4000, channel = true }
     castEvent("UNIT_SPELLCAST_CHANNEL_START", 3)
@@ -490,7 +490,7 @@ end
 
 tests["secret cast times fall back to the spell's cast time"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     UnitCastingInfo = function() error("secret value") end
     castEvent("UNIT_SPELLCAST_START", 51)
     assert(grip(1).castAnim.Fill.CastingAnim.CastFillTranslation.duration == 1.5)
@@ -504,27 +504,28 @@ local function findSpell(name)
 end
 local function rankButton(rank)
     for i = 1, 16 do
-        local b = _G["DeckHandGripRankPickerButton" .. i]
+        local b = _G["BoilerdeckGripRankPickerButton" .. i]
         if b and b:IsShown() and b.rankText.text == rank then return b end
     end
 end
 
 tests["spells with several ranks pop out their ranks, highest first"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 1))
     tap(findSpell("Frostbolt"))
-    assert(DeckHandGripRankPicker:IsShown(), "flyout open")
-    assert(DeckHandGripRankPickerButton1.rankText.text == 2 and DeckHandGripRankPickerButton2.rankText.text == 1)
+    assert(BoilerdeckGripRankPicker:IsShown(), "flyout open")
+    assert(BoilerdeckGripRankPickerButton1.rankText.text == 2 and BoilerdeckGripRankPickerButton2.rankText.text == 1)
     assert(DeckHandCharDB.slots[1][1] == nil, "nothing assigned yet")
     -- each rank has a tooltip saying which rank it is
-    DeckHandGripRankPickerButton2.scripts.OnEnter(DeckHandGripRankPickerButton2)
+    BoilerdeckGripRankPickerButton2.scripts.OnEnter(BoilerdeckGripRankPickerButton2)
     assert(wow.tooltip.spell == 50 and wow.tooltip.lines[1]:find("Rank 1 - pinned", 1, true))
     tap(rankButton(1))
     local a = DeckHandCharDB.slots[1][1]
     assert(a.id == 50 and a.pinned and a.rank == 1, "rank 1, pinned")
-    assert(not DeckHandGripRankPicker:IsShown(), "flyout closes")
-    assert(DeckHandGripSetup.selectedText.text:find("Rank 1) - pinned", 1, true), DeckHandGripSetup.selectedText.text)
+    assert(not BoilerdeckGripRankPicker:IsShown(), "flyout closes")
+    local selected = BoilerdeckGripSetup.selectedText.text
+    assert(selected:find("Rank 1) - pinned", 1, true), selected)
     -- a pinned lower rank survives learning a new rank
     local items = wow.spellbook[1].items
     items[#items + 1] = { 52, "Frostbolt", rank = 3 }
@@ -534,28 +535,28 @@ end
 
 tests["the rank row takes gamepad focus, and gives it back"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(findSpell("Frostbolt"))
-    assert(wow.navFrames[DeckHandGripRankPicker] == "popup", "row is a gamepad popup")
+    assert(wow.navFrames[BoilerdeckGripRankPicker] == "popup", "row is a gamepad popup")
     tap(rankButton(1))
-    assert(wow.navFrames[DeckHandGripRankPicker] == nil, "focus handed back")
-    assert(wow.navFrames[DeckHandGripSetup], "setup still navigable")
+    assert(wow.navFrames[BoilerdeckGripRankPicker] == nil, "focus handed back")
+    assert(wow.navFrames[BoilerdeckGripSetup], "setup still navigable")
 end
 
 tests["tapping the spell again closes its ranks"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(findSpell("Frostbolt"))
     tap(findSpell("Frostbolt"))
-    assert(not DeckHandGripRankPicker:IsShown())
+    assert(not BoilerdeckGripRankPicker:IsShown())
 end
 
 tests["picking the highest rank follows new ranks"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(2, 1))
     tap(findSpell("Frostbolt"))
-    DeckHandGripRankPickerButton1.scripts.OnEnter(DeckHandGripRankPickerButton1)
+    BoilerdeckGripRankPickerButton1.scripts.OnEnter(BoilerdeckGripRankPickerButton1)
     assert(wow.tooltip.lines[1]:find("follows new ranks", 1, true))
     tap(rankButton(2))
     local a = DeckHandCharDB.slots[2][1]
@@ -567,10 +568,10 @@ tests["ranks use each spellbook slot's own spell, even when overridden"] = funct
     wow.reset()
     boot(DEFAULT_CVARS)
     wow.spellbook[1].items[1].override = 51  -- Frostbolt rank 1 reports rank 2
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 2))
-    DeckHand.GripSetup.spells = DeckHand.GripSetup:CollectSpells()
-    DeckHand.GripSetup:Refresh()
+    Boilerdeck.GripSetup.spells = Boilerdeck.GripSetup:CollectSpells()
+    Boilerdeck.GripSetup:Refresh()
     tap(findSpell("Frostbolt"))
     tap(rankButton(1))
     assert(DeckHandCharDB.slots[1][2].id == 50, tostring(DeckHandCharDB.slots[1][2].id))
@@ -580,7 +581,7 @@ tests["ranks are numbered in spellbook order when their text isn't loaded"] = fu
     boot(DEFAULT_CVARS)
     wow.ranksUnloaded = true
     wow.spellText = false
-    local spells = DeckHand.GripSetup:CollectSpells()
+    local spells = Boilerdeck.GripSetup:CollectSpells()
     for _, sp in ipairs(spells) do
         if sp.name == "Frostbolt" then
             assert(#sp.ranks == 2 and sp.ranks[1].id == 50 and sp.ranks[2].rank == 2 and sp.id == 51)
@@ -591,16 +592,16 @@ end
 
 tests["single-rank spells assign straight away"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(3, 1))
     tap(findSpell("Hearth"))
     assert(DeckHandCharDB.slots[3][1].id == 3)
-    assert(not (DeckHandGripRankPicker and DeckHandGripRankPicker:IsShown()))
+    assert(not (BoilerdeckGripRankPicker and BoilerdeckGripRankPicker:IsShown()))
 end
 
 tests["known flyout spells are listed, unknown ones aren't"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     assert(findSpell("Portal: Home"), "known portal listed")
     assert(not findSpell("Portal: Far"), "unknown portal hidden")
     assert(not findSpell("Portals"), "the flyout itself isn't a spell")
@@ -622,7 +623,7 @@ end
 tests["blocked actions are reported with the function name"] = function()
     boot(DEFAULT_CVARS)
     wow.combat = true
-    wow.fire("ADDON_ACTION_FORBIDDEN", "DeckHand", "SomeProtectedThing()")
+    wow.fire("ADDON_ACTION_FORBIDDEN", "Boilerdeck", "SomeProtectedThing()")
     wow.fire("ADDON_ACTION_BLOCKED", "OtherAddon", "Nope()")
     assert(#DeckHandDB.blocked == 1)
     assert(DeckHandDB.blocked[1].func == "SomeProtectedThing()" and DeckHandDB.blocked[1].combat)
@@ -632,9 +633,9 @@ end
 tests["cast animation is anchored to itself, not the secure grip button"] = function()
     boot(DEFAULT_CVARS)
     local anim = grip(1).castAnim
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     wow.cast = { 0, 1000 }
-    local f = DeckHand.CastAnim.eventFrame
+    local f = Boilerdeck.CastAnim.eventFrame
     f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
     local regions = { anim.Fill.InnerGlowTexture, anim.Fill.CastFill, anim.Fill.FillMask, anim.EndBurst.EndMask }
     for _, region in ipairs(regions) do
@@ -644,12 +645,12 @@ tests["cast animation is anchored to itself, not the secure grip button"] = func
     end
 end
 
-tests["the cast animation finishes with DeckHand's own handlers"] = function()
+tests["the cast animation finishes with Boilerdeck's own handlers"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     local anim = grip(1).castAnim
     wow.cast = { 0, 1000 }
-    local f = DeckHand.CastAnim.eventFrame
+    local f = Boilerdeck.CastAnim.eventFrame
     f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
     anim.Fill.CastingAnim:Finish()          -- the fill runs out on its own
     assert(anim.EndBurst:IsShown() and anim.EndBurst.FinishCastAnim:IsPlaying())
@@ -659,8 +660,8 @@ end
 
 tests["grips show a tooltip for the layer you hold"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
-    DeckHand.Grips:SetAction(1, 3, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    Boilerdeck.Grips:SetAction(1, 3, { kind = "spell", id = 51, name = "Frostbolt" })
     grip(1).hooks.OnEnter(grip(1))
     assert(wow.tooltip.shown and wow.tooltip.spell == 3)
     wow.pad.rt = true
@@ -672,10 +673,10 @@ end
 
 tests["the cast animation stays with the layer it was cast from"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
-    DeckHand.Grips:SetAction(1, 2, { kind = "spell", id = 3, name = "Hearth" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 2, { kind = "spell", id = 3, name = "Hearth" })
     wow.cast = { 0, 1000 }
-    local f = DeckHand.CastAnim.eventFrame
+    local f = Boilerdeck.CastAnim.eventFrame
     f.scripts.OnEvent(f, "UNIT_SPELLCAST_START", "player", "g", 51)
     local anim = grip(1).castAnim
     assert(anim:IsShown() and anim.alpha == 1)
@@ -687,8 +688,8 @@ end
 
 tests["grips show the cooldown of the layer you hold"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
-    DeckHand.Grips:SetAction(1, 3, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    Boilerdeck.Grips:SetAction(1, 3, { kind = "spell", id = 51, name = "Frostbolt" })
     local hearthCD = { "duration-object" }
     wow.cooldowns[3] = hearthCD
     wow.fire("SPELL_UPDATE_COOLDOWN")
@@ -703,7 +704,7 @@ end
 
 tests["macro slots follow their macro when indexes shift"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     wow.macros[5] = "Burst"
     drop(1, 1, { "macro", 5 })
     assert(DeckHandCharDB.slots[1][1].name == "Burst")
@@ -725,21 +726,21 @@ end
 
 tests["grip setup closes when combat starts, and won't open in combat"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     wow.fire("PLAYER_REGEN_DISABLED")
-    assert(not DeckHand.GripSetup:IsShown())
-    assert(not wow.navFrames[DeckHandGripSetup], "gamepad focus handed back")
+    assert(not Boilerdeck.GripSetup:IsShown())
+    assert(not wow.navFrames[BoilerdeckGripSetup], "gamepad focus handed back")
     wow.combat = true
-    DeckHand.GripSetup:SetShown(true)
-    assert(not DeckHand.GripSetup:IsShown())
+    Boilerdeck.GripSetup:SetShown(true)
+    assert(not Boilerdeck.GripSetup:IsShown())
 end
 
 tests["logging in during combat builds the grips after combat"] = function()
     boot(DEFAULT_CVARS, nil, nil, true)
-    assert(DeckHand.Grips.buttons == nil, "nothing secure built in combat")
+    assert(Boilerdeck.Grips.buttons == nil, "nothing secure built in combat")
     wow.combat = false
     wow.fire("PLAYER_REGEN_ENABLED")
-    assert(DeckHand.Grips.buttons and grip(1), "built after combat")
+    assert(Boilerdeck.Grips.buttons and grip(1), "built after combat")
 end
 
 local function chooseCategory(which)
@@ -748,7 +749,7 @@ local function chooseCategory(which)
     local root = { CreateRadio = function(_, label, isSel, setSel, data)
         radios[data] = { label = label, isSel = isSel, setSel = setSel }
     end }
-    DeckHandGripSetupCategory.menuGen(DeckHandGripSetupCategory, root)
+    BoilerdeckGripSetupCategory.menuGen(BoilerdeckGripSetupCategory, root)
     assert(radios.spell and radios.macro and radios.item, "three categories")
     radios[which].setSel(which)
     assert(radios[which].isSel(which))
@@ -757,14 +758,14 @@ end
 tests["the dropdown switches the list to macros and bag items"] = function()
     boot(DEFAULT_CVARS)
     wow.macros[2] = "Burst"
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 2))
     chooseCategory("macro")
     assert(spellButton(2).spell.kind == "macro" and spellButton(2).spell.name == "Burst")
     tap(spellButton(2))
     local a = DeckHandCharDB.slots[1][2]
     assert(a.kind == "macro" and a.id == 2 and a.name == "Burst")
-    assert(not DeckHandGripSetup.pin:IsShown(), "no rank pinning for macros")
+    assert(not BoilerdeckGripSetup.pin:IsShown(), "no rank pinning for macros")
     chooseCategory("item")
     local names = {}
     for i = 1, 3 do local b = spellButton(i); if b:IsShown() then names[#names + 1] = b.spell.id end end
@@ -775,7 +776,7 @@ end
 
 tests["a bound potion stays when you run out, showing 0 and dimmed"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(2, 1))
     chooseCategory("item")
     local potion
@@ -791,7 +792,7 @@ tests["a bound potion stays when you run out, showing 0 and dimmed"] = function(
     assert(grip(2).count.text == "0", "shows 0")
     assert(grip(2).icon.vertex[1] == 0.4, "dimmed")
     assert(grip(2).icon:IsShown(), "icon stays")
-    assert(DeckHand.Grips.IconFor(DeckHandCharDB.slots[2][1]) == "bag-icon-118", "saved icon when uncached")
+    assert(Boilerdeck.Grips.IconFor(DeckHandCharDB.slots[2][1]) == "bag-icon-118", "saved icon when uncached")
     -- tooltip for the item
     grip(2).hooks.OnEnter(grip(2))
     assert(wow.tooltip.item == 118)
@@ -799,7 +800,7 @@ end
 
 tests["spells you lack the mana for turn blue"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     wow.oom = 51
     wow.fire("SPELL_UPDATE_USABLE")
     local v = grip(1).icon.vertex
@@ -809,14 +810,14 @@ end
 
 tests["macro tooltips show the macro text"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "macro", id = 3, name = "macro3" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "macro", id = 3, name = "macro3" })
     grip(1).hooks.OnEnter(grip(1))
     assert(wow.tooltip.text == "macro3" and wow.tooltip.lines[1] == "/cast macro3")
 end
 
 tests["grip badges brighten in range and grey out of range, like the crossbar's"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
     local badge = grip(1).badge
     assert(badge.text.color[1] == 0.55 and badge.rim.desaturated, "no target: greyed")
     wow.range = { [51] = true }
@@ -835,7 +836,7 @@ end
 tests["a grip whose macro was deleted stays bound but does nothing"] = function()
     boot(DEFAULT_CVARS)
     wow.macroData[6] = { "Burst", 77, "/cast Fireball" }
-    DeckHand.Grips:SetAction(1, 1, { kind = "macro", id = 6, name = "Burst", icon = 77 })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "macro", id = 6, name = "Burst", icon = 77 })
     assert(grip(1):GetAttribute("dh-type1") == "macro")
     wow.macroData[6] = { "Something", 1, "/sit" }
     wow.fire("UPDATE_MACROS")
@@ -850,8 +851,8 @@ end
 
 tests["no Blizzard dropdown menus (they taint the crossbar in gamepad mode)"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    tap(_G.DeckHandGripSetupCategory)
+    Boilerdeck.GripSetup:SetShown(true)
+    tap(_G.BoilerdeckGripSetupCategory)
     for _, f in ipairs(wow.frames) do
         assert(f.kind ~= "DropdownButton", "a Blizzard DropdownButton was created")
     end
@@ -859,34 +860,34 @@ end
 
 tests["B closes lists and pop-ups through the navigation close handler"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    tap(_G.DeckHandGripSetupCategory)
-    local list = _G.DeckHandChoiceList
+    Boilerdeck.GripSetup:SetShown(true)
+    tap(_G.BoilerdeckGripSetupCategory)
+    local list = _G.BoilerdeckChoiceList
     assert(list:IsShown() and wow.navFrames[list] == "popup", "the list takes gamepad focus")
     assert(list.SmartNavigationCloseHandler(list) == true and not list:IsShown())
     assert(wow.navFrames[list] == nil, "and hands it back")
-    assert(_G.DeckHandChoiceListClose == nil, "no close button for the D-pad to land on")
+    assert(_G.BoilerdeckChoiceListClose == nil, "no close button for the D-pad to land on")
 end
 
-tests["the DeckHand window is one gamepad window, released on close"] = function()
+tests["the Boilerdeck window is one gamepad window, released on close"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    assert(wow.navFrames[DeckHandGripSetup] and wow.navFocus == DeckHandGripSetup)
-    DeckHand.GripSetup:SetShown(false)
-    assert(not wow.navFrames[DeckHandGripSetup])
+    Boilerdeck.GripSetup:SetShown(true)
+    assert(wow.navFrames[BoilerdeckGripSetup] and wow.navFocus == BoilerdeckGripSetup)
+    Boilerdeck.GripSetup:SetShown(false)
+    assert(not wow.navFrames[BoilerdeckGripSetup])
 end
 
 tests["the poll idles while the grips are off, and range needs a target"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
-    DeckHand.Grips:SetAction(1, 2, { kind = "spell", id = 51, name = "Frostbolt" })
-    DeckHand.Grips:SetEnabled(false)
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 3, name = "Hearth" })
+    Boilerdeck.Grips:SetAction(1, 2, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetEnabled(false)
     wow.pad.lt = true
     wow.tick(0.1)
     assert(grip(1).icon.texture == "spell-icon-3", "no updates while off")
-    DeckHand.Grips:SetEnabled(true)
+    Boilerdeck.Grips:SetEnabled(true)
     wow.pad.lt = false
-    assert(DeckHand.Grips:InRange({ kind = "spell", id = 51 }) == nil, "no target: nothing to check")
+    assert(Boilerdeck.Grips:InRange({ kind = "spell", id = 51 }) == nil, "no target: nothing to check")
 end
 
 tests["grips look pressed while held, using the crossbar's border swap"] = function()
@@ -906,7 +907,7 @@ end
 
 tests["grips follow spell overrides, like Stealth turning into its cancel"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
     assert(grip(1):GetAttribute("dh-value1") == 1784)
     wow.overrides[1784] = 1785                         -- stealthed: the game overrides it
     wow.fire("UPDATE_SHAPESHIFT_FORM")
@@ -924,8 +925,8 @@ end
 tests["pressing Stealth again while stealthed cancels it"] = function()
     boot(DEFAULT_CVARS)
     casts = {}
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
-    DeckHand.Grips:SetAction(2, 1, { kind = "spell", id = 5171, name = "Slice and Dice" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
+    Boilerdeck.Grips:SetAction(2, 1, { kind = "spell", id = 5171, name = "Slice and Dice" })
     wow.auras[5171] = true                              -- already up before stealth
     wow.fire("UNIT_AURA", "player")
     press(1)
@@ -949,7 +950,7 @@ end
 tests["learning a stealth spell doesn't redo the key bindings mid-press"] = function()
     boot(DEFAULT_CVARS)
     casts = {}
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 1784, name = "Stealth" })
     wow.fire("UNIT_AURA", "player")
     local bindings = wow.bindings
     wow.stealthed, wow.auras[1784] = true, true
@@ -963,12 +964,12 @@ tests["a stealth spell keeps cancelling after a new rank or a pin"] = function()
     boot(DEFAULT_CVARS)
     casts = {}
     DeckHandCharDB.slots[1] = { [1] = { kind = "spell", id = 51, name = "Frostbolt", stealth = true } }
-    DeckHand.Grips:Refresh()
+    Boilerdeck.Grips:Refresh()
     learn(52, "Frostbolt", 3)                           -- stands in for Stealth (Rank 2)
     assert(DeckHandCharDB.slots[1][1].id == 52 and DeckHandCharDB.slots[1][1].stealth, "kept on upgrade")
-    DeckHand.GripSetup:SetShown(true)
+    Boilerdeck.GripSetup:SetShown(true)
     tap(setupSlot(1, 1))
-    DeckHand.GripSetup:TogglePinned()
+    Boilerdeck.GripSetup:TogglePinned()
     assert(DeckHandCharDB.slots[1][1].pinned and DeckHandCharDB.slots[1][1].stealth, "kept on pin")
     wow.stealthed = true
     press(1)
@@ -977,7 +978,7 @@ end
 
 tests["a pinned rank isn't overridden into another rank"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt", pinned = true })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 50, name = "Frostbolt", pinned = true })
     wow.overrides[50] = 51                              -- the game points rank 1 at rank 2
     wow.fire("UPDATE_SHAPESHIFT_FORM")
     assert(grip(1):GetAttribute("dh-value1") == 50)
@@ -985,8 +986,8 @@ end
 
 tests["grips show active, equipped, proc glow and charges like action buttons"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
-    DeckHand.Grips:SetAction(2, 1, { kind = "item", id = 6948, name = "Hearthstone" })
+    Boilerdeck.Grips:SetAction(1, 1, { kind = "spell", id = 51, name = "Frostbolt" })
+    Boilerdeck.Grips:SetAction(2, 1, { kind = "item", id = 6948, name = "Hearthstone" })
     wow.current[51], wow.procs[51], wow.charges[51] = true, true, { currentCharges = 2, maxCharges = 3 }
     wow.equipped[6948] = true
     wow.fire("ACTIONBAR_UPDATE_STATE")
@@ -1001,40 +1002,86 @@ end
 
 tests["the macro editor has moved to Knotwork"] = function()
     boot(DEFAULT_CVARS)
-    DeckHand.GripSetup:SetShown(true)
-    assert(DeckHand.MacroEditor == nil and DeckHand.MacroModel == nil)
-    assert(_G.DeckHandGripSetupTab1 == nil and _G.DeckHandGripSetupTab2 == nil, "no tabs")
-    assert(_G.DeckHandGripsPane:IsShown())
+    Boilerdeck.GripSetup:SetShown(true)
+    assert(Boilerdeck.MacroEditor == nil and Boilerdeck.MacroModel == nil)
+    assert(_G.BoilerdeckGripSetupTab1 == nil and _G.BoilerdeckGripSetupTab2 == nil, "no tabs")
+    assert(_G.BoilerdeckGripsPane:IsShown())
     slash("macros")                                     -- not a command any more: shows help
-    assert(wow.output[#wow.output]:find("/dh reset", 1, true))
+    assert(wow.output[#wow.output]:find("/bd reset", 1, true))
 end
 
-tests["/dh setup toggles the grid"] = function()
+-- The rename (DeckHand -> Boilerdeck) -------------------------------------------
+
+-- addons: other add-ons at file load; later: ones that load after Boilerdeck.
+local function bootWith(addons, later)
+    wow.reset()
+    wow.install(_G)
+    for name, a in pairs(addons) do wow.addons[name] = a end
+    _G.DeckHandDB, _G.DeckHandCharDB, _G.Boilerdeck = nil, nil, nil
+    _G.SLASH_BOILERDECK1, _G.SLASH_BOILERDECK2, _G.SlashCmdList.BOILERDECK = nil, nil, nil
+    for g = 1, 4 do _G["BoilerdeckGrip" .. g] = nil end
+    _G.BoilerdeckGripHeader = nil
+    local ns = {}
+    for _, file in ipairs(tocFiles()) do
+        assert(loadfile(ADDON_DIR .. file))("Boilerdeck", ns)
+    end
+    wow.fire("ADDON_LOADED", "Boilerdeck")
+    for name, a in pairs(later or {}) do wow.addons[name] = a end
+    wow.fire("PLAYER_LOGIN")
+    return ns
+end
+
+local OLD = { loaded = true, author = "sajense" }
+
+tests["with the old DeckHand folder loading after it, Boilerdeck steps aside"] = function()
+    local ns = bootWith({}, { DeckHand = OLD })        -- B loads before D
+    assert(ns.dormant, "dormant")
+    assert(_G.BoilerdeckGrip1 == nil and _G.BoilerdeckGripHeader == nil, "no second set of grips")
+    assert(wow.disabledAddOns[1][1] == "DeckHand" and wow.disabledAddOns[1][2] == UnitGUID("player"),
+        "old folder turned off for this character, so the others can still hand over")
+    assert(wow.output[#wow.output]:find("/reload", 1, true))
+    _G.SlashCmdList.BOILERDECK("setup")                  -- /bd just repeats the handover note
+    assert(wow.output[#wow.output]:find("/reload", 1, true))
+    wow.fire("BAG_UPDATE_DELAYED")                      -- events are ignored while dormant
+end
+
+tests["with the old DeckHand folder loaded first, Boilerdeck steps aside"] = function()
+    local ns = bootWith({ DeckHand = OLD })
+    assert(ns.dormant and _G.BoilerdeckGrip1 == nil and #wow.disabledAddOns == 1)
+end
+
+tests["the card battler Deckhand is left alone"] = function()
+    local ns = bootWith({}, { DeckHand = { loaded = true, author = "Spungus" } })
+    assert(not ns.dormant and #wow.disabledAddOns == 0)
+    assert(_G.BoilerdeckGrip1 and _G.SlashCmdList.BOILERDECK)
+end
+
+tests["/bd setup toggles the grid"] = function()
     boot(DEFAULT_CVARS)
     slash("setup")
-    assert(DeckHandGripSetup:IsShown())
+    assert(BoilerdeckGripSetup:IsShown())
     slash("setup")
-    assert(not DeckHandGripSetup:IsShown())
+    assert(not BoilerdeckGripSetup:IsShown())
 end
 
 -- Settings page ---------------------------------------------------------------
 
 local function setting(name)
-    local s = wow.settings["DECKHAND_" .. name]
-    assert(s, "missing setting DECKHAND_" .. name)
+    local s = wow.settings["BOILERDECK_" .. name]
+    assert(s, "missing setting BOILERDECK_" .. name)
     return s
 end
 
 tests["settings page is registered under AddOns"] = function()
     boot(DEFAULT_CVARS)
-    assert(wow.addonCategory and wow.addonCategory.name == "DeckHand")
+    assert(wow.addonCategory and wow.addonCategory.name == "Boilerdeck")
     for _, name in ipairs({ "GRIPS_ENABLED", "GRIPS_SETUP", "GRIPS_GAP", "GRIPS_HEIGHT",
                             "GRIPS_SCALE", "TESTER_SHOWN", "TESTER_LOCKED" }) do
         assert(setting(name).kind, name .. " has no control")
     end
     assert(#wow.buttons == 1)
     assert(#wow.addonCategories == 1, "the macro editor moved to Knotwork")
-    assert(wow.settings.DECKHAND_MACROS_SHOWN == nil)
+    assert(wow.settings.BOILERDECK_MACROS_SHOWN == nil)
 end
 
 tests["settings control the grips"] = function()
@@ -1061,7 +1108,7 @@ tests["settings control the tester"] = function()
     assert(DeckHandDB.tester.point[1] == "TOP")
 end
 
-tests["/dh opens the settings page, but not in combat"] = function()
+tests["/bd opens the settings page, but not in combat"] = function()
     boot(DEFAULT_CVARS)
     slash("")
     assert(wow.opened == 42)

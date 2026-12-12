@@ -1,4 +1,4 @@
--- DeckHand: grip setup panel.
+-- Boilerdeck: grip setup panel.
 --
 -- Left: a 4 x 4 grid of grip slots (L4/R4/L5/R5 x alone/LT/RT/LT+RT).
 -- Right: your spells, macros or bag items (picked with a dropdown). Tap a
@@ -283,14 +283,14 @@ function S:Build()
     local G = DH.Grips
     local gridW = LABEL_W + G.NUM_LAYERS * (SLOT + GAP)
     local listW = LIST_COLS * (LIST_ICON + 4)
-    local f = CreateFrame("Frame", "DeckHandGripSetup", UIParent, "ButtonFrameTemplate")
+    local f = CreateFrame("Frame", "BoilerdeckGripSetup", UIParent, "ButtonFrameTemplate")
     f:SetSize(gridW + listW + 64, math.max(HEADER_H + LIST_ROWS * (LIST_ICON + 4) + 120, 500))
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
     f:Hide()
     if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
-    if f.SetTitle then f:SetTitle("DeckHand") end
+    if f.SetTitle then f:SetTitle("Boilerdeck") end
     -- No gold focus glow around the window (ButtonFrameTemplate shows one
     -- while the gamepad is on it); only the window's own glow is touched.
     f.RefreshFocus = function(frame)
@@ -306,7 +306,7 @@ function S:Build()
         S:OnClosed()
     end)
 
-    local pane = CreateFrame("Frame", "DeckHandGripsPane", f)
+    local pane = CreateFrame("Frame", "BoilerdeckGripsPane", f)
     pane:SetAllPoints()
     f.gripsPane = pane
 
@@ -336,7 +336,7 @@ function S:Build()
         label:SetPoint("TOPLEFT", 16, y - SLOT / 2 + 6)
         label:SetText(grip.label)
         for layer = 1, G.NUM_LAYERS do
-            local slot = CreateFrame("Button", string.format("DeckHandGripSetupSlot%d_%d", g, layer), pane)
+            local slot = CreateFrame("Button", string.format("BoilerdeckGripSetupSlot%d_%d", g, layer), pane)
             styleSlot(slot, SLOT)
             slot:SetPoint("TOPLEFT", LABEL_W + 16 + (layer - 1) * (SLOT + GAP), y)
             slot.grip, slot.layer = g, layer
@@ -369,7 +369,7 @@ function S:Build()
     -- A chooser that looks like Blizzard's dropdown (see Choice.lua).
     -- Top row: category, then the page arrows, so the D-pad reaches one of
     -- them going up from any column (it only moves within 45 degrees).
-    f.category = DH.Choice.Create(pane, "DeckHandGripSetupCategory", 116, function(_, root)
+    f.category = DH.Choice.Create(pane, "BoilerdeckGripSetupCategory", 116, function(_, root)
         for _, c in ipairs(S.CATEGORIES) do
             root:CreateRadio(c.label,
                 function(key) return S.category == key end,
@@ -384,7 +384,7 @@ function S:Build()
     f.list = {}
     for i = 1, LIST_COLS * LIST_ROWS do
         local col, row = (i - 1) % LIST_COLS, math.floor((i - 1) / LIST_COLS)
-        local b = CreateFrame("Button", "DeckHandGripSetupSpell" .. i, pane)
+        local b = CreateFrame("Button", "BoilerdeckGripSetupSpell" .. i, pane)
         styleSlot(b, LIST_ICON)
         b:SetPoint("TOPLEFT", listLeft + col * (LIST_ICON + 4), listTop - row * (LIST_ICON + 4))
         b:SetScript("OnClick", function(btn)
@@ -433,7 +433,7 @@ local FLYOUT_ICON = 34
 
 function S:BuildRankPicker()
     local f = self.frame
-    local p = CreateFrame("Frame", "DeckHandGripRankPicker", f)
+    local p = CreateFrame("Frame", "BoilerdeckGripRankPicker", f)
     p:SetFrameStrata("FULLSCREEN_DIALOG")
     p:EnableMouse(true)
     p:Hide()
@@ -447,7 +447,7 @@ function S:BuildRankPicker()
     end
     p.buttons = {}
     for i = 1, MAX_RANKS do
-        local b = CreateFrame("Button", "DeckHandGripRankPickerButton" .. i, p)
+        local b = CreateFrame("Button", "BoilerdeckGripRankPickerButton" .. i, p)
         styleSlot(b, FLYOUT_ICON)
         b:SetPoint("LEFT", 6 + (i - 1) * (FLYOUT_ICON + 4), 0)
         b.rankText = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")

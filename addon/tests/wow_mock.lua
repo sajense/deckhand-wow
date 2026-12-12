@@ -1,6 +1,6 @@
--- Minimal stand-in for the WoW client API, enough to load DeckHand outside
+-- Minimal stand-in for the WoW client API, enough to load Boilerdeck outside
 -- the game and drive it with events. Not a full emulator: it only covers
--- what DeckHand calls.
+-- what Boilerdeck calls.
 
 local M = {}
 
@@ -201,13 +201,23 @@ function M.install(env)
         end,
     }
 
+    -- Other add-ons: M.addons[name] = { loaded = true, author = "..." }.
+    M.addons, M.disabledAddOns = {}, {}
+    env.UnitGUID = function(unit) return unit == "player" and "Player-1-0000ABCD" or nil end
     env.C_AddOns = {
-        GetAddOnMetadata = function(_, field)
+        GetAddOnMetadata = function(name, field)
+            if M.addons[name] then return field == "Author" and M.addons[name].author or nil end
             if field == "Version" then return "test" end
         end,
+        IsAddOnLoaded = function(name)
+            local a = M.addons[name]
+            local loaded = a ~= nil and a.loaded == true
+            return loaded, loaded
+        end,
+        DisableAddOn = function(name, character) M.disabledAddOns[#M.disabledAddOns + 1] = { name, character } end,
     }
 
-    -- Settings panel (Blizzard_Settings_Shared), reduced to what DeckHand uses.
+    -- Settings panel (Blizzard_Settings_Shared), reduced to what Boilerdeck uses.
     M.settings = {}          -- variable -> { name, default, get, set, options, kind }
     M.notified = {}
     M.opened = nil
@@ -224,7 +234,7 @@ function M.install(env)
     env.Settings = {
         VarType = { Boolean = "boolean", String = "string", Number = "number" },
         RegisterVerticalLayoutCategory = function(name)
-            return { name = name, GetID = function() return name == "DeckHand" and 42 or name end }
+            return { name = name, GetID = function() return name == "Boilerdeck" and 42 or name end }
         end,
         RegisterAddOnCategory = function(cat)
             M.addonCategory = M.addonCategory or cat

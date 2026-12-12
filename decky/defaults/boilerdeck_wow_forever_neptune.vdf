@@ -2,8 +2,8 @@
 {
 	"version"		"3"
 	"revision"		"1"
-	"title"		"DeckHand: WoW Forever (back grips F6-F9)"
-	"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 (L4, R4, L5, R5) for the DeckHand add-on."
+	"title"		"Boilerdeck: WoW Forever (back grips F6-F9)"
+	"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 (L4, R4, L5, R5) for the Boilerdeck add-on."
 	"creator"		""
 	"progenitor"		""
 	"url"		""
@@ -26,8 +26,8 @@
 	{
 		"english"
 		{
-			"title"		"DeckHand: WoW Forever (back grips F6-F9)"
-			"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 (L4, R4, L5, R5) for the DeckHand add-on."
+			"title"		"Boilerdeck: WoW Forever (back grips F6-F9)"
+			"description"		"Gamepad for WoW Forever's gamepad UI. Back grips send F6-F9 (L4, R4, L5, R5) for the Boilerdeck add-on."
 		}
 	}
 	"group"
@@ -470,7 +470,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F6, DeckHand F6, , "
+							"binding"		"key_press F6, Boilerdeck F6, , "
 						}
 					}
 				}
@@ -486,7 +486,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F7, DeckHand F7, , "
+							"binding"		"key_press F7, Boilerdeck F7, , "
 						}
 					}
 				}
@@ -502,7 +502,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F8, DeckHand F8, , "
+							"binding"		"key_press F8, Boilerdeck F8, , "
 						}
 					}
 				}
@@ -518,7 +518,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press F9, DeckHand F9, , "
+							"binding"		"key_press F9, Boilerdeck F9, , "
 						}
 					}
 				}

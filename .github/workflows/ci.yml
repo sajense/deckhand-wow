@@ -40,7 +40,7 @@ jobs:
           cd wus
           git sparse-checkout set --no-cone \
             'Interface/AddOns/**/*.lua' 'Interface/AddOns/**/*.xml'
-      - name: Check DeckHand's API use
+      - name: Check Boilerdeck's API use
         run: |
           python3 tools/check_api.py wus/Interface/AddOns/Blizzard_APIDocumentationGenerated \
             --ui-dir wus/Interface/AddOns --flavor ${{ matrix.flavor }} \
@@ -58,7 +58,7 @@ jobs:
       - name: Steam Input template is up to date
         run: |
           python3 tools/make_steam_template.py /tmp/template.vdf
-          diff -u decky/defaults/deckhand_wow_forever_neptune.vdf /tmp/template.vdf
+          diff -u decky/defaults/boilerdeck_wow_forever_neptune.vdf /tmp/template.vdf
       - name: Tests
         working-directory: decky
         run: python -m pytest -v tests

@@ -1,15 +1,15 @@
--- DeckHand: slash commands (/deckhand or /dh). Everything here is also on
+-- Boilerdeck: slash commands (/boilerdeck or /bd). Everything here is also on
 -- the settings page, so the keyboard is never required.
 
 local _, DH = ...
 
 local function showHelp()
     DH:Print("commands:")
-    print("  /dh - open DeckHand settings (also under Options > AddOns)")
-    print("  /dh setup - show or hide the DeckHand window")
-    print("  /dh show | hide - toggle the grip tester")
-    print("  /dh lock | unlock - lock or move the grip tester")
-    print("  /dh reset - move the grip tester back to default")
+    print("  /bd - open Boilerdeck settings (also under Options > AddOns)")
+    print("  /bd setup - show or hide the Boilerdeck window")
+    print("  /bd show | hide - toggle the grip tester")
+    print("  /bd lock | unlock - lock or move the grip tester")
+    print("  /bd reset - move the grip tester back to default")
 end
 
 local function refreshOptions()
@@ -29,7 +29,7 @@ commands.help = showHelp
 
 commands.options = function()
     if not DH.Options:Open() then
-        DH:Print("open Options > AddOns > DeckHand (not available in combat)")
+        DH:Print("open Options > AddOns > Boilerdeck (not available in combat)")
     end
 end
 commands.config = commands.options
@@ -49,9 +49,10 @@ commands.reset = function()
     DH:Print("grip tester position reset")
 end
 
-SLASH_DECKHAND1 = "/deckhand"
-SLASH_DECKHAND2 = "/dh"
-SlashCmdList.DECKHAND = function(msg)
+SLASH_BOILERDECK1 = "/boilerdeck"
+SLASH_BOILERDECK2 = "/bd"
+SlashCmdList.BOILERDECK = function(msg)
+    if DH.dormant then return DH:HandoverMessage() end
     local cmd = (msg or ""):match("^%s*(%S*)")
     cmd = (cmd or ""):lower()
     if cmd == "" then cmd = "options" end
