@@ -555,6 +555,47 @@ tests["ranks use each spellbook slot's own spell, even when overridden"] = funct
     assert(DeckHandCharDB.slots[1][2].id == 50, tostring(DeckHandCharDB.slots[1][2].id))
 end
 
+tests["ranks that share one base spell each get their own button"] = function()
+    -- Several ranks can report the same actionID (the base spell); only
+    -- spellID tells them apart. Every rank still pops out.
+    wow.reset()
+    boot(DEFAULT_CVARS)
+    local items = wow.spellbook[1].items
+    items[5].action = 50                     -- Frostbolt rank 2's slot: base 50, spell 51
+    items[#items + 1] = { 52, "Frostbolt", rank = 3, action = 50 }
+    Boilerdeck.GripSetup:SetShown(true)
+    tap(setupSlot(1, 2))
+    tap(findSpell("Frostbolt"))
+    assert(BoilerdeckGripRankPicker:IsShown(), "flyout open")
+    assert(rankButton(3) and rankButton(2) and rankButton(1), "all three ranks")
+    assert(BoilerdeckGripRankPickerButton1.rankText.text == 3, "highest first")
+    tap(rankButton(2))
+    local a = DeckHandCharDB.slots[1][2]
+    assert(a.id == 51 and a.pinned and a.rank == 2, tostring(a.id))
+end
+
+tests["each rank's tooltip shows that rank, not its override"] = function()
+    wow.reset()
+    boot(DEFAULT_CVARS)
+    wow.overrides[50] = 51                   -- the game reports rank 2 for rank 1
+    Boilerdeck.GripSetup:SetShown(true)
+    tap(findSpell("Frostbolt"))
+    local b = rankButton(1)
+    b.scripts.OnEnter(b)
+    assert(wow.tooltip.spell == 50, tostring(wow.tooltip.spell))
+end
+
+tests["an override with another name isn't listed as a rank"] = function()
+    wow.reset()
+    boot(DEFAULT_CVARS)
+    wow.spellbook[1].items[3].override = 51  -- Hearth reports Frostbolt rank 2
+    local n = 0
+    for _, sp in ipairs(Boilerdeck.Grips:ScanSpellbook()) do
+        if sp.name == "Hearth" then n = n + 1; assert(sp.id == 3) end
+    end
+    assert(n == 1)
+end
+
 tests["ranks are numbered in spellbook order when their text isn't loaded"] = function()
     boot(DEFAULT_CVARS)
     wow.ranksUnloaded = true
