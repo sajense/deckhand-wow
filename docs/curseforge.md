@@ -22,7 +22,7 @@ GitHub releases and the Decky plugin work as before.
    <https://authors.curseforge.com/> if you haven't, then create a new
    World of Warcraft add-on project called **Boilerdeck**. Use the summary
    and description below, pick a category (e.g. *Action Bars* or
-   *Miscellaneous*) and a license (the Decky plugin is BSD-3-Clause), and
+   *Miscellaneous*) and the license **All Rights Reserved** (see `LICENSE`), and
    upload the logo (`docs/boilerdeck-logo-400.png`, or the full-size
    `docs/boilerdeck-logo.png`).
 2. **Note the project ID.** It's in the *About Project* box on the

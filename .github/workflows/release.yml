@@ -39,6 +39,7 @@ jobs:
         run: |
           mkdir -p out/addon
           cp -r addon/Boilerdeck out/addon/
+          cp LICENSE out/addon/Boilerdeck/
           sed -i "s/^## Version:.*/## Version: ${VERSION}/" out/addon/Boilerdeck/Boilerdeck.toc
           (cd out/addon && zip -r ../Boilerdeck-addon.zip Boilerdeck)
 
@@ -62,7 +63,7 @@ jobs:
           P=out/decky/boilerdeck
           mkdir -p "$P"
           cp -r decky/dist decky/py_modules decky/defaults decky/main.py decky/plugin.json \
-                decky/package.json decky/LICENSE "$P"/
+                decky/package.json LICENSE "$P"/
           cp README.md "$P"/
           find "$P" -name __pycache__ -prune -exec rm -rf {} +
           (cd out/decky && zip -r ../boilerdeck-decky.zip boilerdeck)
