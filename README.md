@@ -1,5 +1,7 @@
 # Boilerdeck
 
+<img src="docs/boilerdeck-logo.png" alt="Boilerdeck logo" width="160">
+
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
 the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever only).
 

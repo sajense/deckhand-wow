@@ -15,7 +15,7 @@ import {
   toaster,
 } from "@decky/api";
 import { useEffect, useState } from "react";
-import { FaAnchor } from "react-icons/fa";
+import { FaCog } from "react-icons/fa";
 
 interface Release {
   version: string;
@@ -424,7 +424,7 @@ export default definePlugin(() => {
     name: "Boilerdeck",
     titleView: <div className={staticClasses.Title}>Boilerdeck</div>,
     content: <Content />,
-    icon: <FaAnchor />,
+    icon: <FaCog />,
     onDismount() {
       clearTimeout(startupTimer);
       removeEventListener("boilerdeck_updated", listener);
