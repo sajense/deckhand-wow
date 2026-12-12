@@ -5,9 +5,8 @@ name: Release
 #   boilerdeck-decky.zip   - the Decky plugin (for "Install plugin from URL")
 #   boilerdeck_wow_forever_neptune.vdf - the Steam Input template, for
 #                          installing it by hand (docs/steam-input.md)
-# and, once CurseForge is set up (the CF_API_TOKEN secret and the
-# CURSEFORGE_PROJECT_ID variable), uploads the
-# add-on to CurseForge as a WoW Forever file.
+# and uploads the add-on to CurseForge as a WoW Forever file (needs the
+# CF_API_TOKEN secret and the CURSEFORGE_PROJECT_ID variable).
 
 on:
   release:
@@ -77,32 +76,41 @@ jobs:
   curseforge:
     name: Upload to CurseForge
     runs-on: ubuntu-latest
-    # Runs only once the project exists on CurseForge: the
-    # CURSEFORGE_PROJECT_ID variable and the CF_API_TOKEN secret are set.
+    # Needs the CURSEFORGE_PROJECT_ID variable and the CF_API_TOKEN secret
+    # (Settings > Secrets and variables > Actions, repository level). If
+    # either is missing the job fails, so a release never skips CurseForge
+    # without anyone noticing.
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      # On failure this lists the secret and variable NAMES the job can see
+      # (never their values), to spot a typo or a secret saved as a variable.
       - name: Check CurseForge is set up
-        id: setup
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          ALL_VARS: ${{ toJSON(vars) }}
         run: |
-          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_PROJECT_ID" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "CurseForge isn't set up yet (CF_API_TOKEN / CURSEFORGE_PROJECT_ID), skipping."
+          missing=""
+          [ -n "$CF_API_TOKEN" ] || missing="$missing CF_API_TOKEN (secret)"
+          [ -n "$CF_PROJECT_ID" ] || missing="$missing CURSEFORGE_PROJECT_ID (variable)"
+          if [ -n "$missing" ]; then
+            echo "::error::Not uploaded to CurseForge. Missing at repository level under" \
+              "Settings > Secrets and variables > Actions:$missing"
+            echo "Secret names this job sees: $(jq -r 'keys | join(", ")' <<<"$ALL_SECRETS")"
+            echo "Variable names this job sees: $(jq -r 'keys | join(", ")' <<<"$ALL_VARS")"
+            exit 1
           fi
 
       - uses: actions/checkout@v4
-        if: steps.setup.outputs.ready == 'true'
         with:
           ref: ${{ env.TAG }}
           fetch-depth: 0   # the packager reads tags for the version
 
       # The release notes you wrote become the CurseForge changelog.
       - name: Write the changelog
-        if: steps.setup.outputs.ready == 'true'
         run: |
           {
             echo "## Boilerdeck ${TAG}"
@@ -114,6 +122,5 @@ jobs:
       # Builds the zip from .pkgmeta (addon/Boilerdeck becomes Boilerdeck) and
       # uploads it. ## Interface 16xxx in the TOC makes it a Forever file.
       - uses: BigWigsMods/packager@v2
-        if: steps.setup.outputs.ready == 'true'
         with:
           args: -p ${{ env.CF_PROJECT_ID }}
