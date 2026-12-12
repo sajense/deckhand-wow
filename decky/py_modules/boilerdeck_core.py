@@ -29,10 +29,14 @@ USER_AGENT = "Boilerdeck-Decky"
 # Settings
 # --------------------------------------------------------------------------
 
+CHANNELS = ("stable", "preview")
+
+
 @dataclass
 class Settings:
     repo: str = DEFAULT_REPO
     auto_update: bool = True
+    channel: str = "stable"          # "stable", or "preview" for betas too
     custom_paths: list = field(default_factory=list)
     disabled_targets: list = field(default_factory=list)
 
@@ -44,9 +48,11 @@ class Settings:
         except (OSError, ValueError):
             return cls()
         s = cls()
-        for key in ("repo", "auto_update", "custom_paths", "disabled_targets"):
+        for key in ("repo", "auto_update", "channel", "custom_paths", "disabled_targets"):
             if key in data:
                 setattr(s, key, data[key])
+        if s.channel not in CHANNELS:
+            s.channel = "stable"
         return s
 
     def save(self, path: str) -> None:
@@ -353,9 +359,23 @@ def parse_release(data: dict) -> dict | None:
     }
 
 
-def fetch_latest_release(repo: str, fetch=_get) -> dict | None:
-    data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
-    return parse_release(data)
+def fetch_latest_release(repo: str, fetch=_get, channel: str = "stable") -> dict | None:
+    """The release to install. Stable: GitHub's latest release, which never
+    includes ones marked as pre-releases. Preview: the newest of the recent
+    releases, pre-releases (betas) included, so a stable release that's
+    newer than the last beta wins too."""
+    if channel != "preview":
+        data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
+        return parse_release(data)
+    best = None
+    for data in json.loads(fetch(f"https://api.github.com/repos/{repo}/releases?per_page=30")):
+        if data.get("draft"):
+            continue
+        release = parse_release(data)
+        if release and (best is None or _version_key(release["version"]) > _version_key(best["version"])):
+            release["prerelease"] = bool(data.get("prerelease"))
+            best = release
+    return best
 
 
 def normalize_version(v: str) -> str:
@@ -363,8 +383,17 @@ def normalize_version(v: str) -> str:
 
 
 def _version_key(v: str):
-    parts = re.findall(r"\d+", normalize_version(v))
-    return tuple(int(p) for p in parts)
+    """Sortable key: 0.6.0-beta2 < 0.6.0 < 0.6.1. A pre-release (anything
+    after "-") sorts before the stable version with the same numbers."""
+    v = normalize_version(v)
+    base, _, pre = v.partition("-")
+    numbers = tuple(int(p) for p in re.findall(r"\d+", base))
+    if not numbers:
+        return ()
+    numbers = (numbers + (0, 0, 0))[:3] + numbers[3:]
+    if not pre:
+        return numbers + (1,)
+    return numbers + (0,) + tuple(int(p) for p in re.findall(r"\d+", pre))
 
 
 def is_newer(latest: str, installed: str | None) -> bool:

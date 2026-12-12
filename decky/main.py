@@ -38,7 +38,8 @@ class Plugin:
     async def _refresh_latest(self):
         settings = self._settings()
         try:
-            self.latest = await asyncio.to_thread(core.fetch_latest_release, settings.repo)
+            self.latest = await asyncio.to_thread(
+                core.fetch_latest_release, settings.repo, channel=settings.channel)
             self.last_error = None if self.latest else (
                 f"No release with {core.ASSET_NAME} found in {settings.repo}")
         except Exception as e:  # network errors, rate limits, bad JSON
@@ -79,6 +80,7 @@ class Plugin:
         return {
             "repo": settings.repo,
             "autoUpdate": settings.auto_update,
+            "channel": settings.channel,
             "latest": self.latest,
             "error": self.last_error,
             "targets": targets,
@@ -148,6 +150,17 @@ class Plugin:
         s.auto_update = bool(enabled)
         s.save(SETTINGS_FILE)
         return s.auto_update
+
+    async def set_channel(self, channel: str):
+        """'stable' or 'preview'. Looks for the newest release on the new
+        channel straight away."""
+        s = self._settings()
+        if channel not in core.CHANNELS:
+            raise ValueError(f"unknown channel: {channel!r}")
+        s.channel = channel
+        s.save(SETTINGS_FILE)
+        await self._refresh_latest()
+        return s.channel
 
     async def set_target_enabled(self, path: str, enabled: bool):
         s = self._settings()

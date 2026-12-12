@@ -12,6 +12,9 @@ CurseForge as a **WoW Forever** file. The Release workflow's
 - `## Version: @project-version@` is filled in with the release tag.
 - The changelog on CurseForge is the GitHub release's notes, so write
   them for players.
+- A tag with `beta` or `alpha` in it (like `v0.6.0-beta1`) is uploaded as
+  a Beta or Alpha file; anything else as a Release. See "Stable and
+  preview releases" in the README.
 
 Until the project ID and token below are set, the job just skips, so
 GitHub releases and the Decky plugin work as before.
@@ -22,7 +25,7 @@ GitHub releases and the Decky plugin work as before.
    <https://authors.curseforge.com/> if you haven't, then create a new
    World of Warcraft add-on project called **Boilerdeck**. Use the summary
    and description below, pick a category (e.g. *Action Bars* or
-   *Miscellaneous*) and a license (the Decky plugin is BSD-3-Clause), and
+   *Miscellaneous*) and the license **All Rights Reserved** (see `LICENSE`), and
    upload the logo (`docs/boilerdeck-logo-400.png`, or the full-size
    `docs/boilerdeck-logo.png`).
 2. **Note the project ID.** It's in the *About Project* box on the

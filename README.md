@@ -128,6 +128,20 @@ stamps that version into the add-on and attaches `Boilerdeck-addon.zip` and
 Once CurseForge is set up, the same release is also uploaded there as a
 WoW Forever file. See [docs/curseforge.md](docs/curseforge.md).
 
+### Stable and preview releases
+
+- **Stable:** a plain tag like `v0.6.0`. Everyone gets it.
+- **Preview:** a tag with `beta` (or `alpha`) in it, like `v0.6.0-beta1`,
+  and tick **Set as a pre-release** on GitHub.
+  - Decky: only players who turned on **Preview releases** in the
+    Boilerdeck panel get it (the plugin updates itself on that channel
+    too). When `v0.6.0` comes out, they move to it, since a stable
+    release is newer than its betas.
+  - CurseForge: uploaded as a **Beta** (or **Alpha**) file, which players
+    only get if they chose that release type in the CurseForge app.
+
+Number previews so they sort: `-beta1`, `-beta2`, ... then the stable tag.
+
 ## Development
 
 - `addon/Boilerdeck/` – the WoW add-on
@@ -148,3 +162,9 @@ CI runs on every push:
 The **API watch** workflow also runs the API check daily against the newest
 docs, including whether `## Interface` in the TOC still matches the current
 game version. If a patch breaks something it opens a GitHub issue.
+
+## License
+
+Copyright (c) 2026 sajense. All rights reserved. You may install and use
+Boilerdeck for personal use; anything else needs permission. See
+[LICENSE](LICENSE).
