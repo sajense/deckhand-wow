@@ -5,9 +5,6 @@
 Quality-of-life add-on for playing World of Warcraft on the Steam Deck with
 the gamepad UI. Built for WoW Forever's gamepad UI on the Steam Deck (Forever only).
 
-Boilerdeck was called **DeckHand** until v0.4.18. See
-[Coming from DeckHand](#coming-from-deckhand).
-
 ## Features
 
 - **Back grip buttons.** L4, R4, L5 and R5 become four extra buttons beside
@@ -54,25 +51,6 @@ the add-on whenever the Deck starts and a newer release exists, and offers
 to update itself (Decky asks you to confirm). The panel also shows an
 **Update Boilerdeck plugin** button whenever a newer plugin is out, so the
 URL install is only needed once.
-
-### Coming from DeckHand
-
-Boilerdeck is DeckHand under a new name (another WoW Forever add-on is
-called Deckhand). Your grips and settings come along:
-
-- **Decky:** the DeckHand plugin can't update itself into a plugin with a
-  new name, so install the **Boilerdeck** plugin from the URL above, then
-  uninstall the DeckHand plugin (Decky → gear icon → Plugins). In the
-  Boilerdeck panel, press **Install**: it replaces the DeckHand add-on
-  folder, moves your grips and settings over for every character, and
-  keeps it on or off as it was. Install the Steam Input template again
-  from **Back grips**; it replaces DeckHand's in the Templates list (a
-  layout you already applied keeps working).
-- **By hand or from CurseForge:** install Boilerdeck next to DeckHand and
-  log in. Boilerdeck sits out that session, turns DeckHand off for that
-  character and asks you to `/reload`; your grips come along. Do this
-  once on each character, then delete `Interface/AddOns/DeckHand`.
-- The command is now `/bd` (or `/boilerdeck`) instead of `/dh`.
 
 ### Manually
 
@@ -148,7 +126,21 @@ stamps that version into the add-on and attaches `Boilerdeck-addon.zip` and
 `boilerdeck-decky.zip`. Decky installs pick it up on their next check.
 
 Once CurseForge is set up, the same release is also uploaded there as a
-WoW Forever file. See [docs/curseforge.md](docs/curseforge.md).
+WoW Forever file.
+
+### Stable and preview releases
+
+- **Stable:** a plain tag like `v0.6.0`. Everyone gets it.
+- **Preview:** a tag with `beta` (or `alpha`) in it, like `v0.6.0-beta1`,
+  and tick **Set as a pre-release** on GitHub.
+  - Decky: only players who turned on **Preview releases** in the
+    Boilerdeck panel get it (the plugin updates itself on that channel
+    too). When `v0.6.0` comes out, they move to it, since a stable
+    release is newer than its betas.
+  - CurseForge: uploaded as a **Beta** (or **Alpha**) file, which players
+    only get if they chose that release type in the CurseForge app.
+
+Number previews so they sort: `-beta1`, `-beta2`, ... then the stable tag.
 
 ## Development
 
@@ -170,3 +162,9 @@ CI runs on every push:
 The **API watch** workflow also runs the API check daily against the newest
 docs, including whether `## Interface` in the TOC still matches the current
 game version. If a patch breaks something it opens a GitHub issue.
+
+## License
+
+Copyright (c) 2026 sajense. All rights reserved. You may install and use
+Boilerdeck for personal use; anything else needs permission. See
+[LICENSE](LICENSE).

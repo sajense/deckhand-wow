@@ -25,6 +25,7 @@ interface Release {
   pluginUrl: string | null;
   published: string;
   notes: string;
+  prerelease?: boolean;
 }
 
 interface Target {
@@ -39,6 +40,7 @@ interface Target {
 interface Status {
   repo: string;
   autoUpdate: boolean;
+  channel: "stable" | "preview";
   latest: Release | null;
   error: string | null;
   targets: Target[];
@@ -70,6 +72,7 @@ const TEMPLATE_TEXT: Record<Status["template"], string> = {
   "no-steam": "Steam folder not found",
 };
 const setAutoUpdate = callable<[enabled: boolean], boolean>("set_auto_update");
+const setChannel = callable<[channel: "stable" | "preview"], string>("set_channel");
 const setTargetEnabled = callable<[path: string, enabled: boolean], boolean>(
   "set_target_enabled"
 );
@@ -94,8 +97,18 @@ async function updatePlugin(url: string): Promise<void> {
   await backend.call("utilities/install_plugin", url, "Boilerdeck", "dev", "", DECKY_INSTALL_TYPE_UPDATE);
 }
 
+// Same order as the backend (boilerdeck_core._version_key):
+// 0.6.0-beta2 < 0.6.0 < 0.6.1. A pre-release sorts before its stable version.
 function versionKey(v: string): number[] {
-  return (v.match(/\d+/g) ?? []).map(Number);
+  const clean = v.trim().replace(/^[vV]/, "");
+  const dash = clean.indexOf("-");
+  const base = dash < 0 ? clean : clean.slice(0, dash);
+  const pre = dash < 0 ? "" : clean.slice(dash + 1);
+  const numbers = (base.match(/\d+/g) ?? []).map(Number);
+  if (numbers.length === 0) return [];
+  while (numbers.length < 3) numbers.push(0);
+  if (!pre) return [...numbers, 1];
+  return [...numbers, 0, ...(pre.match(/\d+/g) ?? []).map(Number)];
 }
 
 function isNewer(latest: string, installed: string | null): boolean {
@@ -213,7 +226,7 @@ function Content() {
             label="Latest release"
             description={status.error ?? undefined}
           >
-            {latest ? `v${latest.version}` : "—"}
+            {latest ? `v${latest.version}${latest.prerelease ? " (preview)" : ""}` : "—"}
           </Field>
         </PanelSectionRow>
         <PanelSectionRow>
@@ -237,6 +250,21 @@ function Content() {
             checked={status.autoUpdate}
             onChange={async (v: boolean) => {
               await setAutoUpdate(v);
+              await refresh(false);
+            }}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="Preview releases"
+            description={
+              status.channel === "preview"
+                ? "On: you also get betas. Turning it off keeps your beta until the next stable release"
+                : "Also get beta versions to try new things before they're stable"
+            }
+            checked={status.channel === "preview"}
+            onChange={async (v: boolean) => {
+              await setChannel(v ? "preview" : "stable");
               await refresh(false);
             }}
           />

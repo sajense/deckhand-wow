@@ -118,6 +118,12 @@ def test_disabled_target(tmp_path):
     ("0.10.0", "0.9.0", True),
     ("0.1.0", None, True),
     ("0.1.0", "unknown", True),
+    # Pre-releases (preview channel) sort before their stable version.
+    ("0.6.0", "0.6.0-beta2", True),
+    ("0.6.0-beta2", "0.6.0", False),
+    ("0.6.0-beta2", "0.6.0-beta1", True),
+    ("0.6.0-beta1", "0.5.1", True),
+    ("v0.6.0-beta1", "0.6.0-beta1", False),
 ])
 def test_is_newer(latest, installed, expected):
     assert core.is_newer(latest, installed) is expected
@@ -174,6 +180,16 @@ def test_rejects_zip_without_toc(tmp_path):
 
 # ---- settings --------------------------------------------------------------
 
+def test_settings_channel(tmp_path):
+    p = str(tmp_path / "s.json")
+    assert core.Settings().channel == "stable"
+    core.Settings(channel="preview").save(p)
+    assert core.Settings.load(p).channel == "preview"
+    with open(p, "w") as f:
+        f.write('{"channel": "nightly"}')
+    assert core.Settings.load(p).channel == "stable", "unknown channels fall back to stable"
+
+
 def test_settings_roundtrip(tmp_path):
     p = str(tmp_path / "s" / "settings.json")
     s = core.Settings(auto_update=False, custom_paths=["/a"])
@@ -212,98 +228,6 @@ def test_enable_when_missing_does_nothing(tmp_path):
     make_wow(tmp_path)
     target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
     assert core.set_addon_enabled(target, True) == "missing"
-
-
-def test_legacy_disabled_location_is_migrated(tmp_path):
-    # DeckHand v0.2 kept a turned-off copy at Interface/DeckHand.disabled.
-    make_wow(tmp_path)
-    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
-    legacy = os.path.join(os.path.dirname(target), "DeckHand.disabled")
-    os.makedirs(legacy)
-    with open(os.path.join(legacy, "DeckHand.toc"), "w") as f:
-        f.write("## Author: sajense\n## Version: 0.2.0\n")
-    assert core.addon_state(target) == "disabled"
-    assert core.installed_version(target) == "0.2.0"
-    assert core.set_addon_enabled(target, True) == "enabled"
-
-
-def _old_deckhand(addons, author="sajense", where=None):
-    folder = os.path.join(where or addons, "DeckHand")
-    os.makedirs(folder)
-    with open(os.path.join(folder, "DeckHand.toc"), "w") as f:
-        f.write(f"## Title: DeckHand\n## Author: {author}\n## Version: 0.4.18\n")
-    return folder
-
-
-def _saved(flavor, *parts):
-    path = os.path.join(flavor, "WTF", "Account", "ACC", *parts, "SavedVariables")
-    os.makedirs(path, exist_ok=True)
-    return path
-
-
-def test_deckhand_hands_over_to_boilerdeck(tmp_path):
-    make_wow(tmp_path, flavors=("_forever_",))
-    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
-    flavor = os.path.dirname(os.path.dirname(target))
-    old = _old_deckhand(target)
-    account = _saved(flavor)
-    char = _saved(flavor, "Realm", "Hero")
-    for sv, text in ((account, "DeckHandDB = {}"), (char, "DeckHandCharDB = {slots={}}")):
-        with open(os.path.join(sv, "DeckHand.lua"), "w") as f:
-            f.write(text)
-    with open(os.path.join(char, "DeckHand.lua.bak"), "w") as f:
-        f.write("backup")
-
-    # Until the next install, the old folder counts as installed.
-    assert core.installed_version(target) == "0.4.18"
-    assert core.addon_state(target) == "enabled"
-
-    fetch = fake_fetch(make_zip("0.5.0"))
-    release = core.fetch_latest_release("x/y", fetch=fetch)
-    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
-    assert not os.path.exists(old), "old folder removed"
-    assert core.installed_version(target) == "0.5.0"
-    assert open(os.path.join(account, "Boilerdeck.lua")).read() == "DeckHandDB = {}"
-    assert open(os.path.join(char, "Boilerdeck.lua")).read() == "DeckHandCharDB = {slots={}}"
-    assert os.path.exists(os.path.join(char, "Boilerdeck.lua.bak"))
-
-
-def test_handover_keeps_a_turned_off_deckhand_off(tmp_path):
-    make_wow(tmp_path, flavors=("_forever_",))
-    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
-    old = _old_deckhand(target, where=core.disabled_dir(target))
-    assert core.addon_state(target) == "disabled"
-    fetch = fake_fetch(make_zip("0.5.0"))
-    release = core.fetch_latest_release("x/y", fetch=fetch)
-    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
-    assert not os.path.exists(old)
-    assert core.addon_state(target) == "disabled"
-    assert os.path.isdir(os.path.join(core.disabled_dir(target), "Boilerdeck"))
-
-
-def test_handover_never_overwrites_newer_settings(tmp_path):
-    make_wow(tmp_path, flavors=("_forever_",))
-    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
-    flavor = os.path.dirname(os.path.dirname(target))
-    _old_deckhand(target)
-    sv = _saved(flavor)
-    for name, text in (("DeckHand.lua", "old"), ("Boilerdeck.lua", "new")):
-        with open(os.path.join(sv, name), "w") as f:
-            f.write(text)
-    core.migrate_saved_variables(target)
-    assert open(os.path.join(sv, "Boilerdeck.lua")).read() == "new"
-
-
-def test_another_addon_called_deckhand_is_left_alone(tmp_path):
-    make_wow(tmp_path, flavors=("_forever_",))
-    target = core.list_targets(str(tmp_path), core.Settings())[0]["path"]
-    other = _old_deckhand(target, author="Spungus")
-    assert core.installed_version(target) is None and core.addon_state(target) == "missing"
-    fetch = fake_fetch(make_zip("0.5.0"))
-    release = core.fetch_latest_release("x/y", fetch=fetch)
-    core.download_and_install(release, [target], str(tmp_path / "tmp"), fetch=fetch)
-    assert os.path.isdir(other), "not ours: untouched"
-    assert core.installed_version(target) == "0.5.0"
 
 
 def test_rejects_bad_addon_names(tmp_path):

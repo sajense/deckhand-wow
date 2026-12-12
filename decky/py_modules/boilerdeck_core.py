@@ -15,10 +15,6 @@ import zipfile
 from dataclasses import dataclass, field
 
 ADDON_NAME = "Boilerdeck"
-# Boilerdeck was called DeckHand until v0.4.18 (folder Interface/AddOns/
-# DeckHand). Renamed because another WoW Forever add-on uses "Deckhand".
-LEGACY_NAME = "DeckHand"
-LEGACY_AUTHOR = "sajense"
 ASSET_NAME = "Boilerdeck-addon.zip"
 PLUGIN_ASSET_NAME = "boilerdeck-decky.zip"
 DEFAULT_REPO = "sajense/boilerdeck-wow"
@@ -33,10 +29,14 @@ USER_AGENT = "Boilerdeck-Decky"
 # Settings
 # --------------------------------------------------------------------------
 
+CHANNELS = ("stable", "preview")
+
+
 @dataclass
 class Settings:
     repo: str = DEFAULT_REPO
     auto_update: bool = True
+    channel: str = "stable"          # "stable", or "preview" for betas too
     custom_paths: list = field(default_factory=list)
     disabled_targets: list = field(default_factory=list)
 
@@ -48,9 +48,11 @@ class Settings:
         except (OSError, ValueError):
             return cls()
         s = cls()
-        for key in ("repo", "auto_update", "custom_paths", "disabled_targets"):
+        for key in ("repo", "auto_update", "channel", "custom_paths", "disabled_targets"):
             if key in data:
                 setattr(s, key, data[key])
+        if s.channel not in CHANNELS:
+            s.channel = "stable"
         return s
 
     def save(self, path: str) -> None:
@@ -187,47 +189,11 @@ def disabled_dir(addons_dir: str) -> str:
 
 
 def disabled_path(addons_dir: str, name: str = ADDON_NAME) -> str:
-    _migrate_legacy_disabled(addons_dir)
     return os.path.join(disabled_dir(addons_dir), name)
 
 
-def _migrate_legacy_disabled(addons_dir: str) -> None:
-    # DeckHand v0.2 kept a turned-off copy at Interface/DeckHand.disabled.
-    legacy = os.path.join(os.path.dirname(addons_dir.rstrip(os.sep)), f"{LEGACY_NAME}.disabled")
-    if os.path.isdir(legacy):
-        target = os.path.join(disabled_dir(addons_dir), LEGACY_NAME)
-        os.makedirs(disabled_dir(addons_dir), exist_ok=True)
-        if not os.path.exists(target):
-            os.rename(legacy, target)
-
-
-def legacy_folder(addons_dir: str) -> str | None:
-    """The old DeckHand folder in this AddOns folder (on or turned off), if
-    it's this add-on: its TOC must say Author sajense, so another add-on
-    called Deckhand is never touched."""
-    for folder in (os.path.join(addons_dir, LEGACY_NAME), disabled_path(addons_dir, LEGACY_NAME)):
-        meta = _read_toc(folder, LEGACY_NAME) if os.path.isdir(folder) else None
-        if meta and meta.get("author", "").strip() == LEGACY_AUTHOR:
-            return folder
-    return None
-
-
-def _addon_name_here(addons_dir: str) -> str:
-    """Boilerdeck, or the old DeckHand folder if only that is here."""
-    if _addon_state_of(addons_dir, ADDON_NAME) == "missing" and legacy_folder(addons_dir):
-        return LEGACY_NAME
-    return ADDON_NAME
-
-
 def addon_state(addons_dir: str, name: str = ADDON_NAME) -> str:
-    """'enabled', 'disabled' or 'missing'. For Boilerdeck itself, an old
-    DeckHand folder counts until the next install moves it."""
-    if name == ADDON_NAME:
-        name = _addon_name_here(addons_dir)
-    return _addon_state_of(addons_dir, name)
-
-
-def _addon_state_of(addons_dir: str, name: str) -> str:
+    """'enabled', 'disabled' or 'missing'."""
     if os.path.isdir(os.path.join(addons_dir, name)):
         return "enabled"
     if os.path.isdir(disabled_path(addons_dir, name)):
@@ -243,9 +209,7 @@ def set_addon_enabled(addons_dir: str, enabled: bool, name: str = ADDON_NAME) ->
     """Move an add-on into or out of AddOns. Returns the new state."""
     if not _valid_addon_name(name):
         raise ValueError(f"bad add-on name: {name!r}")
-    if name == ADDON_NAME:
-        name = _addon_name_here(addons_dir)
-    state = _addon_state_of(addons_dir, name)
+    state = addon_state(addons_dir, name)
     live = os.path.join(addons_dir, name)
     off = disabled_path(addons_dir, name)
     if enabled and state == "disabled":
@@ -256,7 +220,7 @@ def set_addon_enabled(addons_dir: str, enabled: bool, name: str = ADDON_NAME) ->
         if os.path.exists(off):
             shutil.rmtree(off)
         os.rename(live, off)
-    return _addon_state_of(addons_dir, name)
+    return addon_state(addons_dir, name)
 
 
 def _read_toc(folder: str, name: str) -> dict | None:
@@ -308,12 +272,10 @@ def list_addons(addons_dir: str) -> list:
 
 
 def installed_version(addons_dir: str) -> str | None:
-    _migrate_legacy_disabled(addons_dir)
-    name = _addon_name_here(addons_dir)
-    folder = os.path.join(addons_dir, name)
-    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir, name)):
-        folder = disabled_path(addons_dir, name)
-    toc = os.path.join(folder, f"{name}.toc")
+    folder = os.path.join(addons_dir, ADDON_NAME)
+    if not os.path.isdir(folder) and os.path.isdir(disabled_path(addons_dir)):
+        folder = disabled_path(addons_dir)
+    toc = os.path.join(folder, f"{ADDON_NAME}.toc")
     try:
         with open(toc, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -397,9 +359,23 @@ def parse_release(data: dict) -> dict | None:
     }
 
 
-def fetch_latest_release(repo: str, fetch=_get) -> dict | None:
-    data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
-    return parse_release(data)
+def fetch_latest_release(repo: str, fetch=_get, channel: str = "stable") -> dict | None:
+    """The release to install. Stable: GitHub's latest release, which never
+    includes ones marked as pre-releases. Preview: the newest of the recent
+    releases, pre-releases (betas) included, so a stable release that's
+    newer than the last beta wins too."""
+    if channel != "preview":
+        data = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
+        return parse_release(data)
+    best = None
+    for data in json.loads(fetch(f"https://api.github.com/repos/{repo}/releases?per_page=30")):
+        if data.get("draft"):
+            continue
+        release = parse_release(data)
+        if release and (best is None or _version_key(release["version"]) > _version_key(best["version"])):
+            release["prerelease"] = bool(data.get("prerelease"))
+            best = release
+    return best
 
 
 def normalize_version(v: str) -> str:
@@ -407,8 +383,17 @@ def normalize_version(v: str) -> str:
 
 
 def _version_key(v: str):
-    parts = re.findall(r"\d+", normalize_version(v))
-    return tuple(int(p) for p in parts)
+    """Sortable key: 0.6.0-beta2 < 0.6.0 < 0.6.1. A pre-release (anything
+    after "-") sorts before the stable version with the same numbers."""
+    v = normalize_version(v)
+    base, _, pre = v.partition("-")
+    numbers = tuple(int(p) for p in re.findall(r"\d+", base))
+    if not numbers:
+        return ()
+    numbers = (numbers + (0, 0, 0))[:3] + numbers[3:]
+    if not pre:
+        return numbers + (1,)
+    return numbers + (0,) + tuple(int(p) for p in re.findall(r"\d+", pre))
 
 
 def is_newer(latest: str, installed: str | None) -> bool:
@@ -447,33 +432,11 @@ def extract_addon(zip_path: str, work_dir: str) -> str:
     return addon
 
 
-def migrate_saved_variables(addons_dir: str) -> list:
-    """Copy the old DeckHand folder's saved settings (WTF/.../SavedVariables/
-    DeckHand.lua, account-wide and per character) to Boilerdeck.lua, so
-    grips and settings carry over. The variables inside keep their names.
-    Never overwrites a Boilerdeck file. Returns the files written."""
-    flavor = os.path.dirname(os.path.dirname(addons_dir.rstrip(os.sep)))
-    account = os.path.join(glob.escape(flavor), "WTF", "Account", "*")
-    written = []
-    for pattern in (os.path.join(account, "SavedVariables"),
-                    os.path.join(account, "*", "*", "SavedVariables")):
-        for sv in glob.glob(pattern):
-            for ext in (".lua", ".lua.bak"):
-                src = os.path.join(sv, LEGACY_NAME + ext)
-                dst = os.path.join(sv, ADDON_NAME + ext)
-                if os.path.isfile(src) and not os.path.exists(dst):
-                    shutil.copyfile(src, dst)
-                    written.append(dst)
-    return written
-
-
 def install_into(addon_src: str, addons_dir: str) -> None:
     """Replace AddOns/Boilerdeck with addon_src, keeping the old copy until
     the new one is in place. A turned-off copy is updated where it is and
-    stays off. An old DeckHand folder hands over its on/off state and saved
-    settings, then is removed."""
+    stays off."""
     os.makedirs(addons_dir, exist_ok=True)
-    legacy = legacy_folder(addons_dir)
     dest = os.path.join(addons_dir, ADDON_NAME)
     if addon_state(addons_dir) == "disabled":
         dest = disabled_path(addons_dir)
@@ -493,9 +456,6 @@ def install_into(addon_src: str, addons_dir: str) -> None:
         raise
     if os.path.exists(backup):
         shutil.rmtree(backup)
-    if legacy:
-        migrate_saved_variables(addons_dir)
-        shutil.rmtree(legacy)
 
 
 def download_and_install(release: dict, addons_dirs: list, tmp_root: str,
@@ -521,10 +481,6 @@ def download_and_install(release: dict, addons_dirs: list, tmp_root: str,
 # --------------------------------------------------------------------------
 
 TEMPLATE_FILE = "boilerdeck_wow_forever_neptune.vdf"
-# The same template from before the rename; replaced on install so the
-# Templates list doesn't show both. Layouts already applied to a game are
-# Steam's own copies and aren't affected.
-LEGACY_TEMPLATE_FILE = "deckhand_wow_forever_neptune.vdf"
 
 
 def steam_template_dirs(home: str) -> list:
@@ -572,7 +528,4 @@ def install_template(home: str, source: str) -> list:
         shutil.copyfile(source, tmp)
         os.replace(tmp, dest)
         written.append(dest)
-        old = os.path.join(d, LEGACY_TEMPLATE_FILE)
-        if os.path.isfile(old):
-            os.remove(old)
     return written

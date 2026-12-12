@@ -201,20 +201,10 @@ function M.install(env)
         end,
     }
 
-    -- Other add-ons: M.addons[name] = { loaded = true, author = "..." }.
-    M.addons, M.disabledAddOns = {}, {}
-    env.UnitGUID = function(unit) return unit == "player" and "Player-1-0000ABCD" or nil end
     env.C_AddOns = {
-        GetAddOnMetadata = function(name, field)
-            if M.addons[name] then return field == "Author" and M.addons[name].author or nil end
+        GetAddOnMetadata = function(_, field)
             if field == "Version" then return "test" end
         end,
-        IsAddOnLoaded = function(name)
-            local a = M.addons[name]
-            local loaded = a ~= nil and a.loaded == true
-            return loaded, loaded
-        end,
-        DisableAddOn = function(name, character) M.disabledAddOns[#M.disabledAddOns + 1] = { name, character } end,
     }
 
     -- Settings panel (Blizzard_Settings_Shared), reduced to what Boilerdeck uses.
