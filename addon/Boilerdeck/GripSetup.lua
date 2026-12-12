@@ -453,8 +453,11 @@ function S:BuildRankPicker()
         b.rankText = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         b.rankText:SetPoint("BOTTOMRIGHT", -2, 2)
         b:SetScript("OnClick", function(btn) S:AssignSpell(S.pickerSpell, btn.rankID) end)
+        -- Pinned: show this exact rank, even if the game reports a higher
+        -- rank as its override.
         b:SetScript("OnEnter", function(btn)
-            DH.Grips.ShowTooltip(btn, { kind = "spell", id = btn.spellID }, btn.note)
+            DH.Grips.ShowTooltip(btn, { kind = "spell", id = btn.spellID, name = btn.spellName, pinned = true },
+                btn.note)
         end)
         b:SetScript("OnLeave", function(btn) DH.Grips.HideTooltip(btn) end)
         b:Hide()
@@ -478,7 +481,7 @@ function S:ShowRankPicker(spell, anchor)
         local r = spell.ranks[#spell.ranks - i + 1]   -- highest first
         if r then
             local highest = i == 1
-            b.spellID = r.id
+            b.spellID, b.spellName = r.id, spell.name
             b.rankID = (not highest) and r.id or nil   -- nil: follow new ranks
             b.rank = r.rank
             b.note = highest and ("Rank " .. r.rank .. " - follows new ranks")

@@ -178,12 +178,39 @@ local function rankOf(id, subName)
     return tonumber((text or ""):match("%d+")) or 0
 end
 
+-- The ranks a spellbook slot stands for. The API docs call actionID "a base
+-- spellID" and spellID "the overriding spellID if spell is overriden". For
+-- ranked spells either one can be the slot's own rank: a lower rank's
+-- spellID can point at a higher rank, and several ranks can share one base
+-- actionID (then only spellID tells them apart, and the rank row lost every
+-- rank but one). So both are kept when spellID is another rank of the same
+-- spell (same name, its own "Rank N" text); the list drops repeats.
+local function slotRanks(item)
+    local base = item.actionID or item.spellID
+    local other = item.spellID
+    if other and other ~= base and not (issecretvalue ~= nil and issecretvalue(other))
+        and C_Spell.GetSpellName(other) == item.name and rankOf(other) > 0 then
+        -- Two spells: the slot's "Rank N" text can belong to either one.
+        return {
+            { id = base, name = item.name, icon = item.iconID, rank = rankOf(base) },
+            { id = other, name = item.name, icon = C_Spell.GetSpellTexture(other) or item.iconID,
+                rank = rankOf(other) },
+        }
+    end
+    return { { id = base, name = item.name, icon = item.iconID, rank = rankOf(base, item.subName) } }
+end
+
 -- All castable spells in the spellbook, every known rank, with flyouts
 -- (spells that pop out, e.g. portals) expanded: { id, name, icon, rank }.
 -- The spellbook API lists lower ranks too; Blizzard's spellbook only hides
 -- them for display.
 function G:ScanSpellbook()
-    local spells = {}
+    local spells, seen = {}, {}
+    local function add(sp)
+        if seen[sp.id] then return end
+        seen[sp.id] = true
+        spells[#spells + 1] = sp
+    end
     local book = C_SpellBook
     if not book or not book.GetNumSpellBookSkillLines then return spells end
     local bank = Enum.SpellBookSpellBank.Player
@@ -194,12 +221,7 @@ function G:ScanSpellbook()
             for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
                 local item = book.GetSpellBookItemInfo(i, bank)
                 if item and item.itemType == types.Spell and not item.isPassive and not item.isOffSpec then
-                    -- actionID is this slot's own spell (this rank); spellID
-                    -- can be an override, which may point at another rank.
-                    local id = item.actionID or item.spellID
-                    spells[#spells + 1] = {
-                        id = id, name = item.name, icon = item.iconID, rank = rankOf(id, item.subName),
-                    }
+                    for _, sp in ipairs(slotRanks(item)) do add(sp) end
                 elseif item and item.itemType == types.Flyout and C_Flyout and not item.isOffSpec then
                     local flyout = C_Flyout.GetFlyoutInfo(item.actionID)
                     for slot = 1, (flyout and flyout.numSlots or 0) do
@@ -207,12 +229,12 @@ function G:ScanSpellbook()
                         if si and si.isKnown then
                             local id = si.spellID
                             if si.overrideSpellID and si.overrideSpellID ~= 0 then id = si.overrideSpellID end
-                            spells[#spells + 1] = {
+                            add({
                                 id = id,
                                 name = si.name or C_Spell.GetSpellName(id),
                                 icon = C_Spell.GetSpellTexture(id),
                                 rank = rankOf(id),
-                            }
+                            })
                         end
                     end
                 end
